@@ -69,6 +69,8 @@ class AIModelSettings(BuildAppSettings):
     AI_HISTORY_MIN_RUNS: int = 5
     # Only the latest user turns resend their attachments; older ones become a text placeholder.
     AI_HISTORY_ATTACHMENT_TURNS: int = 3
+    # Model ids that accept images even though litellm doesn't list them as vision capable.
+    AI_VISION_MODELS: list[str] = []
 
     # if ai_model starts with bedrock/ set base_url and api_key to None
     # (using pydantic v2's model_validator to allow dynamic defaults based on other fields)
