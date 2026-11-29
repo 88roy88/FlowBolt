@@ -138,8 +138,13 @@ def _build_signature(
 
 def _quick_param_comment(p: ParamDefinition) -> str:
     info = p.quick_info
+    display_name = _comment_display_name(p)
     description = (info and info.description) or p.description
-    parts = [part for part in (_comment_display_name(p), description) if part]
+    parts: list[str] = []
+    if display_name:
+        parts.append(display_name)
+    if description:
+        parts.append(description)
     text = " ".join(" — ".join(parts).split())
     return f" // {text}" if text else ""
 
