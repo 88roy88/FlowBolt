@@ -20,7 +20,6 @@ interface DataSourceRowProps {
   canWrite: boolean;
   selected: boolean;
   onSelect: () => void;
-  /** The package's date when it's newer than the data source's module, otherwise null. */
   updatedDate: string | null;
   syncBlockedReason: string | null;
   onSync: () => void;
@@ -45,7 +44,6 @@ export function DataSourceRow({
   };
 
   return (
-    // Clicking anywhere on the card selects it; the button inside is what the keyboard reaches.
     <li
       data-testid="data-source-row"
       onClick={onSelect}
@@ -54,7 +52,6 @@ export function DataSourceRow({
         selected ? 'border-primary/60 bg-primary/5' : 'border-border bg-surface hover:border-primary/40',
       )}
     >
-      {/* Re-keyed on each call, so even one too quick to show as running is noticed. */}
       {count > 0 && <div key={count} aria-hidden className="data-source-flash pointer-events-none absolute inset-0" />}
       <div className="relative flex items-center gap-2 px-2.5 py-2">
         <button
@@ -135,7 +132,6 @@ export function DataSourceRow({
             {t('dataSources.adjust')}
           </Button>
         )}
-        {/* A disabled button shows no tooltip, so the reason goes on the wrapper. */}
         <span title={removeBlockedReason ?? t('dataSources.remove')} className="inline-flex shrink-0">
           <Button
             variant="ghost"
