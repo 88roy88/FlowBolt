@@ -91,7 +91,24 @@ export interface Project {
   summary?: string;
   selected_model?: string;
   published_url?: string;
+  app_type?: string | null;
+  app_description?: string | null;
+  publish_reason?: string | null;
   role?: ProjectRole;
+}
+
+export type PublishDetails = Pick<Project, 'app_type' | 'app_description' | 'publish_reason'>;
+
+export interface AppType {
+  id: string;
+  name: string;
+  examples: string[];
+  icon: string;
+}
+
+export interface PublishFormConfig {
+  app_types: AppType[];
+  publish_reasons: string[];
 }
 
 export interface ProjectMember {
@@ -284,6 +301,7 @@ export type WSMessage = { _ts?: string } & (
   | { type: 'workspace_dirty'; files: string[] }
   | { type: 'workspace_reset' }
   | { type: 'turn_aborted' }
+  | { type: 'run_released' }
   | { type: 'preview_version'; commit_sha: string }
   | { type: 'exit_preview' }
   | { type: 'restore_version'; commit_sha: string }
