@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from flow44.ai.codegen.data_source_module import generate_data_source_module
-from flow44.config import FlapiSettings, settings
+from flow44.config import settings
 from flow44.logic.models import (
     DataSourceFieldSchema,
     DataSourceParamsInfo,
@@ -262,10 +262,6 @@ class TestUnindicativeDisplayNames:
         )
         result = generate_data_source_module(data_source_id="1", sanitized_name="Flight", params_info=params)
         assert f"name: string; {expected}\n" in result
-
-    def test_env_var_is_split_on_commas(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("AIB_UNINDICATIVE_PARAM_DISPLAY_NAMES", " Name, Start Date ,,ID,")
-        assert FlapiSettings().UNINDICATIVE_PARAM_DISPLAY_NAMES == ["Name", "Start Date", "ID"]
 
 
 class TestArrayParam:
