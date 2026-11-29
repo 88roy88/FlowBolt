@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, Copy, History, X } from 'lucide-react';
+import { CornerDownRight, History } from 'lucide-react';
 import { logger } from '../../services/logger';
 import { useDataSourceActivityStore, type DataSourceCall } from '../../stores/dataSourceActivity';
 import type { ParamLabel, ProjectDataSource } from '../../types';
 import { describeParams, formatBody } from '../../utils/dataSourceParamsFormatting';
-import { cn } from '@/lib/utils';
-import { Button } from '../ui/button';
+import { CopyButton } from './CopyButton';
+import { ErrorExplorer, type ExploredErrors } from './ErrorExplorer';
+import { RunError } from './RunError';
+import { RunResults } from './RunResults';
 
 const RESULT_TEXT: Record<DataSourceCall['result'], string> = {
   running: 'text-primary',
@@ -15,64 +17,36 @@ const RESULT_TEXT: Record<DataSourceCall['result'], string> = {
   aborted: 'text-muted-foreground',
 };
 
-const FEEDBACK_MS = 2000;
-
-function CopyButton({ dataSourceId, body, cut }: { dataSourceId: string; body: string; cut: boolean }) {
-  const { t } = useTranslation();
-  const [outcome, setOutcome] = useState<'copied' | 'copyFailed' | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const copy = async () => {
-    let next: 'copied' | 'copyFailed' = 'copied';
-    try {
-      // Throws on a page without HTTPS, where there is no clipboard.
-      await navigator.clipboard.writeText(formatBody(body));
-      logger.info('data_source_params_copied', { data_source_id: dataSourceId });
-    } catch {
-      next = 'copyFailed';
-    }
-    setOutcome(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setOutcome(null), FEEDBACK_MS);
-  };
-
-  const label = t(`dataSources.${outcome ?? 'copy'}`);
-  const Icon = outcome === 'copied' ? Check : outcome === 'copyFailed' ? X : Copy;
-
-  return (
-    <span title={cut ? t('dataSources.copyCut') : label} className="inline-flex shrink-0">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={copy}
-        disabled={cut}
-        aria-label={label}
-        className={cn(
-          'h-5 w-5 text-muted-foreground hover:text-foreground',
-          outcome === 'copyFailed' && 'text-destructive',
-        )}
-      >
-        <Icon size={12} />
-      </Button>
-      <span aria-live="polite" className="sr-only">{outcome && label}</span>
-    </span>
-  );
+interface RunProps {
+  dataSourceId: string;
+  call: DataSourceCall;
+  labels: ParamLabel[];
+  onExplore: (explored: ExploredErrors) => void;
 }
 
-function Run({ dataSourceId, call, labels }: { dataSourceId: string; call: DataSourceCall; labels: ParamLabel[] }) {
+function Run({ dataSourceId, call, labels, onExplore }: RunProps) {
   const { t } = useTranslation();
   const params = describeParams(call.params, labels);
+  const startedAt = new Date(call.startedAt).toLocaleTimeString([], { hour12: false });
+  const { params: body, rows, error } = call;
 
   return (
-    <li data-testid="data-source-run" className="border-b border-border/60 px-3 py-1.5 text-[11px]">
+    <li data-testid="data-source-run" className="border-b border-border px-3 py-2 text-[11px]">
       <div className="flex items-center gap-2">
-        <span className="text-muted-foreground">
-          {new Date(call.startedAt).toLocaleTimeString([], { hour12: false })}
+        <span className="text-muted-foreground">{startedAt}</span>
+        <span className={RESULT_TEXT[call.result]}>
+          {t(`dataSources.result.${call.result}`)}
+          {call.result === 'error' && call.status !== null && ` · ${call.status}`}
         </span>
-        <span className={RESULT_TEXT[call.result]}>{t(`dataSources.result.${call.result}`)}</span>
         <span className="ms-auto">
-          {call.params && <CopyButton dataSourceId={dataSourceId} body={call.params} cut={call.paramsCut} />}
+          {body && (
+            <CopyButton
+              label={t('dataSources.copy')}
+              text={() => formatBody(body)}
+              blockedReason={call.paramsCut ? t('dataSources.copyCut') : null}
+              onCopied={() => logger.info('data_source_params_copied', { data_source_id: dataSourceId })}
+            />
+          )}
         </span>
       </div>
       {'raw' in params ? (
@@ -92,12 +66,39 @@ function Run({ dataSourceId, call, labels }: { dataSourceId: string; call: DataS
           ))}
         </dl>
       )}
+      {(rows || error !== null) && (
+        <div className="mt-1 flex items-start gap-1.5">
+          <CornerDownRight size={12} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground/70 rtl:-scale-x-100" />
+          <div className="min-w-0 flex-1">
+            {error !== null ? (
+              <RunError
+                error={error}
+                onExplore={() => onExplore({
+                  title: t('dataSources.explorer.runTitle', { time: startedAt }),
+                  errors: [{ name: null, error }],
+                  index: 0,
+                })}
+              />
+            ) : (
+              <RunResults
+                callId={call.id}
+                startedAt={startedAt}
+                queries={rows!}
+                onExplore={(errors, index) =>
+                  onExplore({ title: t('dataSources.explorer.queryTitle', { time: startedAt }), errors, index })}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </li>
   );
 }
 
 export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | null }) {
   const { t } = useTranslation();
+  // A copy held here, so the window stays open when its run leaves the history.
+  const [explored, setExplored] = useState<ExploredErrors | null>(null);
   const calls = useDataSourceActivityStore((s) => (dataSource ? s.byId[dataSource.data_source_id]?.recent : undefined));
 
   if (!dataSource) {
@@ -122,7 +123,13 @@ export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | nul
       {calls?.length ? (
         <ul className="min-h-0 flex-1 overflow-auto">
           {calls.map((call) => (
-            <Run key={call.id} dataSourceId={dataSource.data_source_id} call={call} labels={dataSource.params} />
+            <Run
+              key={call.id}
+              dataSourceId={dataSource.data_source_id}
+              call={call}
+              labels={dataSource.params}
+              onExplore={setExplored}
+            />
           ))}
         </ul>
       ) : (
@@ -130,6 +137,7 @@ export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | nul
           {t('dataSources.noCalls')}
         </p>
       )}
+      {explored && <ErrorExplorer explored={explored} onClose={() => setExplored(null)} />}
     </section>
   );
 }

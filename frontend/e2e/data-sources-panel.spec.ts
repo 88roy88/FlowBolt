@@ -16,7 +16,8 @@ const PREVIEW_HTML = `<!doctype html><html><head>
 <script type="module">
   const call = async (region = 'north') => {
     const res = await fetch('/api/data-source/12/run', { method: 'POST', body: JSON.stringify({ cube: { region } }) });
-    document.getElementById('out').textContent = (await res.json()).data;
+    const body = await res.json();
+    document.getElementById('out').textContent = typeof body.data === 'string' ? body.data : JSON.stringify(body);
   };
   document.getElementById('again').onclick = () => call();
   document.getElementById('huge').onclick = () => call('x'.repeat(100001));
@@ -239,6 +240,163 @@ test.describe('Data Sources panel', () => {
     await expect(runs.first().getByRole('button', { name: 'Copy parameters' })).toBeDisabled();
     await expect(runs.first().getByTitle(/too large to copy/)).toBeVisible();
     await expect(runs.last().getByRole('button', { name: 'Copy parameters' })).toBeEnabled();
+  });
+
+  test('sums up a run in one line and lists its queries in a window, empty ones first', async ({ page }) => {
+    const { rows, preview } = await openPanel(page);
+    await rows.first().click();
+    const data = Object.fromEntries(
+      Array.from({ length: 40 }, (_, i) => [`Query number ${i + 1}`, i === 29 ? [] : ['secret row', 'secret row']]),
+    );
+    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ json: { data } }));
+
+    await preview.locator('#again').click();
+
+    await expect(preview.locator('#out')).toContainText('secret row');
+    const run = page.getByTestId('data-source-run').first();
+    const summary = run.getByTestId('data-source-results-summary');
+    await expect(summary).toHaveText('40 queries·1 empty');
+    await expect(run).not.toContainText('Query number');
+
+    await summary.click();
+    const results = page.getByRole('dialog', { name: /Results/ });
+    const queries = results.locator('tbody tr');
+    await expect(queries).toHaveCount(40);
+    await expect(queries.first()).toHaveText('Query number 300');
+    await expect(queries.nth(1)).toHaveText('Query number 12');
+    await expect(results).not.toContainText('secret row');
+    await expect(results).toBeInViewport({ ratio: 1 });
+
+    await results.getByRole('button', { name: 'Empty 1' }).click();
+    await expect(queries).toHaveCount(1);
+    await results.getByRole('button', { name: 'All 40' }).click();
+    await results.getByRole('textbox', { name: 'Search queries…' }).fill('NUMBER 4');
+    await expect(queries).toHaveText(['Query number 42', 'Query number 402']);
+    await results.getByRole('textbox').fill('nothing like it');
+    await expect(results).toContainText('No queries match');
+
+    await page.keyboard.press('Escape');
+    await expect(results).toBeHidden();
+  });
+
+  test('leaves out search and filters for a few queries', async ({ page }) => {
+    const { rows, preview } = await openPanel(page);
+    await rows.first().click();
+    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ json: { data: { Coin: { side: 'heads' } } } }));
+
+    await preview.locator('#again').click();
+    const summary = page.getByTestId('data-source-run').first().getByTestId('data-source-results-summary');
+    await expect(summary).toHaveText('1 query·returned results');
+    await summary.click();
+
+    const results = page.getByRole('dialog', { name: /Results/ });
+    await expect(results.locator('tbody tr')).toHaveText(['Coin1']);
+    await expect(results.getByRole('textbox')).toHaveCount(0);
+    await expect(results.getByRole('button')).toHaveCount(0);
+  });
+
+  test('shows the error a run returned, and copies it apart from the params', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const { rows, preview } = await openPanel(page);
+    await rows.first().click();
+    const message = `The coin rolled under the couch. ${'And stayed there. '.repeat(10)}`.trim();
+    const body = { error: { code: 'coin_lost', message } };
+    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ status: 502, json: body }));
+
+    await preview.locator('#again').click();
+
+    await expect(preview.locator('#out')).toContainText('coin_lost');
+    const run = page.getByTestId('data-source-run').first();
+    const error = run.getByTestId('data-source-error');
+    await expect(run).toContainText('Failed · 502');
+    await expect(error).toContainText('coin_lost');
+    await expect(error).toContainText('The coin rolled under the couch.');
+
+    await error.getByRole('button', { name: 'Copy error' }).click();
+    await expect(error.getByRole('button', { name: 'Copied' })).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(JSON.parse(copied)).toEqual(body);
+    await expect(run.getByRole('button', { name: 'Copy parameters' })).toBeVisible();
+
+    await error.getByRole('button', { name: 'View details' }).click();
+    const explorer = page.getByRole('dialog').filter({ hasText: 'Run error' });
+    await expect(explorer).toContainText(message);
+    await expect(explorer.getByRole('navigation')).toHaveCount(0);
+  });
+
+  test('shows why a request never got a response', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read']);
+    const { rows, preview } = await openPanel(page);
+    await rows.first().click();
+    await page.route('**/api/data-source/12/run', (route) => route.abort());
+
+    await preview.locator('#again').click();
+
+    const run = page.getByTestId('data-source-run').first();
+    await expect(run.getByTestId('data-source-error')).toContainText('Failed to fetch');
+    await expect(run).not.toContainText('Failed ·');
+    await run.getByRole('button', { name: 'View details' }).click();
+    const explorer = page.getByRole('dialog').filter({ hasText: 'Run error' });
+    await expect(explorer.locator('pre')).toHaveText('Failed to fetch');
+    await expect(explorer.getByRole('button', { name: 'Raw' })).toHaveCount(0);
+  });
+
+  test('lets you explore every field of each failed query', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const { rows, preview } = await openPanel(page);
+    await rows.first().click();
+    // Longer than fits in one field if cut as plain text, which would leave no fields to explore.
+    const stack = Array.from({ length: 600 }, (_, i) => `    at step${i} (/srv/flapi/query-executor.js:${i}:17)`).join('\n');
+    const forecast = {
+      error: 'QueryTimeoutError', message: 'Timed out after 30000ms', userFriendlyError: 'The forecast took too long',
+      stack, context: { warehouse: 'analytics' },
+    };
+    const data = {
+      Orders: [{ id: 'secret row' }],
+      Forecast: forecast,
+      Returns: [],
+      // Not the shape of a failed query, so it's counted like any other result.
+      Notes: { error: 'secret value', message: 'secret value' },
+      Revenue: { error: 'SqlError', message: "invalid identifier 'REGION'", stack: 'at compile' },
+    };
+    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ json: { data } }));
+
+    await preview.locator('#again').click();
+
+    const run = page.getByTestId('data-source-run').first();
+    const summary = run.getByTestId('data-source-results-summary');
+    await expect(summary).toHaveText('5 queries·2 failed·1 empty');
+    await summary.click();
+    const results = page.getByRole('dialog', { name: /Results/ });
+    await expect(results.locator('tbody tr')).toContainText(['Forecast', 'Revenue', 'Returns', 'Orders', 'Notes']);
+    await expect(results.locator('tbody tr').first()).toContainText('The forecast took too long');
+    await expect(results).not.toContainText('secret');
+
+    await results.getByRole('button', { name: /Forecast/ }).click();
+
+    await expect(results).toBeHidden();
+    const explorer = page.getByRole('dialog').filter({ hasText: 'Query errors' });
+    await expect(explorer).toContainText('QueryTimeoutError');
+    await expect(explorer).toContainText('Timed out after 30000ms');
+    await expect(explorer).toContainText('at step599');
+    await expect(explorer).toContainText('analytics');
+    await explorer.getByRole('button', { name: 'Copy stack' }).click();
+    await expect(explorer.getByRole('button', { name: 'Copied' })).toBeVisible();
+    const copiedStack = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copiedStack.replace(/\r\n/g, '\n')).toBe(stack);
+
+    await explorer.getByRole('button', { name: 'Copy error' }).click();
+    await expect.poll(async () => JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))).toEqual(forecast);
+
+    await explorer.getByRole('button', { name: 'Raw' }).click();
+    await expect(explorer.locator('pre')).toContainText('"warehouse": "analytics"');
+
+    await explorer.getByRole('navigation').getByRole('button', { name: /Revenue/ }).click();
+    await expect(explorer.getByRole('heading', { name: 'Revenue' })).toBeVisible();
+    await expect(explorer).toContainText("invalid identifier 'REGION'");
+
+    await page.keyboard.press('Escape');
+    await expect(explorer).toHaveCount(0);
   });
 
   test('logs the BI events, without any params', async ({ page, context }) => {

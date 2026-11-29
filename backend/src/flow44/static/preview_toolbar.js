@@ -19,6 +19,9 @@
   var PROMPT_TIMEOUT_MS = 3000;
   var MAX_COMPONENTS = 4;
   var MAX_PARAMS_CHARS = 100000;
+  var MAX_ERROR_FIELD_CHARS = 100000;
+  var MIN_ERROR_FIELD_CHARS = 1000;
+  var MAX_QUERY_ERRORS_CHARS = 500000;
   var RUN_PATH = /\/api\/data-source\/([^/]+)\/run$/;
   var IGNORED_COMPONENTS =
     /^(BrowserRouter|HashRouter|MemoryRouter|Router|Routes|Route|RenderedRoute|Outlet|Suspense|StrictMode|Fragment|ErrorBoundary)$|(Provider|Consumer|Context|Boundary)$/;
@@ -98,6 +101,42 @@
     }
   }
 
+  // A failed query returns this in place of its rows. Kept strict, so that result data is never taken for an error.
+  function isQueryError(value) {
+    return (
+      !!value && typeof value === 'object' && !Array.isArray(value) &&
+      'error' in value && 'message' in value && 'stack' in value
+    );
+  }
+
+  // Shortens long strings one by one, so that what's kept is still JSON that can be explored field by field.
+  function errorJson(value, maxFieldChars) {
+    return JSON.stringify(value, function (key, field) {
+      if (typeof field !== 'string' || field.length <= maxFieldChars) return field;
+      return field.slice(0, maxFieldChars) + '\u2026 [' + (field.length - maxFieldChars) + ' more characters not kept]';
+    });
+  }
+
+  // How many rows each query returned, or its error, from the run endpoint's `{ data: { query: rows } }`.
+  function summarizeQueries(body) {
+    var data = body && body.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    var names = Object.keys(data);
+    var failed = names.filter(function (query) {
+      return isQueryError(data[query]);
+    }).length;
+    // The more queries failed, the less of each long field is kept.
+    var maxFieldChars = Math.max(
+      MIN_ERROR_FIELD_CHARS,
+      Math.min(MAX_ERROR_FIELD_CHARS, Math.floor(MAX_QUERY_ERRORS_CHARS / failed)),
+    );
+    return names.map(function (query) {
+      var rows = data[query];
+      if (isQueryError(rows)) return { query: query, rows: 0, error: errorJson(rows, maxFieldChars) };
+      return { query: query, rows: Array.isArray(rows) ? rows.length : rows == null ? 0 : 1 };
+    });
+  }
+
   function trackDataSourceCalls() {
     if (window.parent === window || typeof window.fetch !== 'function') return;
     var originalFetch = window.fetch;
@@ -120,16 +159,49 @@
         params: typeof body === 'string' ? clip(body, MAX_PARAMS_CHARS) : null,
         paramsCut: typeof body === 'string' && body.length > MAX_PARAMS_CHARS,
       });
-      function end(result) {
-        send({ type: 'data-source-call', phase: 'end', callId: callId, dataSourceId: dataSourceId, result: result });
+      function report(phase, details) {
+        details.type = 'data-source-call';
+        details.phase = phase;
+        details.callId = callId;
+        details.dataSourceId = dataSourceId;
+        send(details);
+      }
+      function reportError(text) {
+        var error;
+        try {
+          error = errorJson(JSON.parse(text), MAX_ERROR_FIELD_CHARS);
+        } catch (e) {
+          error = clip(text, MAX_ERROR_FIELD_CHARS);
+        }
+        report('details', { error: error });
+      }
+      // Reads a copy on the side, so the app gets its response without waiting. Counts and errors leave here; rows never do.
+      function reportDetails(response) {
+        try {
+          var copy = response.clone();
+          var read = response.ok
+            ? copy.json().then(function (responseBody) {
+                var rows = summarizeQueries(responseBody);
+                if (rows) report('details', { rows: rows });
+              })
+            : copy.text().then(reportError);
+          read.catch(function () {
+            /* unreadable, or the app cancelled the request: there are just no details */
+          });
+        } catch (e) {
+          /* reporting must never affect the request */
+        }
       }
       return request.then(
         function (response) {
-          end(response.ok ? 'ok' : 'error');
+          report('end', { result: response.ok ? 'ok' : 'error', status: response.status });
+          reportDetails(response);
           return response;
         },
         function (error) {
-          end(error && error.name === 'AbortError' ? 'aborted' : 'error');
+          var aborted = !!error && error.name === 'AbortError';
+          report('end', { result: aborted ? 'aborted' : 'error' });
+          if (!aborted) reportError(String((error && error.message) || error));
           throw error;
         },
       );

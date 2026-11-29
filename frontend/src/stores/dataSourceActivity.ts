@@ -2,12 +2,23 @@ import { create } from 'zustand';
 
 type CallResult = 'ok' | 'error' | 'aborted';
 
+export interface QueryRows {
+  query: string;
+  rows: number;
+  /** A failed query's error object, as JSON. */
+  error?: string;
+}
+
 export interface DataSourceCall {
   id: string;
   startedAt: number;
   params: string | null;
   paramsCut: boolean;
   result: CallResult | 'running';
+  status: number | null;
+  /** How many rows each query returned, or its error. The rows themselves are never kept. */
+  rows: QueryRows[] | null;
+  error: string | null;
 }
 
 interface DataSourceActivity {
@@ -21,7 +32,8 @@ interface DataSourceActivity {
 interface DataSourceActivityState {
   byId: Record<string, DataSourceActivity>;
   startCall: (dataSourceId: string, callId: string, params: string | null, paramsCut?: boolean) => void;
-  endCall: (dataSourceId: string, callId: string, result: CallResult) => void;
+  endCall: (dataSourceId: string, callId: string, result: CallResult, status?: number | null) => void;
+  addDetails: (dataSourceId: string, callId: string, details: Partial<Pick<DataSourceCall, 'rows' | 'error'>>) => void;
   clearRunning: () => void;
   reset: () => void;
 }
@@ -36,7 +48,9 @@ export const useDataSourceActivityStore = create<DataSourceActivityState>((set) 
   startCall(dataSourceId, callId, params, paramsCut = false) {
     set((state) => {
       const activity = state.byId[dataSourceId] ?? IDLE;
-      const call: DataSourceCall = { id: callId, startedAt: Date.now(), params, paramsCut, result: 'running' };
+      const call: DataSourceCall = {
+        id: callId, startedAt: Date.now(), params, paramsCut, result: 'running', status: null, rows: null, error: null,
+      };
       return {
         byId: {
           ...state.byId,
@@ -51,7 +65,7 @@ export const useDataSourceActivityStore = create<DataSourceActivityState>((set) 
     });
   },
 
-  endCall(dataSourceId, callId, result) {
+  endCall(dataSourceId, callId, result, status = null) {
     set((state) => {
       const activity = state.byId[dataSourceId];
       if (!activity?.running.includes(callId)) return state;
@@ -63,10 +77,19 @@ export const useDataSourceActivityStore = create<DataSourceActivityState>((set) 
             running: activity.running.filter((id) => id !== callId),
             // A cancelled call says nothing about whether the data source works.
             lastResult: result === 'aborted' ? activity.lastResult : result,
-            recent: activity.recent.map((call) => (call.id === callId ? { ...call, result } : call)),
+            recent: activity.recent.map((call) => (call.id === callId ? { ...call, result, status } : call)),
           },
         },
       };
+    });
+  },
+
+  addDetails(dataSourceId, callId, details) {
+    set((state) => {
+      const activity = state.byId[dataSourceId];
+      if (!activity?.recent.some((call) => call.id === callId)) return state;
+      const recent = activity.recent.map((call) => (call.id === callId ? { ...call, ...details } : call));
+      return { byId: { ...state.byId, [dataSourceId]: { ...activity, recent } } };
     });
   },
 
@@ -94,6 +117,11 @@ export const useDataSourceActivityStore = create<DataSourceActivityState>((set) 
 
 const RESULTS: ReadonlySet<unknown> = new Set<CallResult>(['ok', 'error', 'aborted']);
 
+const isQueryRows = (value: unknown): value is QueryRows => {
+  const { query, rows, error } = (value ?? {}) as Partial<QueryRows>;
+  return typeof query === 'string' && typeof rows === 'number' && (error === undefined || typeof error === 'string');
+};
+
 export function handleDataSourceMessage(data: Record<string, unknown>): boolean {
   const store = useDataSourceActivityStore.getState();
   if (data.type === 'data-source-reset') {
@@ -101,12 +129,21 @@ export function handleDataSourceMessage(data: Record<string, unknown>): boolean 
     return true;
   }
   if (data.type !== 'data-source-call') return false;
-  const { dataSourceId, callId, phase, params, paramsCut, result } = data;
+  const { dataSourceId, callId, phase, params, paramsCut, result, status, rows, error } = data;
   if (typeof dataSourceId !== 'string' || typeof callId !== 'string') return true;
   if (phase === 'start') {
     store.startCall(dataSourceId, callId, typeof params === 'string' ? params : null, paramsCut === true);
   } else if (phase === 'end' && RESULTS.has(result)) {
-    store.endCall(dataSourceId, callId, result as CallResult);
+    store.endCall(dataSourceId, callId, result as CallResult, typeof status === 'number' ? status : null);
+  } else if (phase === 'details' && Array.isArray(rows) && rows.every(isQueryRows)) {
+    // Copies just these fields, so nothing else a message carries is ever kept.
+    store.addDetails(dataSourceId, callId, {
+      rows: rows.map(({ query, rows: count, error: queryError }) => ({
+        query, rows: count, ...(queryError !== undefined && { error: queryError }),
+      })),
+    });
+  } else if (phase === 'details' && typeof error === 'string') {
+    store.addDetails(dataSourceId, callId, { error });
   }
   return true;
 }
