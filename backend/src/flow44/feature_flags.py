@@ -59,7 +59,6 @@ async def _get_enabled_among(user_id: str, flags: dict[FeatureFlag, FlagSpec]) -
         elif groups := {t.target_id for t in targets if t.target_type == FlagTargetType.group}:
             group_targets[key] = groups
 
-    # Only ask the directory when a group could still turn a flag on.
     if group_targets:
         user_groups = await directory_client.get_user_group_ids(user_id)
         enabled |= {key for key, groups in group_targets.items() if groups & user_groups}

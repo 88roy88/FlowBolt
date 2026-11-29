@@ -49,7 +49,6 @@ def _normalize_target_id(target_type: FlagTargetType, target_id: str) -> str:
         return ""
     if not target_id:
         raise InvalidTargetError(target_type)
-    # User ids are compared against the casefolded token UniqueID; group DNs are kept as the directory returns them.
     return target_id.casefold() if target_type == FlagTargetType.user else target_id
 
 

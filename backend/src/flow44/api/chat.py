@@ -227,7 +227,6 @@ async def chat_ws(  # noqa: C901, PLR0915
         return turn.state_json
 
     router = AgentRouter(project.id, sandbox, user_id=user_id, data_source_authorization=data_source_authorization)
-    # Checked once per connection: a flag change applies after the user reconnects.
     can_choose_model = await is_feature_enabled(user_id, FeatureFlag.model_selector)
 
     async def _receive_actions() -> None:  # noqa: C901, PLR0912, PLR0915
@@ -235,6 +234,7 @@ async def chat_ws(  # noqa: C901, PLR0915
             raw = await websocket.receive_text()
             data = json.loads(raw)
             msg_type = data.get("type")
+            selected_model: str | None = data.get("model") if can_choose_model else None
 
             try:
                 if msg_type == "message":
@@ -242,7 +242,6 @@ async def chat_ws(  # noqa: C901, PLR0915
                     if error := _message_too_long(user_content):
                         await websocket.send_json(error)
                         continue
-                    selected_model: str | None = data.get("model") if can_choose_model else None
                     ds_ids: list[int] = data.get("dataSourceIds") or []
                     mode: str = data.get("mode", "build")
                     elements = parse_selected_elements(data.get("selectedElements"))
@@ -281,7 +280,6 @@ async def chat_ws(  # noqa: C901, PLR0915
                 elif msg_type == "plan_response":
                     action = data.get("action")
                     feedback = data.get("feedback")
-                    selected_model = data.get("model") if can_choose_model else None
                     if error := _message_too_long(feedback):
                         await websocket.send_json(error)
                         continue
@@ -341,7 +339,6 @@ async def chat_ws(  # noqa: C901, PLR0915
                     error_file = data.get("error_file")
                     error_line = data.get("error_line")
                     error_stack = data.get("error_stack")
-                    selected_model = data.get("model") if can_choose_model else None
 
                     error_desc = f"Fix error: {error_message}"
                     if error_file:
