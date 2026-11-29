@@ -373,16 +373,9 @@ export async function fetchFeatureFlags(): Promise<FeatureFlag[]> {
   return request<FeatureFlag[]>('/admin/flags');
 }
 
-export async function updateFeatureFlag(
-  key: string,
-  changes: { enabled_for_all?: boolean; enabled_for_admins?: boolean },
-): Promise<void> {
-  await request(`/admin/flags/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify(changes) });
-}
-
 export async function addFlagTarget(
   key: string,
-  target: { target_type: FlagTargetType; target_id: string; display_name: string; email?: string },
+  target: { target_type: FlagTargetType; target_id?: string; display_name?: string; email?: string },
 ): Promise<FlagTarget> {
   return request<FlagTarget>(`/admin/flags/${encodeURIComponent(key)}/targets`, {
     method: 'POST',

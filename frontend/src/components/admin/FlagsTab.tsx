@@ -54,7 +54,6 @@ export function FlagsTab() {
           flag={flag}
           adding={addingTo === flag.key}
           onToggleAdding={() => setAddingTo((prev) => (prev === flag.key ? null : flag.key))}
-          onUpdate={(changes) => run(() => api.updateFeatureFlag(flag.key, changes), 'Failed to update flag')}
           onAddTarget={(target) => run(() => api.addFlagTarget(flag.key, target), 'Failed to add to flag')}
           onRemoveTarget={(type, id) => run(() => api.removeFlagTarget(flag.key, type, id), 'Failed to remove from flag')}
         />
@@ -67,12 +66,11 @@ interface FlagRowProps {
   flag: FeatureFlag;
   adding: boolean;
   onToggleAdding: () => void;
-  onUpdate: (changes: { enabled_for_all?: boolean; enabled_for_admins?: boolean }) => Promise<void>;
-  onAddTarget: (target: { target_type: FlagTargetType; target_id: string; display_name: string; email?: string }) => Promise<void>;
+  onAddTarget: (target: { target_type: FlagTargetType; target_id?: string; display_name?: string; email?: string }) => Promise<void>;
   onRemoveTarget: (type: FlagTargetType, id: string) => Promise<void>;
 }
 
-function FlagRow({ flag, adding, onToggleAdding, onUpdate, onAddTarget, onRemoveTarget }: FlagRowProps) {
+function FlagRow({ flag, adding, onToggleAdding, onAddTarget, onRemoveTarget }: FlagRowProps) {
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
 
@@ -95,13 +93,13 @@ function FlagRow({ flag, adding, onToggleAdding, onUpdate, onAddTarget, onRemove
     [flag.targets],
   );
 
-  const switchBox = (checked: boolean, label: string, changes: { enabled_for_all?: boolean; enabled_for_admins?: boolean }) => (
+  const switchBox = (checked: boolean, label: string, type: 'everyone' | 'admins') => (
     <label className={cn('flex items-center gap-1.5 text-xs cursor-pointer select-none', pending && 'opacity-60')}>
       <input
         type="checkbox"
         checked={checked}
         disabled={pending}
-        onChange={() => withPending(() => onUpdate(changes))}
+        onChange={() => withPending(() => (checked ? onRemoveTarget(type, '') : onAddTarget({ target_type: type })))}
         className="cursor-pointer accent-primary"
       />
       {label}
@@ -116,8 +114,8 @@ function FlagRow({ flag, adding, onToggleAdding, onUpdate, onAddTarget, onRemove
           {flag.description && <p className="text-xs text-muted-foreground mt-0.5">{flag.description}</p>}
         </div>
         <div className="flex items-center gap-3 shrink-0 pt-0.5">
-          {switchBox(flag.enabled_for_all, t('admin.flagEveryone', 'Everyone'), { enabled_for_all: !flag.enabled_for_all })}
-          {switchBox(flag.enabled_for_admins, t('admin.flagAdmins', 'Admins'), { enabled_for_admins: !flag.enabled_for_admins })}
+          {switchBox(flag.enabled_for_all, t('admin.flagEveryone', 'Everyone'), 'everyone')}
+          {switchBox(flag.enabled_for_admins, t('admin.flagAdmins', 'Admins'), 'admins')}
         </div>
       </div>
 

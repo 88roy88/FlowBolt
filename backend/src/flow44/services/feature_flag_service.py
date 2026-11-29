@@ -4,17 +4,21 @@ from sqlalchemy.exc import IntegrityError
 
 from flow44.db.feature_flag import (
     FeatureFlagTarget,
-    FlagState,
     FlagTargetType,
     add_flag_target,
-    list_flag_states,
+    list_flag_targets,
     remove_flag_target,
-    update_flag,
 )
 from flow44.feature_flags import FLAGS
 
+_SWITCH_TYPES = {FlagTargetType.everyone, FlagTargetType.admins}
+
 
 class UnknownFlagError(Exception):
+    pass
+
+
+class InvalidTargetError(Exception):
     pass
 
 
@@ -41,32 +45,30 @@ def _require_flag_exists(key: str) -> None:
 
 
 def _normalize_target_id(target_type: FlagTargetType, target_id: str) -> str:
+    if target_type in _SWITCH_TYPES:
+        return ""
+    if not target_id:
+        raise InvalidTargetError(target_type)
     # User ids are compared against the casefolded token UniqueID; group DNs are kept as the directory returns them.
     return target_id.casefold() if target_type == FlagTargetType.user else target_id
 
 
 async def list_flags() -> list[FlagOverview]:
-    states = await list_flag_states(FLAGS.keys())
+    targets_by_flag = await list_flag_targets(FLAGS.keys())
     overviews = []
     for key, spec in FLAGS.items():
-        state = states.get(key) or FlagState(key=key)
+        targets = targets_by_flag.get(key, [])
+        types = {t.target_type for t in targets}
         overviews.append(
             FlagOverview(
                 key=key,
                 description=spec.description,
-                enabled_for_all=state.enabled_for_all,
-                enabled_for_admins=state.enabled_for_admins,
-                targets=state.targets,
+                enabled_for_all=FlagTargetType.everyone in types,
+                enabled_for_admins=FlagTargetType.admins in types,
+                targets=[t for t in targets if t.target_type not in _SWITCH_TYPES],
             )
         )
     return overviews
-
-
-async def update_switches(
-    key: str, updated_by: str, *, enabled_for_all: bool | None = None, enabled_for_admins: bool | None = None
-) -> None:
-    _require_flag_exists(key)
-    await update_flag(key, updated_by, enabled_for_all=enabled_for_all, enabled_for_admins=enabled_for_admins)
 
 
 async def add_target(

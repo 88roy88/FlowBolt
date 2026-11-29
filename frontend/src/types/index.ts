@@ -126,7 +126,7 @@ export interface PlatformGroup {
   created_at: string;
 }
 
-export type FlagTargetType = 'user' | 'group';
+export type FlagTargetType = 'everyone' | 'admins' | 'user' | 'group';
 
 export interface FlagTarget {
   target_type: FlagTargetType;

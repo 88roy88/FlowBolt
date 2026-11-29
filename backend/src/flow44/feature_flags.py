@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from flow44.auth.permissions import is_admin
-from flow44.db.feature_flag import FlagTargetType, list_flag_states
+from flow44.db.feature_flag import FeatureFlagTarget, FlagTargetType, list_flag_targets
 from flow44.integrations.directory.client import directory_client
 
 
@@ -37,22 +37,26 @@ async def is_feature_enabled(user_id: str, flag: FeatureFlag) -> bool:
 
 
 async def _get_enabled_among(user_id: str, flags: dict[FeatureFlag, FlagSpec]) -> set[str]:
-    states = await list_flag_states(flags.keys())
+    targets_by_flag = await list_flag_targets(flags.keys())
     admin = is_admin(user_id)
+
+    def matches(target: FeatureFlagTarget) -> bool:
+        match target.target_type:
+            case FlagTargetType.everyone:
+                return True
+            case FlagTargetType.admins:
+                return admin
+            case FlagTargetType.user:
+                return target.target_id == user_id
+        return False
 
     enabled: set[str] = set()
     group_targets: dict[str, set[str]] = {}
     for key in flags:
-        state = states.get(key)
-        if state is None:
-            continue
-        if (
-            state.enabled_for_all
-            or (state.enabled_for_admins and admin)
-            or any(t.target_type == FlagTargetType.user and t.target_id == user_id for t in state.targets)
-        ):
+        targets = targets_by_flag.get(key, [])
+        if any(matches(t) for t in targets):
             enabled.add(key)
-        elif groups := {t.target_id for t in state.targets if t.target_type == FlagTargetType.group}:
+        elif groups := {t.target_id for t in targets if t.target_type == FlagTargetType.group}:
             group_targets[key] = groups
 
     # Only ask the directory when a group could still turn a flag on.

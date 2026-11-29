@@ -58,24 +58,32 @@ class TestAdminFlags:
         ]
 
     async def test_unknown_flag_is_404(self, async_client, test_db):
-        assert (await async_client.put("/api/admin/flags/nope", json={"enabled_for_all": True})).status_code == 404
         response = await async_client.post(
             "/api/admin/flags/nope/targets", json={"target_type": "user", "target_id": "alice"}
         )
         assert response.status_code == 404
 
-    async def test_enabled_for_all_round_trip(self, async_client, test_db):
+    async def test_everyone_and_admins_round_trip(self, async_client, test_db):
         assert await _features(async_client) == []
 
-        response = await async_client.put("/api/admin/flags/beta", json={"enabled_for_all": True})
-        assert response.status_code == 204
+        response = await async_client.post("/api/admin/flags/beta/targets", json={"target_type": "everyone"})
+        assert response.status_code == 201
         assert await _features(async_client) == ["beta"]
 
-        # A partial update leaves the other switch alone.
-        await async_client.put("/api/admin/flags/beta", json={"enabled_for_admins": True})
+        await async_client.post("/api/admin/flags/beta/targets", json={"target_type": "admins"})
         flag = (await async_client.get("/api/admin/flags")).json()[0]
         assert flag["enabled_for_all"] is True
         assert flag["enabled_for_admins"] is True
+        assert flag["targets"] == []
+
+        assert (await async_client.delete("/api/admin/flags/beta/targets/everyone/")).status_code == 204
+        flag = (await async_client.get("/api/admin/flags")).json()[0]
+        assert flag["enabled_for_all"] is False
+        assert flag["enabled_for_admins"] is True
+
+    async def test_user_target_needs_an_id(self, async_client, test_db):
+        response = await async_client.post("/api/admin/flags/beta/targets", json={"target_type": "user"})
+        assert response.status_code == 422
 
     async def test_add_and_remove_user_target(self, async_client, test_db):
         response = await async_client.post(

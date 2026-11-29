@@ -193,14 +193,9 @@ class FeatureFlagResponse(BaseModel):
     targets: list[FlagTargetResponse]
 
 
-class UpdateFlagRequest(BaseModel):
-    enabled_for_all: bool | None = None
-    enabled_for_admins: bool | None = None
-
-
 class AddFlagTargetRequest(BaseModel):
     target_type: FlagTargetType
-    target_id: str
+    target_id: str = ""
     display_name: str = ""
     email: str = ""
 
@@ -208,16 +203,6 @@ class AddFlagTargetRequest(BaseModel):
 @router.get("/flags")
 async def list_flags(user_id: AdminDep) -> list[FeatureFlagResponse]:
     return [FeatureFlagResponse.model_validate(flag) for flag in await flags.list_flags()]
-
-
-@router.put("/flags/{key}", status_code=204)
-async def update_flag_switches(user_id: AdminDep, key: str, body: UpdateFlagRequest) -> None:
-    try:
-        await flags.update_switches(
-            key, user_id, enabled_for_all=body.enabled_for_all, enabled_for_admins=body.enabled_for_admins
-        )
-    except flags.UnknownFlagError as exc:
-        raise HTTPException(status_code=404, detail="Unknown feature flag") from exc
 
 
 @router.post("/flags/{key}/targets", status_code=201)
@@ -228,6 +213,8 @@ async def add_target(user_id: AdminDep, key: str, body: AddFlagTargetRequest) ->
         )
     except flags.UnknownFlagError as exc:
         raise HTTPException(status_code=404, detail="Unknown feature flag") from exc
+    except flags.InvalidTargetError as exc:
+        raise HTTPException(status_code=422, detail="A user or group target needs an id") from exc
     except flags.TargetAlreadyAddedError as exc:
         raise HTTPException(status_code=409, detail="Already on this flag") from exc
     return FlagTargetResponse.model_validate(target)
@@ -239,7 +226,7 @@ async def remove_target(user_id: AdminDep, key: str, target_type: FlagTargetType
         await flags.remove_target(key, target_type, target_id)
     except flags.UnknownFlagError as exc:
         raise HTTPException(status_code=404, detail="Unknown feature flag") from exc
-    except flags.TargetNotFoundError as exc:
+    except (flags.TargetNotFoundError, flags.InvalidTargetError) as exc:
         raise HTTPException(status_code=404, detail="Target not found") from exc
 
 
