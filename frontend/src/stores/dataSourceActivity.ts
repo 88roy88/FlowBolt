@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type CallResult = 'ok' | 'error' | 'aborted';
+type CallResult = 'ok' | 'error' | 'aborted';
 
 export interface DataSourceCall {
   id: string;
@@ -10,7 +10,7 @@ export interface DataSourceCall {
   result: CallResult | 'running';
 }
 
-export interface DataSourceActivity {
+interface DataSourceActivity {
   count: number;
   running: string[];
   lastResult: 'ok' | 'error' | null;

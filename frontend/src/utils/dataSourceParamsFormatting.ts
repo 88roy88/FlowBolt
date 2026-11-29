@@ -7,7 +7,7 @@ const shorten = (text: string) => (text.length > MAX_VALUE_CHARS ? `${text.slice
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export interface ParamEntry {
+interface ParamEntry {
   label: string;
   path: string;
   value: string;
