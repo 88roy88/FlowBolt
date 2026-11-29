@@ -14,17 +14,13 @@ function readStoredConfig(): ClientConfig | undefined {
   }
 }
 
-// The last config is kept in localStorage and shown while the fresh one loads,
-// so flag-gated UI renders in its final state instead of popping in.
-export const clientConfigQuery = queryOptions({
+const clientConfigQuery = queryOptions({
   queryKey: CLIENT_CONFIG_QUERY_KEY,
   queryFn: async () => {
     const config = await fetchClientConfig();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-    } catch {
-      /* storage unavailable */
-    }
+    } catch {}
     return config;
   },
   placeholderData: readStoredConfig,

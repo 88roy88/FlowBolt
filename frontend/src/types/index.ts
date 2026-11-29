@@ -130,7 +130,7 @@ export type FlagTargetType = 'user' | 'group';
 
 export interface FlagTarget {
   target_type: FlagTargetType;
-  target_id: string; // user UniqueID (lowercase) or group DN
+  target_id: string;
   display_name: string;
   email: string;
   added_by: string;

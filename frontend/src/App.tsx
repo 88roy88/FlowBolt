@@ -15,8 +15,6 @@ import { FlowBrand } from './components/ui/flow-logo';
 import * as api from './services/api';
 import type { Project } from './types';
 import { logger } from './services/logger';
-import { queryClient } from './lib/queryClient';
-import { clientConfigQuery } from './hooks/useClientConfig';
 
 function getProjectIdFromHash(): string | null {
   const match = window.location.hash.match(/^#\/project\/(.+)$/);
@@ -114,9 +112,7 @@ export default function App() {
   }, [t]);
 
   useEffect(() => {
-    // The splash waits for the client config too, so flag-gated UI is right on first render.
-    const loadClientConfig = queryClient.ensureQueryData(clientConfigQuery).catch(() => undefined);
-    Promise.all([loadProjects(), loadUserStatus(), loadClientConfig])
+    Promise.all([loadProjects(), loadUserStatus()])
       .then(() => {
         const hasProjects = useSessionStore.getState().projects.length > 0;
         setHasProjectsCache(hasProjects);

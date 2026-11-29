@@ -22,7 +22,6 @@ interface DirectorySearchProps {
   onExistingUsersMatched?: (userIds: string[]) => void;
   existingGroupIds?: Set<string>;
   onExistingGroupsMatched?: (groupIds: string[]) => void;
-  // Button text on each result; defaults to "Invite".
   actionLabel?: string;
 }
 

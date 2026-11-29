@@ -29,8 +29,6 @@ class FeatureFlagSetting(SQLModel, table=True):
 
 
 class FeatureFlagTarget(SQLModel, table=True):
-    """A user (UniqueID, casefolded) or directory group (DN) a flag is turned on for."""
-
     __tablename__ = "feature_flag_targets"
 
     flag_key: str = Field(
