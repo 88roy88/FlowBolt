@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { describeParams, formatBody } from '../dataSourceParams';
+import { describeParams, formatBody } from '../dataSourceParamsFormatting';
 
 const labels = [
   { cube_id: 'sales', name: 'region', label: 'Sales region' },

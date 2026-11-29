@@ -23,7 +23,7 @@ class ProjectDataSourceItem(BaseModel):
 
 
 async def _get_active(project_id: str, sandbox: PnpmSandbox, data_source_id: str) -> DataSourceContext:
-    for ds in await ds_logic.list_active(project_id, sandbox):
+    for ds in await ds_logic.list_active_data_sources(project_id, sandbox):
         if ds.data_source_id == data_source_id:
             return ds
     raise HTTPException(status_code=404, detail="Data source not found")
@@ -39,7 +39,7 @@ async def list_data_sources(project: ProjectDep, sandbox: SandboxDep) -> list[Pr
             package_updated_date=await ds_logic.read_package_updated_date(sandbox, ds) or None,
             params=ds_logic.param_labels(ds),
         )
-        for ds in await ds_logic.list_active(project.id, sandbox)
+        for ds in await ds_logic.list_active_data_sources(project.id, sandbox)
     ]
 
 
@@ -48,7 +48,7 @@ async def list_data_sources(project: ProjectDep, sandbox: SandboxDep) -> list[Pr
 async def list_updates(
     project: ProjectDep, sandbox: SandboxDep, authorization: TokenDep = None
 ) -> list[ds_logic.PackageUpdate]:
-    sources = await ds_logic.list_active(project.id, sandbox)
+    sources = await ds_logic.list_active_data_sources(project.id, sandbox)
     return await ds_logic.find_updates(sandbox, sources, authorization)
 
 
