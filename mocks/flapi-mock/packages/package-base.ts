@@ -10,7 +10,7 @@ export class MockPackageError extends Error {
   }
 }
 
-export type MockResults = Record<string, unknown> | Promise<Record<string, unknown>>;
+type MockResults = Record<string, unknown> | Promise<Record<string, unknown>>;
 
 export interface MockPackageConfig {
   metadata: PackageMetadata;
@@ -211,7 +211,7 @@ export function buildQueriesFromData(
   return queries;
 }
 
-export const DEFAULT_UPDATED_DATE = '2026-11-01T00:00:00.000';
+const DEFAULT_UPDATED_DATE = '2026-11-01T00:00:00.000';
 
 export function buildMetadata(
   id: number,
