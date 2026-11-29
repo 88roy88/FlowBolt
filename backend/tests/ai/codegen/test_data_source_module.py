@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from flow44.ai.codegen.data_source_module import generate_data_source_module
+from flow44.config import FlapiSettings, settings
 from flow44.logic.models import (
     DataSourceFieldSchema,
     DataSourceParamsInfo,
@@ -221,6 +224,48 @@ class TestDisplayNameComment:
         )
         assert "deptId: string; // Department — Owning department\n" in result
         assert "name?: string; // Full name\n" in result
+
+
+class TestUnindicativeDisplayNames:
+    @pytest.mark.parametrize(
+        ("quick_name", "query_name", "expected"),
+        [
+            # Listed: gets the query name, matched case-insensitively
+            ("start date", "Flights", "// start date (Flights) — When"),
+            # Listed and redundant with the param name: still shown
+            ("Name", "Employees", "// Name (Employees) — When"),
+            # Not listed
+            ("Departure", "Flights", "// Departure — When"),
+            # Only a whole-name match counts
+            ("Start Date UTC", "Flights", "// Start Date UTC — When"),
+            # No query name to add
+            ("Start Date", None, "// Start Date — When"),
+        ],
+    )
+    def test_comment(
+        self, monkeypatch: pytest.MonkeyPatch, quick_name: str, query_name: str | None, expected: str
+    ) -> None:
+        monkeypatch.setattr(settings, "UNINDICATIVE_PARAM_DISPLAY_NAMES", ["Start Date", "name"])
+        params = DataSourceParamsInfo(
+            parameters=[
+                ParamDefinition(
+                    name="name",
+                    display_name="Name",
+                    query_display_name=query_name,
+                    quick_info=QuickParamInfo(display_name=quick_name, description="When"),
+                    type="string",
+                    is_required=True,
+                    is_single_value=True,
+                    cube_id="flights",
+                ),
+            ],
+        )
+        result = generate_data_source_module(data_source_id="1", sanitized_name="Flight", params_info=params)
+        assert f"name: string; {expected}\n" in result
+
+    def test_env_var_is_split_on_commas(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("AIB_UNINDICATIVE_PARAM_DISPLAY_NAMES", " Name, Start Date ,,ID,")
+        assert FlapiSettings().UNINDICATIVE_PARAM_DISPLAY_NAMES == ["Name", "Start Date", "ID"]
 
 
 class TestArrayParam:

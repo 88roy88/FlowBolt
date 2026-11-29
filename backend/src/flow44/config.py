@@ -2,10 +2,10 @@
 
 import os
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent
 _DEFAULT_WORKSPACE = str(_BACKEND_ROOT / "data" / "workspaces")
@@ -104,6 +104,15 @@ class FlapiSettings(BuildAppSettings):
     FLAPI_BASE_URL: str = "http://localhost:6001"
     FLAPI_VERIFY_SSL: bool = True
     FLAPI_CLIENT_TIMEOUT_SEC: int = 25 * 60 + 10  # Flapi's default run timeout is 25 minutes
+    # Comma-separated quick-info display names too generic to identify a param on their own.
+    # Data source modules add the query display name next to them. Matched case-insensitively.
+    UNINDICATIVE_PARAM_DISPLAY_NAMES: Annotated[list[str], NoDecode] = []
+
+    @field_validator("UNINDICATIVE_PARAM_DISPLAY_NAMES", mode="before")
+    def _split_comma_separated(cls, v: object) -> object:
+        if isinstance(v, str):
+            return [name.strip() for name in v.split(",") if name.strip()]
+        return v
 
 
 class DirectorySettings(BuildAppSettings):

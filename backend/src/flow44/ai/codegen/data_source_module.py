@@ -12,6 +12,7 @@ import re
 from typing import assert_never
 
 from flow44.ai.codegen.ts_types import _redundant_display_name, generate_ts_interfaces
+from flow44.config import settings
 from flow44.logic.models import DataSourceParamsInfo, DataSourceQuerySchema, ParamDefinition
 
 _TYPE_DEFS: dict[str, str] = {
@@ -140,12 +141,20 @@ def _quick_param_comment(p: ParamDefinition) -> str:
     display_name = (info and info.display_name) or p.display_name
     description = (info and info.description) or p.description
     parts: list[str] = []
-    if display_name and not _redundant_display_name(p.name, display_name):
+    if info and info.display_name and p.query_display_name and _is_unindicative(info.display_name):
+        # Kept even when it repeats the param name, so the query name has something to qualify.
+        parts.append(f"{info.display_name} ({p.query_display_name})")
+    elif display_name and not _redundant_display_name(p.name, display_name):
         parts.append(display_name)
     if description:
         parts.append(description)
     text = " ".join(" — ".join(parts).split())
     return f" // {text}" if text else ""
+
+
+def _is_unindicative(display_name: str) -> bool:
+    normalized = display_name.strip().casefold()
+    return any(normalized == name.casefold() for name in settings.UNINDICATIVE_PARAM_DISPLAY_NAMES)
 
 
 def _build_body(
