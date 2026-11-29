@@ -33,6 +33,7 @@ from flow44.db.project import (
     update_project_model,
 )
 from flow44.db.project_member import list_projects_for_user
+from flow44.feature_flags import FeatureFlag, is_feature_enabled
 from flow44.integrations.directory.client import directory_client
 from flow44.integrations.s3 import s3_storage
 from flow44.sandbox.idle_reaper import idle_reaper
@@ -174,8 +175,11 @@ async def rename_existing_project(
 async def update_project_selected_model(
     project: ProjectDep,
     body: UpdateProjectModelRequest,
+    user_id: UserDep,
     _perms: set[Permission] = require_permission(Permission.write),
 ) -> dict[str, bool]:
+    if not await is_feature_enabled(user_id, FeatureFlag.model_selector):
+        raise HTTPException(status_code=403, detail="Choosing a model isn't enabled for you")
     await update_project_model(project.id, body.model)
     return {"success": True}
 
