@@ -37,6 +37,8 @@ async def test_delete_commits_the_removal_as_a_user_version(
     log.assert_called_once_with("data_source_removed", data_source_type="flow_package", data_source_id="12")
     assert (await data_sources_client.get(data_sources_url)).json() == []
     assert not await Git(project_id).is_dirty()
+    subject = await Git(project_id)._run("log", "-1", "--format=%s")
+    assert subject == f"Version {len(await get_versions(project_id)) - 1} — Remove data source Sales"
     payload = (await get_versions(project_id))[-1].payload
     assert payload["author"] == "user"
     assert sorted(d["path"] for d in payload["diffs"]) == ["src/dataSources/Sales.docs.md", DS_MODULE]
