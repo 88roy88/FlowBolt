@@ -43,7 +43,6 @@ async def list_data_sources(project: ProjectDep, sandbox: SandboxDep) -> list[Pr
     ]
 
 
-# Apart from the list, so a slow or unavailable FLAPI never delays or breaks it.
 @router.get("/updates", dependencies=[require_permission(Permission.read)])
 async def list_updates(
     project: ProjectDep, sandbox: SandboxDep, authorization: TokenDep = None
