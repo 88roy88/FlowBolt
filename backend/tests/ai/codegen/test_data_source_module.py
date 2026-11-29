@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from flow44.ai.codegen.data_source_module import generate_data_source_module
 from flow44.logic.models import (
     DataSourceFieldSchema,
@@ -154,9 +152,10 @@ class TestMixedParams:
 
 
 class TestDisplayNameComment:
-    def test_comment_only_on_non_redundant_display_name(self) -> None:
+    def test_comment_on_non_redundant_or_query_display_name(self) -> None:
         # "name" / "Name" → redundant → no comment
         # "dept_id" / "Department" → different → comment emitted
+        # "title" / "Title" + query display name → redundant, but comment emitted
         params = DataSourceParamsInfo(
             parameters=[
                 ParamDefinition(
@@ -177,6 +176,16 @@ class TestDisplayNameComment:
                     options=[],
                     cube_id="employees",
                 ),
+                ParamDefinition(
+                    name="title",
+                    display_name="Title",
+                    query_display_name="רשימת עובדים",
+                    type="string",
+                    is_required=True,
+                    is_single_value=True,
+                    options=[],
+                    cube_id="employees",
+                ),
             ],
             require_any=False,
         )
@@ -188,6 +197,7 @@ class TestDisplayNameComment:
         )
         assert "name: string;\n  deptId: string; // Department" in result
         assert "name: string; // Name" not in result
+        assert "title: string; // Title (רשימת עובדים)\n" in result
 
     def test_comment_prefers_quick_info_display_name_and_description(self) -> None:
         params = DataSourceParamsInfo(
@@ -223,34 +233,6 @@ class TestDisplayNameComment:
         )
         assert "deptId: string; // Department — Owning department\n" in result
         assert "name?: string; // Full name\n" in result
-
-
-class TestQueryDisplayNameComment:
-    @pytest.mark.parametrize(
-        ("display_name", "query_name"),
-        [
-            # Repeats the param name: still shown next to the query name
-            ("Name", "Employees"),
-            # Hebrew, with spaces
-            ("שם פרטי", "רשימת עובדים"),
-        ],
-    )
-    def test_comment_includes_query_display_name(self, display_name: str, query_name: str) -> None:
-        params = DataSourceParamsInfo(
-            parameters=[
-                ParamDefinition(
-                    name="name",
-                    display_name=display_name,
-                    query_display_name=query_name,
-                    type="string",
-                    is_required=True,
-                    is_single_value=True,
-                    cube_id="employees",
-                ),
-            ],
-        )
-        result = generate_data_source_module(data_source_id="1", sanitized_name="Employee", params_info=params)
-        assert f"name: string; // {display_name} ({query_name})\n" in result
 
 
 class TestArrayParam:
