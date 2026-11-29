@@ -44,7 +44,6 @@ class DataSourceContext(DataSourceBase):
     sample_data: dict[str, Any] | None = None
     module_path: str = ""
     generated_files: dict[str, str] = Field(default_factory=dict)
-    # Not stored in the DB: the generated module records it, so versions restore it along with the code.
     package_updated_date: str = ""
 
     def to_prompt_context(self) -> dict[str, Any]:

@@ -19,7 +19,7 @@ from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole, get_messages
 from flow44.db.project import get_project
 from flow44.db.project_data_source import DataSourceContext, update_project_data_sources
-from flow44.logic.project_data_sources import list_active
+from flow44.logic.project_data_sources import list_active_data_sources
 from flow44.sandbox.main import PnpmSandbox
 from flow44.services.logging.helpers import bi_logger
 
@@ -169,7 +169,7 @@ class FollowUpAgent(ChatAgent):
         existing_data_source_contexts: list[DataSourceContext] = []
 
         if data_source_ids:
-            stored_contexts = await list_active(self.project_id, self.sandbox)
+            stored_contexts = await list_active_data_sources(self.project_id, self.sandbox)
             stored_by_id = {ds.data_source_id: ds for ds in stored_contexts}
             await self.emit({"type": "phase", "phase": "fetching_data_sources"})
             try:

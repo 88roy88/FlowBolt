@@ -68,7 +68,7 @@ def generate_data_source_module(
         parts.append(type_defs)
     parts.append(types_block)
     parts.append(f"{signature} {{\n{body}}}")
-    date = " ".join(package_updated_date.split())  # Sanitize the string
+    date = " ".join(package_updated_date.split())  # Sanitize string
     header = f"{PACKAGE_UPDATED_HEADER}{date}\n" if date else ""
     return header + "\n\n".join(parts) + "\n"
 

@@ -4,7 +4,7 @@ import { Check, Copy, History, X } from 'lucide-react';
 import { logger } from '../../services/logger';
 import { useDataSourceActivityStore, type DataSourceCall } from '../../stores/dataSourceActivity';
 import type { ParamLabel, ProjectDataSource } from '../../types';
-import { describeParams, formatBody } from '../../utils/dataSourceParams';
+import { describeParams, formatBody } from '../../utils/dataSourceParamsFormatting';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 

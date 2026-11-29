@@ -1,5 +1,3 @@
-"""A data source exists while its generated module is in the workspace, so versions carry it with its files."""
-
 import asyncio
 import logging
 import os
@@ -52,7 +50,7 @@ def _exists(sandbox: PnpmSandbox, path: str) -> bool:
     return os.path.isfile(os.path.join(sandbox.workspace_dir, path))
 
 
-async def list_active(project_id: str, sandbox: PnpmSandbox) -> list[DataSourceContext]:
+async def list_active_data_sources(project_id: str, sandbox: PnpmSandbox) -> list[DataSourceContext]:
     return [ds for ds in await get_project_data_sources(project_id) if _exists(sandbox, module_path(ds))]
 
 
