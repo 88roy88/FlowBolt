@@ -99,13 +99,13 @@ export function RemoveDataSourceDialog({ projectId, dataSource, onClose, onRemov
             {t('common.cancel')}
           </Button>
           {inUse && (
-            <Button key="ask-ai" onClick={askAi}>
+            <Button onClick={askAi}>
               <Sparkles size={14} />
               {t('dataSources.dialog.askAi')}
             </Button>
           )}
           {usages?.length === 0 && (
-            <Button key="remove" variant="destructive" onClick={handleRemove} disabled={removing}>
+            <Button variant="destructive" onClick={handleRemove} disabled={removing}>
               {removing && <Loader2 size={14} className="animate-spin" />}
               {t('dataSources.dialog.remove')}
             </Button>
