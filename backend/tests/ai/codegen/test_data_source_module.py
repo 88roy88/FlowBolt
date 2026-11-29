@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from flow44.ai.codegen.data_source_module import generate_data_source_module
-from flow44.config import settings
 from flow44.logic.models import (
     DataSourceFieldSchema,
     DataSourceParamsInfo,
@@ -226,42 +225,32 @@ class TestDisplayNameComment:
         assert "name?: string; // Full name\n" in result
 
 
-class TestUnindicativeDisplayNames:
+class TestQueryDisplayNameComment:
     @pytest.mark.parametrize(
-        ("quick_name", "query_name", "expected"),
+        ("display_name", "query_name"),
         [
-            # Listed: gets the query name, matched case-insensitively
-            ("start date", "Flights", "// start date (Flights) — When"),
-            # Listed and redundant with the param name: still shown
-            ("Name", "Employees", "// Name (Employees) — When"),
-            # Not listed
-            ("Departure", "Flights", "// Departure — When"),
-            # Only a whole-name match counts
-            ("Start Date UTC", "Flights", "// Start Date UTC — When"),
-            # No query name to add
-            ("Start Date", None, "// Start Date — When"),
+            # Repeats the param name: still shown next to the query name
+            ("Name", "Employees"),
+            # Hebrew, with spaces
+            ("שם פרטי", "רשימת עובדים"),
         ],
     )
-    def test_comment(
-        self, monkeypatch: pytest.MonkeyPatch, quick_name: str, query_name: str | None, expected: str
-    ) -> None:
-        monkeypatch.setattr(settings, "UNINDICATIVE_PARAM_DISPLAY_NAMES", ["Start Date", "name"])
+    def test_comment_includes_query_display_name(self, display_name: str, query_name: str) -> None:
         params = DataSourceParamsInfo(
             parameters=[
                 ParamDefinition(
                     name="name",
-                    display_name="Name",
+                    display_name=display_name,
                     query_display_name=query_name,
-                    quick_info=QuickParamInfo(display_name=quick_name, description="When"),
                     type="string",
                     is_required=True,
                     is_single_value=True,
-                    cube_id="flights",
+                    cube_id="employees",
                 ),
             ],
         )
-        result = generate_data_source_module(data_source_id="1", sanitized_name="Flight", params_info=params)
-        assert f"name: string; {expected}\n" in result
+        result = generate_data_source_module(data_source_id="1", sanitized_name="Employee", params_info=params)
+        assert f"name: string; // {display_name} ({query_name})\n" in result
 
 
 class TestArrayParam:
