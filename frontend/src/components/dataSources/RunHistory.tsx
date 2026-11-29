@@ -28,7 +28,6 @@ function CopyButton({ dataSourceId, body, cut }: { dataSourceId: string; body: s
     try {
       // Throws on a page without HTTPS, where there is no clipboard.
       await navigator.clipboard.writeText(formatBody(body));
-      // Never the params themselves.
       logger.info('data_source_params_copied', { data_source_id: dataSourceId });
     } catch {
       next = 'copyFailed';
@@ -42,7 +41,6 @@ function CopyButton({ dataSourceId, body, cut }: { dataSourceId: string; body: s
   const Icon = outcome === 'copied' ? Check : outcome === 'copyFailed' ? X : Copy;
 
   return (
-    // A disabled button shows no tooltip, so the reason goes on the wrapper.
     <span title={cut ? t('dataSources.copyCut') : label} className="inline-flex shrink-0">
       <Button
         variant="ghost"
