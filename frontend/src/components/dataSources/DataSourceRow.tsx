@@ -20,6 +20,7 @@ interface DataSourceRowProps {
   canWrite: boolean;
   selected: boolean;
   onSelect: () => void;
+  /** The package's date when it's newer than the data source's module, otherwise null. */
   updatedDate: string | null;
   syncBlockedReason: string | null;
   onSync: () => void;
