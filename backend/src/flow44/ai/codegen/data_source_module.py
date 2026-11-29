@@ -138,18 +138,21 @@ def _build_signature(
 
 def _quick_param_comment(p: ParamDefinition) -> str:
     info = p.quick_info
-    display_name = (info and info.display_name) or p.display_name
     description = (info and info.description) or p.description
-    parts: list[str] = []
-    if info and info.display_name and p.query_display_name and _is_unindicative(info.display_name):
-        # Kept even when it repeats the param name, so the query name has something to qualify.
-        parts.append(f"{info.display_name} ({p.query_display_name})")
-    elif display_name and not _redundant_display_name(p.name, display_name):
-        parts.append(display_name)
-    if description:
-        parts.append(description)
+    parts = [part for part in (_comment_display_name(p), description) if part]
     text = " ".join(" — ".join(parts).split())
     return f" // {text}" if text else ""
+
+
+def _comment_display_name(p: ParamDefinition) -> str | None:
+    quick_name = p.quick_info.display_name if p.quick_info else None
+    if quick_name and p.query_display_name and _is_unindicative(quick_name):
+        return f"{quick_name} ({p.query_display_name})"
+
+    display_name = quick_name or p.display_name
+    if _redundant_display_name(p.name, display_name):
+        return None
+    return display_name
 
 
 def _is_unindicative(display_name: str) -> bool:
