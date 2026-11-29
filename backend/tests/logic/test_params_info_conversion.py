@@ -61,6 +61,27 @@ class TestToParamsInfo:
         assert p.is_require_any is False
         assert [(o.name, o.value) for o in p.options] == [("Active", "Active")]
 
+    @pytest.mark.parametrize(
+        ("wire", "expected"),
+        [({"QueryDisplayName": "Employees"}, "Employees"), ({}, None)],
+    )
+    async def test_query_display_name(
+        self, monkeypatch: pytest.MonkeyPatch, wire: dict[str, str], expected: str | None
+    ) -> None:
+        raw = {
+            "Name": "status",
+            "DisplayName": "Status",
+            "Type": "String",
+            "IsSingleValue": True,
+            "IsRequired": False,
+            **wire,
+        }
+        info = _flapi_info(flapi_models.QuickParamDefinition.model_validate(raw))
+        monkeypatch.setattr(ds_logic.data_source_client, "get_quick_params_info", AsyncMock(return_value=info))
+
+        result = await ds_logic.get_params_info("1")
+        assert result.parameters[0].query_display_name == expected
+
     async def test_require_any_lifted_to_outer(self, monkeypatch: pytest.MonkeyPatch) -> None:
         info = _flapi_info(
             _param("region", is_require_any=True, options=[("North", "North")]),
