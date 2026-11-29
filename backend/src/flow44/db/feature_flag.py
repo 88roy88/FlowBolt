@@ -87,7 +87,6 @@ async def list_flag_states(keys: Iterable[str]) -> dict[str, FlagState]:
 async def update_flag(
     key: str,
     updated_by: str,
-    initial: FlagState,
     *,
     enabled_for_all: bool | None = None,
     enabled_for_admins: bool | None = None,
@@ -97,10 +96,9 @@ async def update_flag(
         changes["enabled_for_all"] = enabled_for_all
     if enabled_for_admins is not None:
         changes["enabled_for_admins"] = enabled_for_admins
-    initial_values = {"enabled_for_all": initial.enabled_for_all, "enabled_for_admins": initial.enabled_for_admins}
     stmt = (
         insert(FeatureFlagSetting)
-        .values(key=key, **(initial_values | changes))
+        .values(key=key, **changes)
         .on_conflict_do_update(index_elements=["key"], set_=changes | {"updated_at": func.now()})
     )
     async with database.async_session() as session:
@@ -113,7 +111,6 @@ async def add_flag_target(
     target_type: FlagTargetType,
     target_id: str,
     added_by: str,
-    initial: FlagState,
     display_name: str = "",
     email: str = "",
 ) -> FeatureFlagTarget:
@@ -127,15 +124,10 @@ async def add_flag_target(
         added_by=added_by,
     )
     async with database.async_session() as session:
-        # Targets hang off the flag's settings row; create it from the code defaults on first use.
+        # Targets hang off the flag's settings row; create it (both switches off) on first use.
         await session.execute(
             insert(FeatureFlagSetting)
-            .values(
-                key=key,
-                updated_by=added_by,
-                enabled_for_all=initial.enabled_for_all,
-                enabled_for_admins=initial.enabled_for_admins,
-            )
+            .values(key=key, updated_by=added_by)
             .on_conflict_do_nothing(index_elements=["key"])
         )
         session.add(target)

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from flow44.auth.permissions import is_admin
-from flow44.db.feature_flag import FlagState, FlagTargetType, list_flag_states
+from flow44.db.feature_flag import FlagTargetType, list_flag_states
 from flow44.integrations.directory.client import directory_client
 
 
@@ -14,8 +14,6 @@ class FeatureFlag(StrEnum):
 @dataclass(frozen=True)
 class FlagSpec:
     description: str
-    default_for_all: bool = False
-    default_for_admins: bool = False
 
 
 FLAGS: dict[FeatureFlag, FlagSpec] = {
@@ -28,14 +26,6 @@ FLAGS: dict[FeatureFlag, FlagSpec] = {
         "but also lets the previewed app navigate the whole builder page (top-level navigation).",
     ),
 }
-
-
-def default_flag_state(key: str, spec: FlagSpec) -> FlagState:
-    return FlagState(key=key, enabled_for_all=spec.default_for_all, enabled_for_admins=spec.default_for_admins)
-
-
-def resolve_flag_state(key: str, spec: FlagSpec, states: dict[str, FlagState]) -> FlagState:
-    return states.get(key) or default_flag_state(key, spec)
 
 
 async def get_enabled_flags(user_id: str) -> set[str]:
@@ -52,8 +42,10 @@ async def _get_enabled_among(user_id: str, flags: dict[FeatureFlag, FlagSpec]) -
 
     enabled: set[str] = set()
     group_targets: dict[str, set[str]] = {}
-    for key, spec in flags.items():
-        state = resolve_flag_state(key, spec, states)
+    for key in flags:
+        state = states.get(key)
+        if state is None:
+            continue
         if (
             state.enabled_for_all
             or (state.enabled_for_admins and admin)

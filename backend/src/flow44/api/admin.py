@@ -10,6 +10,7 @@ from flow44.api.deps import UserDep, is_admin
 from flow44.config import settings
 from flow44.db.feature_flag import (
     FeatureFlagTarget,
+    FlagState,
     FlagTargetType,
     add_flag_target,
     list_flag_states,
@@ -28,7 +29,7 @@ from flow44.db.platform_user_group import (
     remove_platform_group,
 )
 from flow44.db.project import Project, list_published_projects
-from flow44.feature_flags import FLAGS, FlagSpec, default_flag_state, resolve_flag_state
+from flow44.feature_flags import FLAGS
 from flow44.sandbox.base import workspace_path
 from flow44.services.maintenance.runner import ProjectMaintenanceResult, run_over_projects
 from flow44.services.maintenance.sandbox_file_permissions import fix_file_permissions
@@ -219,11 +220,9 @@ def _target_response(t: FeatureFlagTarget) -> FlagTargetResponse:
     )
 
 
-def _require_flag_spec(key: str) -> FlagSpec:
-    spec = next((spec for flag, spec in FLAGS.items() if flag == key), None)
-    if spec is None:
+def _require_flag_exists(key: str) -> None:
+    if key not in FLAGS:
         raise HTTPException(status_code=404, detail="Unknown feature flag")
-    return spec
 
 
 def _normalize_target_id(target_type: FlagTargetType, target_id: str) -> str:
@@ -236,7 +235,7 @@ async def list_flags(user_id: AdminDep) -> list[FeatureFlagResponse]:
     states = await list_flag_states(FLAGS.keys())
     responses = []
     for key, spec in FLAGS.items():
-        state = resolve_flag_state(key, spec, states)
+        state = states.get(key) or FlagState(key=key)
         responses.append(
             FeatureFlagResponse(
                 key=key,
@@ -251,25 +250,21 @@ async def list_flags(user_id: AdminDep) -> list[FeatureFlagResponse]:
 
 @router.put("/flags/{key}", status_code=204)
 async def update_flag_switches(user_id: AdminDep, key: str, body: UpdateFlagRequest) -> None:
+    _require_flag_exists(key)
     await update_flag(
-        key,
-        updated_by=user_id,
-        initial=default_flag_state(key, _require_flag_spec(key)),
-        enabled_for_all=body.enabled_for_all,
-        enabled_for_admins=body.enabled_for_admins,
+        key, updated_by=user_id, enabled_for_all=body.enabled_for_all, enabled_for_admins=body.enabled_for_admins
     )
 
 
 @router.post("/flags/{key}/targets", status_code=201)
 async def add_target(user_id: AdminDep, key: str, body: AddFlagTargetRequest) -> FlagTargetResponse:
-    initial = default_flag_state(key, _require_flag_spec(key))
+    _require_flag_exists(key)
     try:
         target = await add_flag_target(
             key,
             body.target_type,
             _normalize_target_id(body.target_type, body.target_id),
             added_by=user_id,
-            initial=initial,
             display_name=body.display_name,
             email=body.email,
         )
@@ -280,7 +275,7 @@ async def add_target(user_id: AdminDep, key: str, body: AddFlagTargetRequest) ->
 
 @router.delete("/flags/{key}/targets/{target_type}/{target_id:path}", status_code=204)
 async def remove_target(user_id: AdminDep, key: str, target_type: FlagTargetType, target_id: str) -> None:
-    _require_flag_spec(key)
+    _require_flag_exists(key)
     if not await remove_flag_target(key, target_type, _normalize_target_id(target_type, target_id)):
         raise HTTPException(status_code=404, detail="Target not found")
 

@@ -13,7 +13,6 @@ from flow44.integrations.directory.client import directory_client
 class _Flag(StrEnum):
     beta = "beta"
     other = "other"
-    on_by_default = "on_by_default"
 
 
 GROUP_DN = "CN=Beta Testers,OU=Groups,DC=corp"
@@ -36,26 +35,6 @@ def _with_states(*states: FlagState):
 
 async def test_unconfigured_flag_is_off_by_default():
     with _with_states():
-        assert await get_enabled_flags("alice") == set()
-
-
-async def test_unconfigured_flag_uses_code_defaults(monkeypatch):
-    monkeypatch.setitem(feature_flags.FLAGS, _Flag.on_by_default, FlagSpec("On", default_for_all=True))
-    with _with_states():
-        assert await get_enabled_flags("alice") == {"on_by_default"}
-
-
-async def test_stored_state_overrides_code_default(monkeypatch):
-    monkeypatch.setitem(feature_flags.FLAGS, _Flag.on_by_default, FlagSpec("On", default_for_all=True))
-    with _with_states(FlagState(key="on_by_default", enabled_for_all=False)):
-        assert await get_enabled_flags("alice") == set()
-
-
-async def test_admin_default(monkeypatch):
-    monkeypatch.setattr(settings, "SYSTEM_ADMIN_IDS", ["admin-user"])
-    monkeypatch.setitem(feature_flags.FLAGS, _Flag.beta, FlagSpec("Beta", default_for_admins=True))
-    with _with_states():
-        assert await get_enabled_flags("admin-user") == {"beta"}
         assert await get_enabled_flags("alice") == set()
 
 

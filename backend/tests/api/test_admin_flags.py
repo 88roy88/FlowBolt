@@ -14,7 +14,6 @@ GROUP_DN = "CN=Beta Testers,OU=Groups,DC=corp"
 
 class _Flag(StrEnum):
     beta = "beta"
-    on_by_default = "on_by_default"
 
 
 @pytest.fixture(autouse=True)
@@ -119,35 +118,3 @@ class TestAdminFlags:
     async def test_remove_missing_target_is_404(self, async_client, test_db):
         response = await async_client.delete("/api/admin/flags/beta/targets/user/alice")
         assert response.status_code == 404
-
-
-@pytest.mark.usefixtures("as_admin")
-class TestFlagCodeDefaults:
-    @pytest.fixture(autouse=True)
-    def _default_on(self, monkeypatch):
-        monkeypatch.setitem(feature_flags.FLAGS, _Flag.on_by_default, FlagSpec("On", default_for_all=True))
-
-    async def _flag(self, client) -> dict:
-        flags = (await client.get("/api/admin/flags")).json()
-        return next(f for f in flags if f["key"] == "on_by_default")
-
-    async def test_unconfigured_flag_shows_and_serves_its_default(self, async_client, test_db):
-        assert (await self._flag(async_client))["enabled_for_all"] is True
-        assert await _features(async_client) == ["on_by_default"]
-
-    async def test_first_change_keeps_the_other_default(self, async_client, test_db):
-        await async_client.put("/api/admin/flags/on_by_default", json={"enabled_for_admins": True})
-        flag = await self._flag(async_client)
-        assert flag["enabled_for_all"] is True
-        assert flag["enabled_for_admins"] is True
-
-    async def test_first_target_keeps_the_default(self, async_client, test_db):
-        await async_client.post(
-            "/api/admin/flags/on_by_default/targets", json={"target_type": "user", "target_id": "alice"}
-        )
-        assert (await self._flag(async_client))["enabled_for_all"] is True
-
-    async def test_turning_off_overrides_the_default(self, async_client, test_db):
-        await async_client.put("/api/admin/flags/on_by_default", json={"enabled_for_all": False})
-        assert (await self._flag(async_client))["enabled_for_all"] is False
-        assert await _features(async_client) == []
