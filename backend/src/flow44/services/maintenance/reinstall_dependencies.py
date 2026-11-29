@@ -16,7 +16,7 @@ async def reinstall_dependencies(project_id: str) -> str:
     try:
         sandbox.configure_npmrc()
         await asyncio.to_thread(shutil.rmtree, os.path.join(workspace_dir, "node_modules"), True)
-        async for _ in sandbox.exec("pnpm install 2>&1"):
+        async for _ in sandbox.exec("pnpm install --frozen-lockfile 2>&1"):
             pass
         if not await asyncio.to_thread(os.path.isdir, os.path.join(workspace_dir, "node_modules")):
             raise RuntimeError("pnpm install did not produce node_modules")

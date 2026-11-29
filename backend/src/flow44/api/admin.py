@@ -22,12 +22,11 @@ from flow44.db.platform_user_group import (
 from flow44.db.project import Project, list_published_projects
 from flow44.sandbox.base import workspace_path
 from flow44.services.maintenance.configure_npmrc import configure_project_npmrc
+from flow44.services.maintenance.platform_update import run_as_platform_update
 from flow44.services.maintenance.reinstall_dependencies import reinstall_dependencies
 from flow44.services.maintenance.runner import ProjectMaintenanceResult, run_over_projects
 from flow44.services.maintenance.sandbox_file_permissions import fix_file_permissions
 from flow44.services.maintenance.template_sync import sync_protected_template_files
-from flow44.services.versioning import service as versioning
-from flow44.services.versioning.git import Git
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -188,15 +187,11 @@ async def sync_protected_files(user_id: AdminDep) -> list[ProjectMaintenanceResu
     """Overwrite each project's template files with the up-to-date template if they differ."""
 
     async def sync_files(project: Project) -> str:
-        git = Git(project.id)
-        has_repo = await git.is_repo()
-        if has_repo and (git.is_detached() or await git.is_dirty()):
-            return "skipped: previewing or unsaved edits"
         workspace_dir = workspace_path(project.id)
-        summary = await asyncio.to_thread(sync_protected_template_files, workspace_dir, settings.TEMPLATE_DIR)
-        if has_repo:
-            await versioning.save_version(project.id, message=versioning.PLATFORM_UPDATE_MESSAGE, author="system")
-        return summary
+        return await run_as_platform_update(
+            project.id,
+            lambda: asyncio.to_thread(sync_protected_template_files, workspace_dir, settings.TEMPLATE_DIR),
+        )
 
     return await run_over_projects(sync_files)
 
@@ -204,7 +199,9 @@ async def sync_protected_files(user_id: AdminDep) -> list[ProjectMaintenanceResu
 @router.post("/maintenance/configure-npmrc", tags=["maintenance"])
 async def configure_projects_npmrc(user_id: AdminDep) -> list[ProjectMaintenanceResult]:
     """Rewrite each project's .npmrc from the current npm/pnpm settings."""
-    return await run_over_projects(lambda project: configure_project_npmrc(project.id))
+    return await run_over_projects(
+        lambda project: run_as_platform_update(project.id, lambda: configure_project_npmrc(project.id))
+    )
 
 
 @router.post("/maintenance/reinstall-dependencies", tags=["maintenance"])
@@ -212,6 +209,6 @@ async def reinstall_project_dependencies(user_id: AdminDep) -> list[ProjectMaint
     """Refresh .npmrc, delete node_modules and reinstall so dependencies are hard-linked from the shared pnpm store."""
 
     async def reinstall(project: Project) -> str:
-        return await reinstall_dependencies(project.id)
+        return await run_as_platform_update(project.id, lambda: reinstall_dependencies(project.id))
 
     return await run_over_projects(reinstall)
