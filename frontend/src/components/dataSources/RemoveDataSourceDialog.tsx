@@ -21,7 +21,6 @@ interface RemoveDataSourceDialogProps {
 export function RemoveDataSourceDialog({ projectId, dataSource, onClose, onRemoved }: RemoveDataSourceDialogProps) {
   const { t } = useTranslation();
   const appendToDraft = useChatStore((s) => s.appendToDraft);
-  /** Null while checking. */
   const [usages, setUsages] = useState<DataSourceUsage[] | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -99,7 +98,6 @@ export function RemoveDataSourceDialog({ projectId, dataSource, onClose, onRemov
           <Button variant="outline" onClick={onClose} disabled={removing}>
             {t('common.cancel')}
           </Button>
-          {/* Keyed, and absent while checking, so one button never fades into the other. */}
           {inUse && (
             <Button key="ask-ai" onClick={askAi}>
               <Sparkles size={14} />
