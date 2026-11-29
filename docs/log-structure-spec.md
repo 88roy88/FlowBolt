@@ -127,6 +127,14 @@ Trigger: the user rates a response.
 | `rating_value` | enum: `up`, `down` | Yes | The rating the user gave. |
 | `rating_comment_provided` | boolean | Yes | Whether the user also left a comment. |
 
+#### `agent_max_iterations_reached`
+Trigger: an agent uses all its LLM turns for one prompt before it finishes. The agent then stops and tells the user what is left to do.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `agent` | enum: `followup` | Yes | Agent that reached the limit. |
+| `max_iterations` | integer | Yes | Turn limit in effect for the run. Set by `AIB_AI_FOLLOWUP_MAX_ITERATIONS`. |
+
 ### 4.3 Code Events
 
 #### `code_generated`
@@ -213,6 +221,8 @@ Trigger: the running app calls flapi.
 | `data_source_id` | string | Yes | Package this call belongs to. |
 | `endpoint` | string | Yes | flapi endpoint called. |
 | `duration_ms` | integer | Yes | Time from request to response. |
+| `app_source` | enum: `preview`, `published` | No | Whether the call came from the builder preview or a published app. Sent by the app itself, so absent for apps built from an older template. |
+| `flow_trace_id` | string | No | Trace ID returned by flapi next to the results. |
 | `status_code` | integer | Yes | HTTP status code of the response. |
 | `is_error` | boolean | Yes | True if the call failed, false if successful. |
 | `error_message` | string | No | Short, sanitized error text, present only when `is_error` is true. |
