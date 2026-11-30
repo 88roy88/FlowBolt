@@ -7,7 +7,6 @@ import jwt
 from fastapi import Cookie, Depends, HTTPException, WebSocketException, status
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
-from starlette.requests import HTTPConnection
 
 from flow44.auth.permissions import (
     DisplayRole,
@@ -71,19 +70,7 @@ class TokenPayload(BaseModel):
         }
 
 
-class _AuthorizationHeader(APIKeyHeader):
-    """Documents the header as a Swagger security scheme and also works on WebSocket routes.
-
-    Older FastAPI versions type ``APIKeyHeader.__call__`` as ``request: Request``, which FastAPI cannot
-    inject on a WebSocket route (``missing 1 required positional argument: 'request'``). Typing it as
-    ``HTTPConnection`` works for both HTTP and WebSocket.
-    """
-
-    async def __call__(self, request: HTTPConnection) -> str | None:  # type: ignore[override]
-        return request.headers.get(self.model.name) or None  # auto_error=False: missing header is just None
-
-
-authorization_scheme = _AuthorizationHeader(name="Authorization", auto_error=False)
+authorization_scheme = APIKeyHeader(name="Authorization", auto_error=False)
 
 
 def get_authorization_header(

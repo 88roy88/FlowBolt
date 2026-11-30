@@ -1,5 +1,6 @@
 """The Authorization header scheme must work on WebSocket routes and still show up in Swagger.
 
+The stock APIKeyHeader only works on WebSocket routes from FastAPI 0.144.0 (pyproject pins that floor).
 Uses a standalone app so conftest's dependency overrides on the real app can't mask regressions.
 """
 
