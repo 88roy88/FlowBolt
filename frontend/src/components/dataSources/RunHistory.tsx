@@ -6,7 +6,7 @@ import { useDataSourceActivityStore, type DataSourceCall } from '../../stores/da
 import type { ParamLabel, ProjectDataSource } from '../../types';
 import { describeParams, formatBody } from '../../utils/dataSourceParamsFormatting';
 import { readRunError } from '../../utils/dataSourceRunDetails';
-import { CopyButton } from './CopyButton';
+import { CopyButton } from '../ui/copy-button';
 import { ResultsWindow, type OpenedRun } from './runResults/ResultsWindow';
 import { RunError } from './runResults/RunError';
 import { RunResultsSummary } from './runResults/RunResultsSummary';

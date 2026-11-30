@@ -1,5 +1,7 @@
 {
   "common": {
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy",
     "cancel": "Cancel",
     "close": "Close",
     "create": "Create",
@@ -127,8 +129,6 @@
     "selectForRuns": "Select a data source to see its recent runs",
     "recentRuns": "Recent runs",
     "copy": "Copy parameters",
-    "copied": "Copied",
-    "copyFailed": "Couldn't copy",
     "copyCut": "These params are too large to copy: they arrived cut short",
     "copyError": "Copy error",
     "viewDetails": "View details",

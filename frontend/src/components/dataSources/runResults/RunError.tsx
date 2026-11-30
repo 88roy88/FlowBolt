@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { readRunError } from '../../../utils/dataSourceRunDetails';
 import { formatBody } from '../../../utils/dataSourceParamsFormatting';
-import { CopyButton } from '../CopyButton';
+import { CopyButton } from '../../ui/copy-button';
 
 export function RunError({ error, onOpen }: { error: string; onOpen: () => void }) {
   const { t } = useTranslation();

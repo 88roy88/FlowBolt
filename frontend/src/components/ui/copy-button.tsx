@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Copy, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '../ui/button';
+import { Button } from './button';
 
 const FEEDBACK_MS = 2000;
 
@@ -32,7 +32,7 @@ export function CopyButton({ label, text, blockedReason = null, onCopied }: Copy
     timer.current = setTimeout(() => setOutcome(null), FEEDBACK_MS);
   };
 
-  const shown = outcome ? t(`dataSources.${outcome}`) : label;
+  const shown = outcome ? t(`common.${outcome}`) : label;
   const Icon = outcome === 'copied' ? Check : outcome === 'copyFailed' ? X : Copy;
 
   return (
