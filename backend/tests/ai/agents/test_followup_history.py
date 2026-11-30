@@ -115,7 +115,6 @@ def test_user_turns_carry_their_attachment_blocks_before_the_text() -> None:
 
 
 def test_attachments_count_toward_the_history_budget(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "AI_HISTORY_MIN_RUNS", 1)
     monkeypatch.setattr(settings, "AI_HISTORY_CHAR_BUDGET", 1000)
     history = _history(2)
     image = ImageContent.from_data_uri("data:image/png;base64," + "A" * 1000)

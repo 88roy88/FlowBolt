@@ -67,7 +67,6 @@ class AIModelSettings(BuildAppSettings):
     AI_REQUEST_TIMEOUT: int = 300
     AI_STREAM_TIMEOUT: int = 600
     AI_HISTORY_CHAR_BUDGET: int = 600_000
-    AI_HISTORY_MIN_RUNS: int = 5
     # Only the latest user turns resend their attachments; older ones become a text placeholder.
     AI_HISTORY_ATTACHMENT_TURNS: int = 3
     # Model ids that accept images even though litellm doesn't list them as vision capable.
