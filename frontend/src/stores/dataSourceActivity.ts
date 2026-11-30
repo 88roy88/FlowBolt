@@ -1,12 +1,15 @@
 import { create } from 'zustand';
+import { isSkippedError, readQueryError } from '../utils/dataSourceRunDetails';
 
 type CallResult = 'ok' | 'error' | 'aborted';
 
 export interface QueryRows {
   query: string;
   rows: number;
-  /** A failed query's error object, as JSON. */
+  /** A failed or skipped query's error object, as JSON. */
   error?: string;
+  /** Worked out once, when the error arrives, since errors can be long. */
+  skipped?: boolean;
 }
 
 export interface DataSourceCall {
@@ -24,7 +27,10 @@ export interface DataSourceCall {
 interface DataSourceActivity {
   count: number;
   running: string[];
-  lastResult: 'ok' | 'error' | null;
+  /** `partial` is a run that succeeded with some of its queries failing. */
+  lastResult: 'ok' | 'partial' | 'error' | null;
+  /** The call `lastResult` is about. */
+  lastCallId: string | null;
   /** Newest first. */
   recent: DataSourceCall[];
 }
@@ -40,7 +46,7 @@ interface DataSourceActivityState {
 
 export const MAX_RECENT_CALLS = 20;
 
-const IDLE: DataSourceActivity = { count: 0, running: [], lastResult: null, recent: [] };
+const IDLE: DataSourceActivity = { count: 0, running: [], lastResult: null, lastCallId: null, recent: [] };
 
 export const useDataSourceActivityStore = create<DataSourceActivityState>((set) => ({
   byId: {},
@@ -76,7 +82,7 @@ export const useDataSourceActivityStore = create<DataSourceActivityState>((set) 
             ...activity,
             running: activity.running.filter((id) => id !== callId),
             // A cancelled call says nothing about whether the data source works.
-            lastResult: result === 'aborted' ? activity.lastResult : result,
+            ...(result !== 'aborted' && { lastResult: result, lastCallId: callId }),
             recent: activity.recent.map((call) => (call.id === callId ? { ...call, result, status } : call)),
           },
         },
@@ -89,7 +95,10 @@ export const useDataSourceActivityStore = create<DataSourceActivityState>((set) 
       const activity = state.byId[dataSourceId];
       if (!activity?.recent.some((call) => call.id === callId)) return state;
       const recent = activity.recent.map((call) => (call.id === callId ? { ...call, ...details } : call));
-      return { byId: { ...state.byId, [dataSourceId]: { ...activity, recent } } };
+      // The queries arrive after the call has ended, by which time a later call may have ended too.
+      const partial = callId === activity.lastCallId && details.rows?.some((q) => q.error !== undefined);
+      const lastResult = partial ? 'partial' : activity.lastResult;
+      return { byId: { ...state.byId, [dataSourceId]: { ...activity, lastResult, recent } } };
     });
   },
 
@@ -139,7 +148,9 @@ export function handleDataSourceMessage(data: Record<string, unknown>): boolean 
     // Copies just these fields, so nothing else a message carries is ever kept.
     store.addDetails(dataSourceId, callId, {
       rows: rows.map(({ query, rows: count, error: queryError }) => ({
-        query, rows: count, ...(queryError !== undefined && { error: queryError }),
+        query,
+        rows: count,
+        ...(queryError !== undefined && { error: queryError, skipped: isSkippedError(readQueryError(queryError)) }),
       })),
     });
   } else if (phase === 'details' && typeof error === 'string') {

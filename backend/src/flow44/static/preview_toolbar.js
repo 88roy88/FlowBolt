@@ -19,9 +19,6 @@
   var PROMPT_TIMEOUT_MS = 3000;
   var MAX_COMPONENTS = 4;
   var MAX_PARAMS_CHARS = 100000;
-  var MAX_ERROR_FIELD_CHARS = 100000;
-  var MIN_ERROR_FIELD_CHARS = 1000;
-  var MAX_QUERY_ERRORS_CHARS = 500000;
   var RUN_PATH = /\/api\/data-source\/([^/]+)\/run$/;
   var IGNORED_COMPONENTS =
     /^(BrowserRouter|HashRouter|MemoryRouter|Router|Routes|Route|RenderedRoute|Outlet|Suspense|StrictMode|Fragment|ErrorBoundary)$|(Provider|Consumer|Context|Boundary)$/;
@@ -101,38 +98,22 @@
     }
   }
 
-  // A failed query returns this in place of its rows. Kept strict, so that result data is never taken for an error.
+  // A failed query returns an error object in place of its array of rows. Any of its fields may be missing, but
+  // one of these two is expected, so that other objects are never taken for an error and kept.
   function isQueryError(value) {
     return (
       !!value && typeof value === 'object' && !Array.isArray(value) &&
-      'error' in value && 'message' in value && 'stack' in value
+      ('errorType' in value || 'errorEnrichment' in value)
     );
-  }
-
-  // Shortens long strings one by one, so that what's kept is still JSON that can be explored field by field.
-  function errorJson(value, maxFieldChars) {
-    return JSON.stringify(value, function (key, field) {
-      if (typeof field !== 'string' || field.length <= maxFieldChars) return field;
-      return field.slice(0, maxFieldChars) + '\u2026 [' + (field.length - maxFieldChars) + ' more characters not kept]';
-    });
   }
 
   // How many rows each query returned, or its error, from the run endpoint's `{ data: { query: rows } }`.
   function summarizeQueries(body) {
     var data = body && body.data;
     if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-    var names = Object.keys(data);
-    var failed = names.filter(function (query) {
-      return isQueryError(data[query]);
-    }).length;
-    // The more queries failed, the less of each long field is kept.
-    var maxFieldChars = Math.max(
-      MIN_ERROR_FIELD_CHARS,
-      Math.min(MAX_ERROR_FIELD_CHARS, Math.floor(MAX_QUERY_ERRORS_CHARS / failed)),
-    );
-    return names.map(function (query) {
+    return Object.keys(data).map(function (query) {
       var rows = data[query];
-      if (isQueryError(rows)) return { query: query, rows: 0, error: errorJson(rows, maxFieldChars) };
+      if (isQueryError(rows)) return { query: query, rows: 0, error: JSON.stringify(rows) };
       return { query: query, rows: Array.isArray(rows) ? rows.length : rows == null ? 0 : 1 };
     });
   }
@@ -167,13 +148,7 @@
         send(details);
       }
       function reportError(text) {
-        var error;
-        try {
-          error = errorJson(JSON.parse(text), MAX_ERROR_FIELD_CHARS);
-        } catch (e) {
-          error = clip(text, MAX_ERROR_FIELD_CHARS);
-        }
-        report('details', { error: error });
+        report('details', { error: text });
       }
       // Reads a copy on the side, so the app gets its response without waiting. Counts and errors leave here; rows never do.
       function reportDetails(response) {

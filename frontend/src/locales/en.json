@@ -133,12 +133,37 @@
     "copyError": "Copy error",
     "viewDetails": "View details",
     "explorer": {
-      "fields": "Fields",
+      "summary": "Summary",
       "raw": "Raw",
       "wrap": "Wrap",
-      "copyField": "Copy {{field}}"
+      "copyException": "Copy exception"
     },
+    "errorKinds": {
+      "blacklisted": "Blacklisted user or package",
+      "unauthorized": "Not authorized",
+      "forbidden": "Access denied",
+      "rateLimited": "Too many requests",
+      "quickParameters": "Invalid quick parameters",
+      "parameters": "Invalid parameters",
+      "load": "The package failed to load",
+      "timeout": "Timed out"
+    },
+    "errorFields": {
+      "type": "Type",
+      "message": "Message",
+      "details": "Details",
+      "status": "Status",
+      "traceId": "Trace ID",
+      "exception": "Exception",
+      "queryErrors": "Query errors ({{count}})",
+      "unnamedQuery": "Query {{number}}"
+    },
+    "errorUnknown": "Unknown error",
     "results": {
+      "skippedCount_one": "{{count}} skipped",
+      "skippedCount_other": "{{count}} skipped",
+      "skippedOnly": "Skipped {{count}}",
+      "skippedRow": "Skipped",
       "errorTitle": "Run error · {{time}}",
       "failedCount_one": "{{count}} failed",
       "failedCount_other": "{{count}} failed",
@@ -161,6 +186,7 @@
     },
     "noParams": "No parameters",
     "result": {
+      "partial": "Partially failed",
       "running": "Running",
       "ok": "Succeeded",
       "error": "Failed",

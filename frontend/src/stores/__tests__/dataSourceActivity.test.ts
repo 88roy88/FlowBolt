@@ -44,11 +44,19 @@ describe('data source activity', () => {
     handleDataSourceMessage({ type: 'data-source-call', phase: 'end', dataSourceId: '12', callId: 'a', result: 'ok', status: 200 });
     handleDataSourceMessage({
       type: 'data-source-call', phase: 'details', dataSourceId: '12', callId: 'a',
-      rows: [{ query: 'Sales', rows: 2, data: ['secret'] }, { query: 'Users', rows: 0, error: '{}' }],
+      rows: [
+        { query: 'Sales', rows: 2, data: ['secret'] },
+        { query: 'Users', rows: 0, error: '{"errorType":"MissedQueryError"}' },
+        { query: 'Orders', rows: 0, error: '{}' },
+      ],
     });
 
     expect(activity().recent[0]).toMatchObject({ status: 200, error: null });
-    expect(activity().recent[0].rows).toStrictEqual([{ query: 'Sales', rows: 2 }, { query: 'Users', rows: 0, error: '{}' }]);
+    expect(activity().recent[0].rows).toStrictEqual([
+      { query: 'Sales', rows: 2 },
+      { query: 'Users', rows: 0, error: '{"errorType":"MissedQueryError"}', skipped: true },
+      { query: 'Orders', rows: 0, error: '{}', skipped: false },
+    ]);
   });
 
   it('ignores details that are malformed or belong to no run', () => {
@@ -61,6 +69,25 @@ describe('data source activity', () => {
 
     expect(activity().recent).toHaveLength(1);
     expect(activity().recent[0]).toMatchObject({ rows: null, error: null });
+  });
+
+  it('marks a successful call with a failed query as partial, unless a later call has ended since', () => {
+    const failedQuery = (callId: string) =>
+      handleDataSourceMessage({
+        type: 'data-source-call', phase: 'details', dataSourceId: '12', callId,
+        rows: [{ query: 'Sales', rows: 0, error: '{}' }],
+      });
+    start('a');
+    end('a', 'ok');
+    failedQuery('a');
+    expect(activity().lastResult).toBe('partial');
+
+    start('b');
+    start('c');
+    end('b', 'ok');
+    end('c', 'ok');
+    failedQuery('b');
+    expect(activity().lastResult).toBe('ok');
   });
 
   it('keeps the previous result when a call is cancelled', () => {

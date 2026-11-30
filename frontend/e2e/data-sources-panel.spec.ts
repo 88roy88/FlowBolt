@@ -326,6 +326,33 @@ test.describe('Data Sources panel', () => {
     await expect(explorer.locator('table')).toHaveCount(0);
   });
 
+  test("explains a failed package, by the status in its error rather than our backend's", async ({ page }) => {
+    const { rows, preview } = await openPanel(page);
+    await rows.first().click();
+    const body = {
+      traceId: 'trace-123', status: 429, errorType: 'RateLimitError', failureCauser: 'User', message: 'Slow down',
+      errorEnrichment: {
+        error: 'Quota used up',
+        queriesErrors: [{ errorType: 'QueryExecutionError', message: 'Boom', errorEnrichment: { displayName: 'Orders' } }],
+      },
+    };
+    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ status: 502, json: body }));
+
+    await preview.locator('#again').click();
+
+    const run = page.getByTestId('data-source-run').first();
+    await expect(run).toContainText('Failed · 429');
+    await expect(run.getByTestId('data-source-error')).toContainText('Too many requests');
+    await run.getByRole('button', { name: 'View details' }).click();
+    const explorer = page.getByTestId('data-source-error-window');
+    for (const shown of ['RateLimitError', 'Slow down', 'Quota used up', 'trace-123', 'Orders', 'Boom']) {
+      await expect(explorer).toContainText(shown);
+    }
+    await expect(explorer).not.toContainText('Caused by');
+    await explorer.getByRole('button', { name: 'Raw' }).click();
+    await expect(explorer.locator('pre')).toContainText('"failureCauser": "User"');
+  });
+
   test('shows why a request never got a response', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read']);
     const { rows, preview } = await openPanel(page);
@@ -339,27 +366,32 @@ test.describe('Data Sources panel', () => {
     await expect(run).not.toContainText('Failed ·');
     await run.getByRole('button', { name: 'View details' }).click();
     const explorer = page.getByTestId('data-source-error-window');
-    await expect(explorer.locator('pre')).toHaveText('Failed to fetch');
-    await expect(explorer.getByRole('button', { name: 'Raw' })).toHaveCount(0);
+    await expect(explorer).toContainText('Failed to fetch');
   });
 
   test('lets you explore every field of each failed query', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const { rows, preview } = await openPanel(page);
     await rows.first().click();
-    // Longer than fits in one field if cut as plain text, which would leave no fields to explore.
-    const stack = Array.from({ length: 600 }, (_, i) => `    at step${i} (/srv/flapi/query-executor.js:${i}:17)`).join('\n');
+    // Very long, as errors are kept whole.
+    const stack = Array.from({ length: 3000 }, (_, i) => `    at step${i} (/srv/flapi/query-executor.js:${i}:17)`).join('\n');
     const forecast = {
-      error: 'QueryTimeoutError', message: 'Timed out after 30000ms', userFriendlyError: 'The forecast took too long',
-      stack, context: { warehouse: 'analytics' },
+      errorType: 'QueryExecutionError',
+      message: 'Timed out after 30000ms',
+      errorEnrichment: {
+        displayName: 'Forecast',
+        warehouse: 'analytics',
+        userFriendlyError: { FriendlyErrorMessage: 'The forecast took too long', ExceptionString: stack },
+      },
     };
     const data = {
       Orders: [{ id: 'secret row' }],
       Forecast: forecast,
       Returns: [],
-      // Not the shape of a failed query, so it's counted like any other result.
+      // Has neither errorType nor errorEnrichment, so it's counted like any other result.
       Notes: { error: 'secret value', message: 'secret value' },
-      Revenue: { error: 'SqlError', message: "invalid identifier 'REGION'", stack: 'at compile' },
+      // Most of a failed query's fields may be missing or empty.
+      Revenue: { errorType: 'MissedQueryError', message: "invalid identifier 'REGION'", errorEnrichment: null },
     };
     await page.route('**/api/data-source/12/run', (route) => route.fulfill({ json: { data } }));
 
@@ -367,11 +399,14 @@ test.describe('Data Sources panel', () => {
 
     const run = page.getByTestId('data-source-run').first();
     const summary = run.getByTestId('data-source-results-summary');
-    await expect(summary).toHaveText('5 queries·2 failed·1 empty');
+    await expect(summary).toHaveText('5 queries·1 failed·1 skipped·1 empty');
+    await expect(run).toContainText('Partially failed');
+    await expect(rows.first()).toContainText('Ran 2× · Partially failed');
     await summary.click();
     const results = page.getByTestId('data-source-error-window');
     await expect(results.locator('tbody tr')).toContainText(['Forecast', 'Revenue', 'Returns', 'Orders', 'Notes']);
     await expect(results.locator('tbody tr').first()).toContainText('The forecast took too long');
+    await expect(results.locator('tbody tr').nth(1)).toContainText('Skipped');
     await expect(results).not.toContainText('secret');
     await expect(page.getByRole('dialog', { name: /Results/ })).toHaveCount(0);
 
@@ -379,11 +414,11 @@ test.describe('Data Sources panel', () => {
     const explorer = results;
     await expect(results.getByRole('button', { name: /Forecast/ })).toHaveAttribute('aria-current', 'true');
     await expect(results.getByRole('heading', { name: 'Forecast' })).toBeVisible();
-    await expect(explorer).toContainText('QueryTimeoutError');
+    await expect(explorer).toContainText('QueryExecutionError');
     await expect(explorer).toContainText('Timed out after 30000ms');
-    await expect(explorer).toContainText('at step599');
-    await expect(explorer).toContainText('analytics');
-    await explorer.getByRole('button', { name: 'Copy stack' }).click();
+    await expect(explorer).toContainText('at step2999');
+    await expect(explorer).not.toContainText('analytics');
+    await explorer.getByRole('button', { name: 'Copy exception' }).click();
     await expect(explorer.getByRole('button', { name: 'Copied' })).toBeVisible();
     const copiedStack = await page.evaluate(() => navigator.clipboard.readText());
     expect(copiedStack.replace(/\r\n/g, '\n')).toBe(stack);
@@ -397,6 +432,7 @@ test.describe('Data Sources panel', () => {
     await explorer.getByRole('button', { name: /Revenue/ }).click();
     await expect(explorer.getByRole('heading', { name: 'Revenue' })).toBeVisible();
     await expect(explorer).toContainText("invalid identifier 'REGION'");
+    await expect(explorer.getByRole('button', { name: 'Copy exception' })).toHaveCount(0);
 
     await expect(explorer.locator('tbody tr')).toHaveCount(5);
 

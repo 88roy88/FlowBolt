@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QueryRows } from '../../stores/dataSourceActivity';
 import { problemsFirst } from '../../utils/dataSourceRunDetails';
+import { cn } from '@/lib/utils';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '../ui/dialog';
 import { ErrorDetails } from './ErrorDetails';
 import { QueryList } from './QueryList';
@@ -35,7 +36,11 @@ export function ResultsWindow({ run, onClose }: { run: OpenedRun; onClose: () =>
       <DialogContent
         aria-label={title}
         data-testid="data-source-error-window"
-        className="flex h-[80vh] w-[1040px] max-w-[92vw] flex-col overflow-hidden p-0 text-start text-[12px]"
+        className={cn(
+          'flex max-w-[92vw] flex-col overflow-hidden p-0 text-start text-[12px]',
+          // A run's own error is often just a few fields, so its window is only as tall as it needs to be.
+          'error' in run ? 'w-[760px]' : 'h-[80vh] w-[1040px]',
+        )}
       >
         <DialogClose onClose={onClose} />
         <DialogTitle className="shrink-0 border-b border-border px-4 py-3 pe-12 text-sm">{title}</DialogTitle>

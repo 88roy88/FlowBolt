@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CircleX, TriangleAlert } from 'lucide-react';
+import { CircleSlash, CircleX, TriangleAlert } from 'lucide-react';
 import type { QueryRows } from '../../stores/dataSourceActivity';
-import { describeError, problemsFirst, queryStatus } from '../../utils/dataSourceRunDetails';
+import { problemsFirst, queryErrorSummary, queryStatus, readQueryError } from '../../utils/dataSourceRunDetails';
 import { cn } from '@/lib/utils';
 import { Input } from '../ui/input';
 
@@ -12,6 +12,7 @@ const MAX_QUERIES_WITHOUT_SEARCH = 6;
 const FILTERS = [
   { id: 'all', label: 'dataSources.results.all' },
   { id: 'failed', label: 'dataSources.results.failedOnly' },
+  { id: 'skipped', label: 'dataSources.results.skippedOnly' },
   { id: 'empty', label: 'dataSources.results.emptyOnly' },
 ] as const;
 
@@ -46,7 +47,7 @@ export function QueryList({ queries, selected, onSelect, inPopover = false }: Qu
             className="h-7 text-[12px]"
           />
           <div className="flex gap-1">
-            {FILTERS.filter(({ id }) => id !== 'failed' || matching(id).length > 0).map(({ id, label }) => (
+            {FILTERS.filter(({ id }) => id === 'all' || id === 'empty' || matching(id).length > 0).map(({ id, label }) => (
               <button
                 key={id}
                 onClick={() => setFilter(id)}
@@ -75,7 +76,7 @@ export function QueryList({ queries, selected, onSelect, inPopover = false }: Qu
               </tr>
             </thead>
             <tbody>
-              {shown.map(({ query, rows, error }) => error !== undefined ? (
+              {shown.map(({ query, rows, error, skipped }) => error !== undefined ? (
                 // The whole row is clickable; the button is there for the keyboard.
                 <tr
                   key={query}
@@ -89,14 +90,19 @@ export function QueryList({ queries, selected, onSelect, inPopover = false }: Qu
                     <button aria-current={query === selected} className="block w-full text-start" title={query}>
                       <span dir="auto" className="block truncate">{query}</span>
                       <span dir="auto" className="block truncate text-[11px] text-muted-foreground">
-                        {describeError(error).message}
+                        {queryErrorSummary(readQueryError(error)) ?? t('dataSources.errorUnknown')}
                       </span>
                     </button>
                   </td>
-                  <td className="px-3 py-1.5 text-end align-top font-medium text-destructive">
+                  <td
+                    className={cn(
+                      'px-3 py-1.5 text-end align-top',
+                      skipped ? 'text-muted-foreground' : 'font-medium text-destructive',
+                    )}
+                  >
                     <span className="inline-flex items-center gap-1">
-                      <CircleX size={11} aria-hidden />
-                      {t('dataSources.results.failedRow')}
+                      {skipped ? <CircleSlash size={11} aria-hidden /> : <CircleX size={11} aria-hidden />}
+                      {t(skipped ? 'dataSources.results.skippedRow' : 'dataSources.results.failedRow')}
                     </span>
                   </td>
                 </tr>

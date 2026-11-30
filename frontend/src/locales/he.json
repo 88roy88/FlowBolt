@@ -133,12 +133,38 @@
     "copyError": "העתק שגיאה",
     "viewDetails": "הצג פרטים",
     "explorer": {
-      "fields": "שדות",
+      "summary": "תקציר",
       "raw": "גולמי",
       "wrap": "גלישת שורות",
-      "copyField": "העתק {{field}}"
+      "copyException": "העתק חריגה"
     },
+    "errorKinds": {
+      "blacklisted": "המשתמש או החבילה ברשימה השחורה",
+      "unauthorized": "אין הרשאה",
+      "forbidden": "הגישה נדחתה",
+      "rateLimited": "יותר מדי בקשות",
+      "quickParameters": "פרמטרים מהירים לא תקינים",
+      "parameters": "פרמטרים לא תקינים",
+      "load": "טעינת החבילה נכשלה",
+      "timeout": "תם הזמן המוקצב"
+    },
+    "errorFields": {
+      "type": "סוג",
+      "message": "הודעה",
+      "details": "פרטים",
+      "status": "קוד סטטוס",
+      "traceId": "מזהה מעקב",
+      "exception": "חריגה",
+      "queryErrors": "שגיאות שאילתות ({{count}})",
+      "unnamedQuery": "שאילתה {{number}}"
+    },
+    "errorUnknown": "שגיאה לא ידועה",
     "results": {
+      "skippedCount_one": "אחת דולגה",
+      "skippedCount_two": "{{count}} דולגו",
+      "skippedCount_other": "{{count}} דולגו",
+      "skippedOnly": "דולגו {{count}}",
+      "skippedRow": "דולגה",
       "errorTitle": "שגיאת הרצה · {{time}}",
       "failedCount_one": "אחת נכשלה",
       "failedCount_two": "{{count}} נכשלו",
@@ -165,6 +191,7 @@
     },
     "noParams": "ללא פרמטרים",
     "result": {
+      "partial": "נכשל חלקית",
       "running": "רץ",
       "ok": "הצליח",
       "error": "נכשל",

@@ -5,14 +5,16 @@ import { logger } from '../../services/logger';
 import { useDataSourceActivityStore, type DataSourceCall } from '../../stores/dataSourceActivity';
 import type { ParamLabel, ProjectDataSource } from '../../types';
 import { describeParams, formatBody } from '../../utils/dataSourceParamsFormatting';
+import { readRunError } from '../../utils/dataSourceRunDetails';
 import { CopyButton } from './CopyButton';
 import { ResultsWindow, type OpenedRun } from './ResultsWindow';
 import { RunError } from './RunError';
 import { RunResults } from './RunResults';
 
-const RESULT_TEXT: Record<DataSourceCall['result'], string> = {
+const RESULT_TEXT: Record<DataSourceCall['result'] | 'partial', string> = {
   running: 'text-primary',
   ok: 'text-success',
+  partial: 'text-warning',
   error: 'text-destructive',
   aborted: 'text-muted-foreground',
 };
@@ -29,14 +31,16 @@ function Run({ dataSourceId, call, labels, onOpen }: RunProps) {
   const params = describeParams(call.params, labels);
   const startedAt = new Date(call.startedAt).toLocaleTimeString([], { hour12: false });
   const { params: body, rows, error } = call;
+  const status = error === null ? call.status : readRunError(error, call.status).status;
+  const result = call.result === 'ok' && rows?.some((q) => q.error !== undefined) ? 'partial' : call.result;
 
   return (
     <li data-testid="data-source-run" className="border-b border-border px-3 py-2 text-[11px]">
       <div className="flex items-center gap-2">
         <span className="text-muted-foreground">{startedAt}</span>
-        <span className={RESULT_TEXT[call.result]}>
-          {t(`dataSources.result.${call.result}`)}
-          {call.result === 'error' && call.status !== null && ` · ${call.status}`}
+        <span className={RESULT_TEXT[result]}>
+          {t(`dataSources.result.${result}`)}
+          {call.result === 'error' && status !== null && ` · ${status}`}
         </span>
         <span className="ms-auto">
           {body && (
