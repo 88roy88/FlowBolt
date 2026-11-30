@@ -98,7 +98,6 @@
     }
   }
 
-  // Requires one of these fields, so that result data is never taken for an error and kept.
   function isQueryError(value) {
     return (
       !!value && typeof value === 'object' && !Array.isArray(value) &&

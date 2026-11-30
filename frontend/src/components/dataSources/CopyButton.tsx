@@ -22,7 +22,6 @@ export function CopyButton({ label, text, blockedReason = null, onCopied }: Copy
   const copy = async () => {
     let next: 'copied' | 'copyFailed' = 'copied';
     try {
-      // Throws on a page without HTTPS, where there is no clipboard.
       await navigator.clipboard.writeText(text());
       onCopied?.();
     } catch {
