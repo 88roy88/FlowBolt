@@ -6,8 +6,6 @@ from sqlmodel import Field, SQLModel, col, select
 
 from flow44.db import database
 
-DEFAULT_PROJECT_NAMES = frozenset({"Untitled", "ללא שם"})
-
 
 class Project(SQLModel, table=True):
     __tablename__ = "projects"

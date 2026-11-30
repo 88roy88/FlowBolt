@@ -2,10 +2,11 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from flow44.db.project import DEFAULT_PROJECT_NAMES, get_project, rename_project
+from flow44.db.project import get_project, rename_project
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_PROJECT_NAMES = frozenset({"Untitled", "ללא שם"})
 _MAX_PROJECT_NAME_CHARS = 40
 
 
