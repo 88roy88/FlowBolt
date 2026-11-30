@@ -20,11 +20,20 @@ from flow44.ai.core.provider import complete_chat
 from flow44.ai.helpers import parse_json_response
 from flow44.ai.state import BuildState
 from flow44.db.paused_turn import pause_turn
+from flow44.db.project import DEFAULT_PROJECT_NAMES, get_project, rename_project
 from flow44.db.project_data_source import DataSourceContext
 from flow44.sandbox.main import PnpmSandbox
 from flow44.services.logging.helpers import bi_logger
 
 logger = logging.getLogger(__name__)
+
+_MAX_PROJECT_NAME_CHARS = 40
+
+
+def _clean_project_name(raw: str) -> str:
+    """Normalize an LLM-suggested title: strip quotes/trailing punctuation, collapse whitespace, cap length."""
+    name = " ".join(raw.split()).strip(" \t\"'`“”‘’«».,;:!?-")
+    return name[:_MAX_PROJECT_NAME_CHARS].rstrip()
 
 
 class PlanAgent(BaseAgent):
@@ -163,11 +172,31 @@ class PlanAgent(BaseAgent):
 
     async def _step_persist(self, state: PlanState) -> PlanState:
         """Step: Persist to DB and emit plan for approval."""
+        await self._apply_suggested_name(state.build_state.user_plan_overview.name)
         await pause_turn(state.project_id, "awaiting_approval", state.build_state.model_dump_json())
         await state.emit_fn({"type": "phase", "phase": "awaiting_approval"})
         await state.emit_fn({"type": "plan_overview", "overview": state.build_state.user_plan_overview.model_dump()})
 
         return state
+
+    # -- Auto-naming --
+
+    async def _is_untitled(self) -> bool:
+        project = await get_project(self.project_id)
+        return project is not None and project.name.strip() in DEFAULT_PROJECT_NAMES
+
+    async def _apply_suggested_name(self, suggested: str) -> None:
+        """Best-effort: rename a still-untitled project to the name suggested with the plan."""
+        name = _clean_project_name(suggested)
+        if not name:
+            return
+        try:
+            if not await self._is_untitled():  # the user may have renamed it in the meantime
+                return
+            await rename_project(self.project_id, name)
+            await self.emit({"type": "project_renamed", "name": name})
+        except Exception:
+            logger.exception("[plan] Auto-naming project %s failed", self.project_id)
 
     # -- Rebuild --
 
@@ -242,6 +271,11 @@ class PlanAgent(BaseAgent):
 
     @track(name="build-user-plan-overview")  # type: ignore[untyped-decorator]
     async def _build_user_plan_overview(self) -> UserPlanOverview:
+        try:
+            suggest_name = await self._is_untitled()
+        except Exception:
+            logger.exception("[plan] Could not check project name for %s", self.project_id)
+            suggest_name = False
         plan_input = json.dumps(
             {
                 "user_request": self._state.user_content,
@@ -252,7 +286,7 @@ class PlanAgent(BaseAgent):
         )
         raw = await complete_chat(
             [Message.user(plan_input)],
-            render_user_plan(has_feedback=False),
+            render_user_plan(has_feedback=False, suggest_name=suggest_name),
             model=self.model,
             metadata=self._llm_metadata("build_user_plan"),
         )

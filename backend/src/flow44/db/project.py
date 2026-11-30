@@ -6,6 +6,10 @@ from sqlmodel import Field, SQLModel, col, select
 
 from flow44.db import database
 
+# Names the frontend gives a project created without one; must match `sidebar.untitledProject`
+# in frontend/src/locales/*.json. Projects with these names are auto-named from the first prompt.
+DEFAULT_PROJECT_NAMES = frozenset({"Untitled", "ללא שם"})
+
 
 class Project(SQLModel, table=True):
     __tablename__ = "projects"
