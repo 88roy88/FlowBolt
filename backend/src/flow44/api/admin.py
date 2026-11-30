@@ -22,7 +22,7 @@ from flow44.db.platform_user_group import (
 from flow44.db.project import Project, list_published_projects
 from flow44.sandbox.base import workspace_path
 from flow44.services.maintenance.platform_update import run_as_platform_update
-from flow44.services.maintenance.pnpm_projects import configure_project_npmrc, reinstall_dependencies
+from flow44.services.maintenance.pnpm_migration import configure_project_npmrc, reinstall_dependencies
 from flow44.services.maintenance.runner import ProjectMaintenanceResult, run_over_projects
 from flow44.services.maintenance.sandbox_file_permissions import fix_file_permissions
 from flow44.services.maintenance.template_sync import sync_protected_template_files
