@@ -45,6 +45,7 @@ vi.mock('../../services/websocket', () => ({
   getChatSocket: () => ({ send: socketSend, onMessage: vi.fn(), offMessage: vi.fn() }),
 }));
 
+const LIMITS = { upload_max_attachment_bytes: 20_000_000, upload_max_image_bytes: 3_000_000, max_attachments_per_message: 10 };
 const SHOT: ChatAttachment = { id: 'up-1', name: 'shot.png', content_type: 'image/png', width: 800, height: 600 };
 
 function deferred<T>() {
@@ -76,7 +77,7 @@ describe('chat attachments', () => {
     const upload = deferred<ChatAttachment>();
     uploadAttachment.mockReturnValue(upload.promise);
 
-    useChatStore.getState().addAttachments([new File(['png'], 'shot.png', { type: 'image/png' })]);
+    useChatStore.getState().addAttachments([new File(['png'], 'shot.png', { type: 'image/png' })], LIMITS);
     await flush();
     expect(useChatStore.getState().pendingAttachments).toMatchObject([{ name: 'shot.png', status: 'uploading' }]);
     expect(uploadAttachment).toHaveBeenCalledWith(
@@ -95,7 +96,7 @@ describe('chat attachments', () => {
 
   it('gives the attachments back when the turn is refused', async () => {
     uploadAttachment.mockResolvedValue(SHOT);
-    useChatStore.getState().addAttachments([new File(['png'], 'shot.png', { type: 'image/png' })]);
+    useChatStore.getState().addAttachments([new File(['png'], 'shot.png', { type: 'image/png' })], LIMITS);
     await flush();
 
     useChatStore.getState().sendMessage('match this');
@@ -108,7 +109,7 @@ describe('chat attachments', () => {
   it('marks a failed upload and reports it', async () => {
     uploadAttachment.mockRejectedValue(new Error('boom'));
 
-    useChatStore.getState().addAttachments([new File(['a,b'], 'data.csv', { type: 'text/csv' })]);
+    useChatStore.getState().addAttachments([new File(['a,b'], 'data.csv', { type: 'text/csv' })], LIMITS);
     await flush();
 
     expect(useChatStore.getState().pendingAttachments).toMatchObject([{ name: 'data.csv', status: 'failed' }]);
@@ -118,10 +119,10 @@ describe('chat attachments', () => {
   it('refuses unsupported files, and images when the model has no vision', () => {
     useChatStore.setState({ models: [{ id: 'text', name: 'Text', provider: 'p', supports_vision: false }], selectedModel: 'text' });
 
-    useChatStore.getState().addAttachments([new File(['x'], 'page.html', { type: 'text/html' })]);
+    useChatStore.getState().addAttachments([new File(['x'], 'page.html', { type: 'text/html' })], LIMITS);
     expect(useChatStore.getState().error).toContain('page.html');
 
-    useChatStore.getState().addAttachments([new File(['png'], 'shot.png', { type: 'image/png' })]);
+    useChatStore.getState().addAttachments([new File(['png'], 'shot.png', { type: 'image/png' })], LIMITS);
     expect(useChatStore.getState().error).toContain('chat.attachment.noVision');
 
     expect(useChatStore.getState().pendingAttachments).toEqual([]);
@@ -130,7 +131,7 @@ describe('chat attachments', () => {
 
   it('removing a chip frees its preview', async () => {
     uploadAttachment.mockResolvedValue(SHOT);
-    useChatStore.getState().addAttachments([new File(['png'], 'shot.png', { type: 'image/png' })]);
+    useChatStore.getState().addAttachments([new File(['png'], 'shot.png', { type: 'image/png' })], LIMITS);
     await flush();
 
     useChatStore.getState().removeAttachment(useChatStore.getState().pendingAttachments[0].localId);

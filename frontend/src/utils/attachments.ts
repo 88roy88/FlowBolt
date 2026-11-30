@@ -1,7 +1,9 @@
-// Mirrors the backend: UPLOAD_MAX_ATTACHMENT_BYTES, UPLOAD_MAX_IMAGE_BYTES and MAX_ATTACHMENTS_PER_MESSAGE.
-export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
-export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
-export const MAX_ATTACHMENTS = 10;
+import type { ClientConfig } from '../services/api';
+
+export type AttachmentLimits = Pick<
+  ClientConfig, 'upload_max_attachment_bytes' | 'upload_max_image_bytes' | 'max_attachments_per_message'
+>;
+
 // Models downscale anything larger, so sending more only costs upload time and tokens.
 const MAX_IMAGE_EDGE = 1568;
 
@@ -42,11 +44,11 @@ function encode(bitmap: ImageBitmap, width: number, height: number, type: string
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-export async function prepareImage(file: File): Promise<PreparedImage> {
+export async function prepareImage(file: File, maxBytes: number): Promise<PreparedImage> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
   // Small images are fine as they are, and GIFs under the limit keep their animation.
-  if ((scale === 1 || file.type === 'image/gif') && file.size <= MAX_IMAGE_BYTES) {
+  if ((scale === 1 || file.type === 'image/gif') && file.size <= maxBytes) {
     bitmap.close();
     return { blob: file, width: bitmap.width, height: bitmap.height };
   }
@@ -54,7 +56,7 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
   const height = Math.round(bitmap.height * scale);
   let blob = file.type === 'image/gif' ? null : await encode(bitmap, width, height, file.type, 0.9);
   // PNG ignores the quality setting, so a large photo can stay over the limit: JPEG brings it down.
-  if (!blob || blob.size > MAX_IMAGE_BYTES) blob = await encode(bitmap, width, height, 'image/jpeg', 0.85);
+  if (!blob || blob.size > maxBytes) blob = await encode(bitmap, width, height, 'image/jpeg', 0.85);
   bitmap.close();
   return { blob: blob ?? file, width, height };
 }

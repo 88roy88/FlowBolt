@@ -57,7 +57,8 @@ export function PromptInput() {
   const isCreating = useSessionStore((s) => s.isCreating);
   const canCreate = useSessionStore((s) => !!(s.userStatus?.is_platform_user || s.userStatus?.is_admin));
   const { lock, agentBusy } = useWorkspaceLock();
-  const maxChars = useClientConfig()?.chat_message_max_chars ?? null;
+  const clientConfig = useClientConfig();
+  const maxChars = clientConfig?.chat_message_max_chars ?? null;
   const length = value.trim().length;
   const tooLong = maxChars !== null && length > maxChars;
   const inputBlocked = (lock !== null && lock !== 'run_active') || awaitingPlan || awaitingInterview || isCreating;
@@ -90,11 +91,11 @@ export function PromptInput() {
   const canStop = agentBusy && !awaitingPlan && !awaitingInterview && !!projectId;
   const canSend = length > 0 && !disabled && !tooLong && attachmentsSettled;
   // Uploads belong to a project, so a prompt that starts one can't carry attachments yet.
-  const canAttach = !!projectId && !disabled;
+  const canAttach = !!projectId && !disabled && !!clientConfig;
 
   const attach = (files: FileList | File[] | null | undefined) => {
     const list = Array.from(files ?? []);
-    if (list.length > 0 && canAttach) addAttachments(list);
+    if (list.length > 0 && canAttach) addAttachments(list, clientConfig);
   };
 
   const handlePaste = (e: React.ClipboardEvent) => {

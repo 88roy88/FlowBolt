@@ -136,7 +136,7 @@ class S3Settings(BuildAppSettings):
     S3_PENDING_DELETION_DAYS: int = 7
     S3_UPLOADS_BUCKET_NAME: str = "flowbolt-uploads"
     UPLOAD_MAX_ATTACHMENT_BYTES: int = 20 * 1024 * 1024
-    UPLOAD_MAX_IMAGE_BYTES: int = 3 * 1024 * 1024  # 5 MB once base64-encoded, the strictest provider limit
+    UPLOAD_MAX_IMAGE_BYTES: int = 3 * 1024 * 1024  # 5 MB once base64-encoded
 
 
 class PublishSettings(BuildAppSettings):

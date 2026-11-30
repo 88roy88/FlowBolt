@@ -10,7 +10,7 @@ from flow44.db.uploads import Upload, get_uploads
 from flow44.integrations.s3 import s3_storage
 
 MAX_ATTACHMENTS_PER_MESSAGE = 10
-_MAX_TEXT_CHARS = 100_000
+_MAX_ATTACHMENT_TEXT_CHARS = 100_000
 # The history budget counts characters, but an image costs the model tokens, not its base64 length.
 # Uploads are downscaled to a 1568px long edge, which models bill at up to about 1,600 tokens;
 # at ~4 characters per token that is 6,400 characters.
@@ -46,7 +46,7 @@ def _to_block(upload: Upload, body: bytes | None) -> ContentBlock:
         return TextContent(text=f"[attachment no longer available: {upload.name}]")
     kind = attachment_kind(upload.content_type)
     if kind == "text":
-        text = body.decode("utf-8", errors="replace")[:_MAX_TEXT_CHARS]
+        text = body.decode("utf-8", errors="replace")[:_MAX_ATTACHMENT_TEXT_CHARS]
         return TextContent(text=f'<attachment name="{upload.name}">\n{text}\n</attachment>')
     data_uri = f"data:{upload.content_type};base64,{base64.b64encode(body).decode()}"
     return ImageContent.from_data_uri(data_uri) if kind == "image" else FileContent.from_data_uri(data_uri)
@@ -79,7 +79,7 @@ def history_chars(upload: Upload, model: str | None) -> int:
     if kind == "image":
         return _IMAGE_HISTORY_CHARS
     if kind == "text":
-        return min(upload.size_bytes, _MAX_TEXT_CHARS) + len(upload.name)
+        return min(upload.size_bytes, _MAX_ATTACHMENT_TEXT_CHARS) + len(upload.name)
     return -(-upload.size_bytes // 3) * 4  # base64 length
 
 

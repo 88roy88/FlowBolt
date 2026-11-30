@@ -257,6 +257,9 @@ export async function fetchDefaultModel(): Promise<string> {
 export interface ClientConfig {
   chat_message_max_chars: number;
   app_description_max_chars: number;
+  upload_max_attachment_bytes: number;
+  upload_max_image_bytes: number;
+  max_attachments_per_message: number;
   publish_form: PublishFormConfig;
 }
 

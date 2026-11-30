@@ -4,7 +4,7 @@ import { WRITE_ROLES } from '../types';
 import { getChatSocket } from '../services/websocket';
 import { useSessionStore } from './session';
 import { fetchModels, fetchDefaultModel, fetchAgentEvents, updateProjectModel, uploadAttachment } from '../services/api';
-import { attachmentKind, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, MAX_IMAGE_BYTES, prepareImage, type AttachmentKind } from '../utils/attachments';
+import { attachmentKind, prepareImage, type AttachmentKind, type AttachmentLimits } from '../utils/attachments';
 // The bare singleton: '../i18n' initialises it at startup but touches localStorage on import.
 import i18n from 'i18next';
 import { createFixErrorHandler, createSendMessageHandler, finalizeHistoryReplayState, setReplayMode } from './chatHandlers';
@@ -90,7 +90,7 @@ export interface ChatState {
   addSelectedElement: (element: SelectedElement) => boolean;
   removeSelectedElement: (id: string) => void;
   clearSelectedElements: () => void;
-  addAttachments: (files: File[]) => void;
+  addAttachments: (files: File[], limits: AttachmentLimits) => void;
   removeAttachment: (localId: string) => void;
   loadModels: () => Promise<void>;
 }
@@ -112,11 +112,12 @@ async function uploadPending(
   projectId: string,
   file: File,
   pending: PendingAttachment,
+  limits: AttachmentLimits,
   update: (patch: Partial<PendingAttachment>) => void,
 ): Promise<void> {
   try {
-    const prepared = pending.kind === 'image' ? await prepareImage(file) : { blob: file, width: undefined, height: undefined };
-    const limit = pending.kind === 'image' ? MAX_IMAGE_BYTES : MAX_ATTACHMENT_BYTES;
+    const limit = pending.kind === 'image' ? limits.upload_max_image_bytes : limits.upload_max_attachment_bytes;
+    const prepared = pending.kind === 'image' ? await prepareImage(file, limit) : { blob: file, width: undefined, height: undefined };
     if (prepared.blob.size > limit) {
       throw new AttachmentTooLarge(i18n.t('chat.attachment.tooLarge', { name: file.name, mb: limit / (1024 * 1024) }));
     }
@@ -591,11 +592,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({ selectedElements: [] });
   },
 
-  addAttachments(files: File[]) {
+  addAttachments(files: File[], limits: AttachmentLimits) {
     const projectId = useSessionStore.getState().projectId;
     if (!projectId) return;
-    const room = MAX_ATTACHMENTS - get().pendingAttachments.length;
-    if (files.length > room) set({ error: i18n.t('chat.attachment.tooMany', { max: MAX_ATTACHMENTS }) });
+    const max = limits.max_attachments_per_message;
+    const room = max - get().pendingAttachments.length;
+    if (files.length > room) set({ error: i18n.t('chat.attachment.tooMany', { max }) });
     const imagesAllowed = currentModel(get())?.supports_vision !== false;
 
     for (const file of files.slice(0, Math.max(room, 0))) {
@@ -617,7 +619,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         progress: 0,
       };
       set((state) => ({ pendingAttachments: [...state.pendingAttachments, pending] }));
-      void uploadPending(projectId, file, pending, (patch) => {
+      void uploadPending(projectId, file, pending, limits, (patch) => {
         set((state) => ({
           pendingAttachments: state.pendingAttachments.map((a) => (a.localId === pending.localId ? { ...a, ...patch } : a)),
         }));
