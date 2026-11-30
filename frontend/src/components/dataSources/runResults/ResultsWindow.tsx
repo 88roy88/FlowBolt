@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { QueryRows } from '../../stores/dataSourceActivity';
-import { problemsFirst } from '../../utils/dataSourceRunDetails';
+import type { QueryRows } from '../../../stores/dataSourceActivity';
+import { problemsFirst } from '../../../utils/dataSourceRunDetails';
 import { cn } from '@/lib/utils';
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '../../ui/dialog';
 import { ErrorDetails } from './ErrorDetails';
 import { QueryList } from './QueryList';
 

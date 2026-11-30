@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isSkippedError, readQueryError, readRunError, type QueryError, type RunErrorInfo } from '../../utils/dataSourceRunDetails';
-import { formatBody } from '../../utils/dataSourceParamsFormatting';
+import { isSkippedError, readQueryError, readRunError, type QueryError, type RunErrorInfo } from '../../../utils/dataSourceRunDetails';
+import { formatBody } from '../../../utils/dataSourceParamsFormatting';
 import { cn } from '@/lib/utils';
-import { CopyButton } from './CopyButton';
+import { CopyButton } from '../CopyButton';
 
 const BLOCK_CLASS = 'rounded-md border border-border bg-background px-2.5 py-2 font-mono text-[11px] text-start';
 const toggleClass = (on: boolean) =>

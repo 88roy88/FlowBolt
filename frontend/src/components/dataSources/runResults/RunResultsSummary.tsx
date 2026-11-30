@@ -1,18 +1,18 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
-import type { QueryRows } from '../../stores/dataSourceActivity';
-import { queryStatus } from '../../utils/dataSourceRunDetails';
+import type { QueryRows } from '../../../stores/dataSourceActivity';
+import { queryStatus } from '../../../utils/dataSourceRunDetails';
 import { QueryList } from './QueryList';
 
-interface RunResultsProps {
+interface RunResultsSummaryProps {
   callId: string;
   startedAt: string;
   queries: QueryRows[];
   onExplore: () => void;
 }
 
-export function RunResults({ callId, startedAt, queries, onExplore }: RunResultsProps) {
+export function RunResultsSummary({ callId, startedAt, queries, onExplore }: RunResultsSummaryProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const hasErrors = queries.some((q) => q.error !== undefined);

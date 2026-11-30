@@ -7,9 +7,9 @@ import type { ParamLabel, ProjectDataSource } from '../../types';
 import { describeParams, formatBody } from '../../utils/dataSourceParamsFormatting';
 import { readRunError } from '../../utils/dataSourceRunDetails';
 import { CopyButton } from './CopyButton';
-import { ResultsWindow, type OpenedRun } from './ResultsWindow';
-import { RunError } from './RunError';
-import { RunResults } from './RunResults';
+import { ResultsWindow, type OpenedRun } from './runResults/ResultsWindow';
+import { RunError } from './runResults/RunError';
+import { RunResultsSummary } from './runResults/RunResultsSummary';
 
 const RESULT_TEXT: Record<DataSourceCall['result'] | 'partial', string> = {
   running: 'text-primary',
@@ -77,7 +77,7 @@ function Run({ dataSourceId, call, labels, onOpen }: RunProps) {
             {error !== null ? (
               <RunError error={error} onOpen={() => onOpen({ startedAt, error })} />
             ) : (
-              <RunResults
+              <RunResultsSummary
                 callId={call.id}
                 startedAt={startedAt}
                 queries={rows!}

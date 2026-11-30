@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleSlash, CircleX, TriangleAlert } from 'lucide-react';
-import type { QueryRows } from '../../stores/dataSourceActivity';
-import { problemsFirst, queryErrorSummary, queryStatus, readQueryError } from '../../utils/dataSourceRunDetails';
+import type { QueryRows } from '../../../stores/dataSourceActivity';
+import { problemsFirst, queryErrorSummary, queryStatus, readQueryError } from '../../../utils/dataSourceRunDetails';
 import { cn } from '@/lib/utils';
-import { Input } from '../ui/input';
+import { Input } from '../../ui/input';
 
 const MAX_QUERIES_WITHOUT_SEARCH = 6;
 
