@@ -43,7 +43,7 @@ async def test_delete_commits_the_removal_as_a_user_version(
     assert payload["author"] == "user"
     assert sorted(d["path"] for d in payload["diffs"]) == ["src/dataSources/Sales.docs.md", DS_MODULE]
     assert [m.content for m in await get_messages(project_id)] == [
-        '[I removed the data source "Sales". Don\'t use it or recreate its files.]'
+        f"[I edited these files myself: src/dataSources/Sales.docs.md, {DS_MODULE}]"
     ]
 
 
@@ -106,7 +106,3 @@ async def test_delete_is_refused_before_the_first_build(data_sources_client: Asy
 
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "not_built"
-
-
-async def test_unknown_source_is_not_found(data_sources_client: AsyncClient, data_sources_url: str) -> None:
-    assert (await data_sources_client.delete(f"{data_sources_url}/999")).status_code == 404

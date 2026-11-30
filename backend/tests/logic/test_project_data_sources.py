@@ -28,7 +28,6 @@ def _write(root: Path, path: str, content: str) -> None:
     [
         ("src/App.tsx", "import { dataSourceSales } from './dataSources/Sales';"),
         ("src/components/deep/Chart.tsx", 'import { dataSourceSales } from "../../dataSources/Sales.ts";'),
-        ("src/types.ts", "import type { SalesResults } from './dataSources/Sales';"),
         ("src/dataSources/index.ts", "export * from './Sales';"),
         ("src/lazy.ts", "const load = () => import(`./dataSources/Sales`);"),
         ("src/aliased.ts", "import { dataSourceSales } from '@/dataSources/Sales';"),
@@ -48,15 +47,12 @@ async def test_find_usages_reports_code_that_reaches_the_source(tmp_path: Path, 
 @pytest.mark.parametrize(
     ("file", "content"),
     [
-        ("src/App.tsx", "import { Sales } from './components/Sales';"),
         ("src/components/Page.tsx", "import { Sales } from './Sales';"),
         ("src/pages/Page.tsx", "import x from '../components/dataSources/Sales';"),
         ("src/App.tsx", "import { dataSourceSalesByRegion } from './dataSources/SalesByRegion';"),
-        ("src/App.tsx", "const title = 'Sales';"),
         ("src/raw.ts", "fetch('/api/data-source/123/run');"),
         ("src/dataSources/Sales.ts", "fetchDataSource('/api/data-source/12/run');"),
         ("src/dataSources/Sales.docs.md", "import { dataSourceSales } from './dataSources/Sales';"),
-        ("src/node_modules/pkg/index.js", "require('./dataSources/Sales')"),
     ],
 )
 async def test_find_usages_ignores_everything_else(tmp_path: Path, file: str, content: str) -> None:

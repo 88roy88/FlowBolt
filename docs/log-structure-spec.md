@@ -156,7 +156,7 @@ Trigger: the code view saves a file that the user edited by hand. The editor sav
 | `file_path` | string | Yes | Path of the file edited, relative to the project root. |
 
 #### `manual_edits_committed`
-Trigger: the user saves their manual edits as a new version.
+Trigger: the user saves their manual edits as a new version. Also emitted when the user removes a data source.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -207,7 +207,7 @@ Trigger: the user adds a data source to the project.
 | `data_source_id` | string | Yes | ID of the underlying data source. |
 
 #### `data_source_removed`
-Trigger: a data source is removed from the project, after the user confirms. The backend logs it only when the removal succeeds. Removing is blocked while the app's code uses the data source.
+Trigger: a data source is removed from the project, after the user confirms.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
