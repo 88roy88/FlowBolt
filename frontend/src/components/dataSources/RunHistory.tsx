@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { History } from 'lucide-react';
+import { logger } from '../../services/logger';
 import { useDataSourceActivityStore, type DataSourceCall } from '../../stores/dataSourceActivity';
 import type { ParamLabel, ProjectDataSource } from '../../types';
-import { describeParams } from '../../utils/dataSourceParamsFormatting';
-import { CopyButton } from './CopyButton';
+import { describeParams, formatBody } from '../../utils/dataSourceParamsFormatting';
+import { CopyButton } from '../ui/copy-button';
 
 const RESULT_TEXT: Record<DataSourceCall['result'], string> = {
   running: 'text-primary',
@@ -15,6 +16,7 @@ const RESULT_TEXT: Record<DataSourceCall['result'], string> = {
 function Run({ dataSourceId, call, labels }: { dataSourceId: string; call: DataSourceCall; labels: ParamLabel[] }) {
   const { t } = useTranslation();
   const params = describeParams(call.params, labels);
+  const body = call.params;
 
   return (
     <li data-testid="data-source-run" className="border-b border-border/60 px-3 py-1.5 text-[11px]">
@@ -24,7 +26,14 @@ function Run({ dataSourceId, call, labels }: { dataSourceId: string; call: DataS
         </span>
         <span className={RESULT_TEXT[call.result]}>{t(`dataSources.result.${call.result}`)}</span>
         <span className="ms-auto">
-          {call.params && <CopyButton dataSourceId={dataSourceId} body={call.params} cut={call.paramsCut} />}
+          {body && (
+            <CopyButton
+              label={t('dataSources.copy')}
+              text={() => formatBody(body)}
+              blockedReason={call.paramsCut ? t('dataSources.copyCut') : null}
+              onCopied={() => logger.info('data_source_params_copied', { data_source_id: dataSourceId })}
+            />
+          )}
         </span>
       </div>
       {'raw' in params ? (
