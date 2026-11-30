@@ -93,7 +93,6 @@ function Run({ dataSourceId, call, labels, onOpen }: RunProps) {
 
 export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | null }) {
   const { t } = useTranslation();
-  // A copy held here, so the window stays open when its run leaves the history.
   const [opened, setOpened] = useState<OpenedRun | null>(null);
   const calls = useDataSourceActivityStore((s) => (dataSource ? s.byId[dataSource.data_source_id]?.recent : undefined));
 

@@ -6,7 +6,6 @@ import { problemsFirst, queryErrorSummary, queryStatus, readQueryError } from '.
 import { cn } from '@/lib/utils';
 import { Input } from '../ui/input';
 
-/** With this few queries or fewer, they're all visible at once, so searching and filtering add nothing. */
 const MAX_QUERIES_WITHOUT_SEARCH = 6;
 
 const FILTERS = [
@@ -18,10 +17,8 @@ const FILTERS = [
 
 interface QueryListProps {
   queries: QueryRows[];
-  /** The failed query whose error is shown. */
   selected?: string;
   onSelect?: (query: string) => void;
-  /** In the small window, which has its own background and opens ready for typing. */
   inPopover?: boolean;
 }
 
@@ -77,7 +74,6 @@ export function QueryList({ queries, selected, onSelect, inPopover = false }: Qu
             </thead>
             <tbody>
               {shown.map(({ query, rows, error, skipped }) => error !== undefined ? (
-                // The whole row is clickable; the button is there for the keyboard.
                 <tr
                   key={query}
                   onClick={() => onSelect?.(query)}

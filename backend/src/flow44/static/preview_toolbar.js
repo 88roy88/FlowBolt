@@ -98,8 +98,7 @@
     }
   }
 
-  // A failed query returns an error object in place of its array of rows. Any of its fields may be missing, but
-  // one of these two is expected, so that other objects are never taken for an error and kept.
+  // Requires one of these fields, so that result data is never taken for an error and kept.
   function isQueryError(value) {
     return (
       !!value && typeof value === 'object' && !Array.isArray(value) &&
@@ -107,7 +106,6 @@
     );
   }
 
-  // How many rows each query returned, or its error, from the run endpoint's `{ data: { query: rows } }`.
   function summarizeQueries(body) {
     var data = body && body.data;
     if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
@@ -150,7 +148,6 @@
       function reportError(text) {
         report('details', { error: text });
       }
-      // Reads a copy on the side, so the app gets its response without waiting. Counts and errors leave here; rows never do.
       function reportDetails(response) {
         try {
           var copy = response.clone();
@@ -160,9 +157,7 @@
                 if (rows) report('details', { rows: rows });
               })
             : copy.text().then(reportError);
-          read.catch(function () {
-            /* unreadable, or the app cancelled the request: there are just no details */
-          });
+          read.catch(function () {});
         } catch (e) {
           /* reporting must never affect the request */
         }

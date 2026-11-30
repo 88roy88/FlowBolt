@@ -6,9 +6,7 @@ type CallResult = 'ok' | 'error' | 'aborted';
 export interface QueryRows {
   query: string;
   rows: number;
-  /** A failed or skipped query's error object, as JSON. */
   error?: string;
-  /** Worked out once, when the error arrives, since errors can be long. */
   skipped?: boolean;
 }
 
@@ -19,7 +17,6 @@ export interface DataSourceCall {
   paramsCut: boolean;
   result: CallResult | 'running';
   status: number | null;
-  /** How many rows each query returned, or its error. The rows themselves are never kept. */
   rows: QueryRows[] | null;
   error: string | null;
 }
@@ -27,9 +24,7 @@ export interface DataSourceCall {
 interface DataSourceActivity {
   count: number;
   running: string[];
-  /** `partial` is a run that succeeded with some of its queries failing. */
   lastResult: 'ok' | 'partial' | 'error' | null;
-  /** The call `lastResult` is about. */
   lastCallId: string | null;
   /** Newest first. */
   recent: DataSourceCall[];
@@ -95,7 +90,6 @@ export const useDataSourceActivityStore = create<DataSourceActivityState>((set) 
       const activity = state.byId[dataSourceId];
       if (!activity?.recent.some((call) => call.id === callId)) return state;
       const recent = activity.recent.map((call) => (call.id === callId ? { ...call, ...details } : call));
-      // The queries arrive after the call has ended, by which time a later call may have ended too.
       const partial = callId === activity.lastCallId && details.rows?.some((q) => q.error !== undefined);
       const lastResult = partial ? 'partial' : activity.lastResult;
       return { byId: { ...state.byId, [dataSourceId]: { ...activity, lastResult, recent } } };
@@ -145,7 +139,6 @@ export function handleDataSourceMessage(data: Record<string, unknown>): boolean 
   } else if (phase === 'end' && RESULTS.has(result)) {
     store.endCall(dataSourceId, callId, result as CallResult, typeof status === 'number' ? status : null);
   } else if (phase === 'details' && Array.isArray(rows) && rows.every(isQueryRows)) {
-    // Copies just these fields, so nothing else a message carries is ever kept.
     store.addDetails(dataSourceId, callId, {
       rows: rows.map(({ query, rows: count, error: queryError }) => ({
         query,

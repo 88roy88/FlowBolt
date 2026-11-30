@@ -1,13 +1,10 @@
 import type { QueryRows } from '../stores/dataSourceActivity';
 
-// Errors are read leniently: any field may be missing, null, empty or of another type, and is then just left out.
-
 type Json = Record<string, unknown>;
 
 const object = (value: unknown): Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {};
 
-/** The first of the values that is a string with something in it. */
 const text = (...values: unknown[]) =>
   values.find((value): value is string => typeof value === 'string' && value.trim() !== '') ?? null;
 
@@ -62,7 +59,6 @@ function runErrorKind(body: Json, status: number | null): RunErrorKind | null {
   const enrichment = object(body.errorEnrichment);
   const message = (text(body.message) ?? '').toLowerCase();
   const detail = (text(enrichment.error) ?? '').toLowerCase();
-  // First, as being blacklisted may also come with one of the statuses below.
   if (message.includes('blacklisted')) return 'blacklisted';
   const byStatus = status === null ? undefined : STATUS_KINDS[status];
   if (byStatus) return byStatus;
@@ -75,18 +71,15 @@ function runErrorKind(body: Json, status: number | null): RunErrorKind | null {
 
 export interface RunErrorInfo {
   kind: RunErrorKind | null;
-  /** The status in the error itself, else the response's: our backend reports most FLAPI failures as 502. */
   status: number | null;
   type: string | null;
   message: string | null;
-  /** `errorEnrichment.error`, when it says more than the message does. */
   details: string | null;
   exception: string | null;
   traceId: string | null;
   queries: { name: string | null; error: QueryError }[];
 }
 
-/** Reads a whole run's failure: FLAPI's error body, our backend's `{ detail }`, or plain text. */
 export function readRunError(raw: string, responseStatus: number | null = null): RunErrorInfo {
   const parsed = parseJson(raw);
   const body = object(parsed);
@@ -116,7 +109,6 @@ export function readRunError(raw: string, responseStatus: number | null = null):
   };
 }
 
-/** A query that never ran, because one before it failed. It comes with an error object, like a failed one. */
 export const isSkippedError = (error: QueryError) => error.type === 'MissedQueryError';
 
 export function queryStatus(query: QueryRows) {
@@ -125,7 +117,6 @@ export function queryStatus(query: QueryRows) {
   return query.rows === 0 ? 'empty' : 'returned';
 }
 
-/** The likely problems first: failed, then skipped, then empty queries. Otherwise in the response's order. */
 export function problemsFirst(queries: QueryRows[]): QueryRows[] {
   return ['failed', 'skipped', 'empty', 'returned'].flatMap((status) => queries.filter((q) => queryStatus(q) === status));
 }

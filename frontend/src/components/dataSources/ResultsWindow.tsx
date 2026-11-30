@@ -7,7 +7,6 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from '../ui/dialog';
 import { ErrorDetails } from './ErrorDetails';
 import { QueryList } from './QueryList';
 
-/** A run with something to explore: failed queries, or the error that failed the whole run. */
 export type OpenedRun = { startedAt: string } & ({ queries: QueryRows[] } | { error: string });
 
 function QueryResults({ queries }: { queries: QueryRows[] }) {
@@ -19,7 +18,6 @@ function QueryResults({ queries }: { queries: QueryRows[] }) {
       <div className="flex w-80 max-w-[40%] shrink-0 flex-col border-e border-border">
         <QueryList queries={queries} selected={selected} onSelect={setSelected} />
       </div>
-      {/* Keyed, so each error opens on its fields, scrolled to the top. */}
       <ErrorDetails key={selected} name={selected} error={error} />
     </>
   );
@@ -38,7 +36,6 @@ export function ResultsWindow({ run, onClose }: { run: OpenedRun; onClose: () =>
         data-testid="data-source-error-window"
         className={cn(
           'flex max-w-[92vw] flex-col overflow-hidden p-0 text-start text-[12px]',
-          // A run's own error is often just a few fields, so its window is only as tall as it needs to be.
           'error' in run ? 'w-[760px]' : 'h-[80vh] w-[1040px]',
         )}
       >

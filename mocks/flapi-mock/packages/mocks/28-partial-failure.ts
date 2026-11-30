@@ -7,7 +7,6 @@ const data = {
   revenue_by_region: [{ region: 'North', amount: 84000 }],
 };
 
-// What FLAPI returns in place of a failed query's rows.
 function queryError(name: string, errorType: string, message: string, friendlyMessage: string, frames: number) {
   const trace = Array.from(
     { length: frames },
@@ -45,7 +44,6 @@ export default new MockPackage({
         'The forecast took too long to load. Try a shorter date range.',
         40,
       ),
-      // No friendly message or exception, as not every error has them.
       revenue_by_region: queryError('revenue_by_region', 'MissedQueryError', 'A query it depends on failed', '', 0),
     };
   },

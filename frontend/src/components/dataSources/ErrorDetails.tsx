@@ -9,11 +9,9 @@ const BLOCK_CLASS = 'rounded-md border border-border bg-background px-2.5 py-2 f
 const toggleClass = (on: boolean) =>
   cn('rounded-md px-2 py-0.5 text-[11px]', on ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/50');
 
-/** An exception, which is often a long stack trace. */
 function ExceptionBlock({ value }: { value: string }) {
   const { t } = useTranslation();
   const label = t('dataSources.errorFields.exception');
-  // A stack trace is easier to read unwrapped; one long sentence isn't.
   const [wrap, setWrap] = useState(!value.includes('\n'));
 
   return (
@@ -34,7 +32,6 @@ function ExceptionBlock({ value }: { value: string }) {
   );
 }
 
-/** Leaves out whatever the error doesn't have. */
 function FieldList({ fields }: { fields: [string, string | number | null][] }) {
   const { t } = useTranslation();
 
@@ -104,7 +101,6 @@ function RunErrorSummary({ info }: { info: RunErrorInfo }) {
   );
 }
 
-/** The parts worth reading, or nothing when none of them could be read. */
 function summaryOf(name: string | null, error: string) {
   if (name !== null) {
     const query = readQueryError(error);
@@ -114,7 +110,6 @@ function summaryOf(name: string | null, error: string) {
   return info.type || info.message || info.exception || info.queries.length ? <RunErrorSummary info={info} /> : null;
 }
 
-/** One error: a failed query's when it has a name, else the whole run's. */
 export function ErrorDetails({ name, error }: { name: string | null; error: string }) {
   const { t } = useTranslation();
   const [raw, setRaw] = useState(false);
@@ -140,13 +135,11 @@ export function ErrorDetails({ name, error }: { name: string | null; error: stri
           {actions}
         </div>
       ) : (
-        // With no name to sit beside, they take the corner, over the content.
         <div className="absolute end-4 top-2 z-10 rounded-md bg-card">{actions}</div>
       )}
       <div
         className={cn(
           'min-h-0 flex-1 overflow-auto px-4 py-3',
-          // Keeps the first line clear of the buttons in the corner.
           name === null && (summary && !raw ? '[&>div>:first-child]:pe-40' : 'pt-9'),
         )}
       >

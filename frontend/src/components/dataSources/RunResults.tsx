@@ -9,11 +9,9 @@ interface RunResultsProps {
   callId: string;
   startedAt: string;
   queries: QueryRows[];
-  /** Opens the large window, for runs where a query failed. */
   onExplore: () => void;
 }
 
-/** One line for a run's results, however many queries there are, opening a window that lists them. */
 export function RunResults({ callId, startedAt, queries, onExplore }: RunResultsProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -71,7 +69,6 @@ export function RunResults({ callId, startedAt, queries, onExplore }: RunResults
   return (
     <>
       {summary}
-      {/* A native popover, so the short drawer doesn't clip it. */}
       <div
         id={id}
         popover="auto"
@@ -81,7 +78,6 @@ export function RunResults({ callId, startedAt, queries, onExplore }: RunResults
         aria-label={t('dataSources.results.title', { time: startedAt })}
         className="anchored-menu w-96 max-w-[90vw] rounded-lg border border-border bg-popover text-[12px] text-foreground shadow-[var(--shadow-lg)]"
       >
-        {/* Only while open: 20 runs of 100 queries would be a lot of hidden rows. */}
         {open && (
           <div className="flex max-h-[min(22rem,60vh)] flex-col">
             <h4 className="shrink-0 border-b border-border px-3 py-1.5 font-medium">

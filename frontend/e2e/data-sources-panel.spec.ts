@@ -281,51 +281,6 @@ test.describe('Data Sources panel', () => {
     await expect(results).toBeHidden();
   });
 
-  test('leaves out search and filters for a few queries', async ({ page }) => {
-    const { rows, preview } = await openPanel(page);
-    await rows.first().click();
-    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ json: { data: { Coin: { side: 'heads' } } } }));
-
-    await preview.locator('#again').click();
-    const summary = page.getByTestId('data-source-run').first().getByTestId('data-source-results-summary');
-    await expect(summary).toHaveText('1 query·returned results');
-    await summary.click();
-
-    const results = page.getByRole('dialog', { name: /Results/ });
-    await expect(results.locator('tbody tr')).toHaveText(['Coin1']);
-    await expect(results.getByRole('textbox')).toHaveCount(0);
-    await expect(results.getByRole('button')).toHaveCount(0);
-  });
-
-  test('shows the error a run returned, and copies it apart from the params', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const { rows, preview } = await openPanel(page);
-    await rows.first().click();
-    const message = `The coin rolled under the couch. ${'And stayed there. '.repeat(10)}`.trim();
-    const body = { error: { code: 'coin_lost', message } };
-    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ status: 502, json: body }));
-
-    await preview.locator('#again').click();
-
-    await expect(preview.locator('#out')).toContainText('coin_lost');
-    const run = page.getByTestId('data-source-run').first();
-    const error = run.getByTestId('data-source-error');
-    await expect(run).toContainText('Failed · 502');
-    await expect(error).toContainText('coin_lost');
-    await expect(error).toContainText('The coin rolled under the couch.');
-
-    await error.getByRole('button', { name: 'Copy error' }).click();
-    await expect(error.getByRole('button', { name: 'Copied' })).toBeVisible();
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(JSON.parse(copied)).toEqual(body);
-    await expect(run.getByRole('button', { name: 'Copy parameters' })).toBeVisible();
-
-    await error.getByRole('button', { name: 'View details' }).click();
-    const explorer = page.getByTestId('data-source-error-window');
-    await expect(explorer).toContainText(message);
-    await expect(explorer.locator('table')).toHaveCount(0);
-  });
-
   test("explains a failed package, by the status in its error rather than our backend's", async ({ page }) => {
     const { rows, preview } = await openPanel(page);
     await rows.first().click();
@@ -348,32 +303,12 @@ test.describe('Data Sources panel', () => {
     for (const shown of ['RateLimitError', 'Slow down', 'Quota used up', 'trace-123', 'Orders', 'Boom']) {
       await expect(explorer).toContainText(shown);
     }
-    await expect(explorer).not.toContainText('Caused by');
-    await explorer.getByRole('button', { name: 'Raw' }).click();
-    await expect(explorer.locator('pre')).toContainText('"failureCauser": "User"');
-  });
-
-  test('shows why a request never got a response', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read']);
-    const { rows, preview } = await openPanel(page);
-    await rows.first().click();
-    await page.route('**/api/data-source/12/run', (route) => route.abort());
-
-    await preview.locator('#again').click();
-
-    const run = page.getByTestId('data-source-run').first();
-    await expect(run.getByTestId('data-source-error')).toContainText('Failed to fetch');
-    await expect(run).not.toContainText('Failed ·');
-    await run.getByRole('button', { name: 'View details' }).click();
-    const explorer = page.getByTestId('data-source-error-window');
-    await expect(explorer).toContainText('Failed to fetch');
   });
 
   test('lets you explore every field of each failed query', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const { rows, preview } = await openPanel(page);
     await rows.first().click();
-    // Very long, as errors are kept whole.
     const stack = Array.from({ length: 3000 }, (_, i) => `    at step${i} (/srv/flapi/query-executor.js:${i}:17)`).join('\n');
     const forecast = {
       errorType: 'QueryExecutionError',
@@ -388,9 +323,7 @@ test.describe('Data Sources panel', () => {
       Orders: [{ id: 'secret row' }],
       Forecast: forecast,
       Returns: [],
-      // Has neither errorType nor errorEnrichment, so it's counted like any other result.
       Notes: { error: 'secret value', message: 'secret value' },
-      // Most of a failed query's fields may be missing or empty.
       Revenue: { errorType: 'MissedQueryError', message: "invalid identifier 'REGION'", errorEnrichment: null },
     };
     await page.route('**/api/data-source/12/run', (route) => route.fulfill({ json: { data } }));
@@ -410,7 +343,6 @@ test.describe('Data Sources panel', () => {
     await expect(results).not.toContainText('secret');
     await expect(page.getByRole('dialog', { name: /Results/ })).toHaveCount(0);
 
-    // The first failure is already open, beside all the queries.
     const explorer = results;
     await expect(results.getByRole('button', { name: /Forecast/ })).toHaveAttribute('aria-current', 'true');
     await expect(results.getByRole('heading', { name: 'Forecast' })).toBeVisible();

@@ -7,10 +7,8 @@ import { Button } from '../ui/button';
 const FEEDBACK_MS = 2000;
 
 interface CopyButtonProps {
-  /** What the button copies, e.g. "Copy parameters". */
   label: string;
   text: () => string;
-  /** Why copying is unavailable, or null when it is available. */
   blockedReason?: string | null;
   onCopied?: () => void;
 }

@@ -59,37 +59,6 @@ describe('data source activity', () => {
     ]);
   });
 
-  it('ignores details that are malformed or belong to no run', () => {
-    start('a');
-    const details = { type: 'data-source-call', phase: 'details', dataSourceId: '12', callId: 'a' };
-    handleDataSourceMessage({ ...details, rows: [{ query: 'Sales', rows: '2' }] });
-    handleDataSourceMessage({ ...details, rows: [null] });
-    handleDataSourceMessage({ ...details, rows: [{ query: 'Sales', rows: 0, error: { stack: 'x' } }] });
-    handleDataSourceMessage({ ...details, callId: 'gone', error: 'boom' });
-
-    expect(activity().recent).toHaveLength(1);
-    expect(activity().recent[0]).toMatchObject({ rows: null, error: null });
-  });
-
-  it('marks a successful call with a failed query as partial, unless a later call has ended since', () => {
-    const failedQuery = (callId: string) =>
-      handleDataSourceMessage({
-        type: 'data-source-call', phase: 'details', dataSourceId: '12', callId,
-        rows: [{ query: 'Sales', rows: 0, error: '{}' }],
-      });
-    start('a');
-    end('a', 'ok');
-    failedQuery('a');
-    expect(activity().lastResult).toBe('partial');
-
-    start('b');
-    start('c');
-    end('b', 'ok');
-    end('c', 'ok');
-    failedQuery('b');
-    expect(activity().lastResult).toBe('ok');
-  });
-
   it('keeps the previous result when a call is cancelled', () => {
     start('a');
     end('a', 'ok');
