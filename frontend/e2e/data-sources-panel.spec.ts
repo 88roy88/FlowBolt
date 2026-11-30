@@ -105,7 +105,7 @@ test.describe('Data Sources panel', () => {
       .toHaveAttribute('href', 'https://flow.test/packages/12?context=buildapp');
     await rows.first().getByRole('button', { name: /Sales/ }).click();
     const runs = page.getByTestId('data-source-run');
-    const trace = page.getByRole('link', { name: 'Trace log' });
+    const trace = page.getByRole('link', { name: 'Trace', exact: true });
 
     await page.route('**/api/data-source/12/run', (route) =>
       route.fulfill({ json: { data: { Orders: [{}] }, trace_id: 'trace-ok' } }));
@@ -452,7 +452,7 @@ test.describe('Data Sources panel', () => {
       route.fulfill({ status: 502, json: { traceId: 'trace-1', message: 'Boom' } }));
     await preview.locator('#again').click();
     await page.getByRole('button', { name: 'View details' }).click();
-    await page.getByRole('link', { name: 'Trace log' }).click();
+    await page.getByRole('link', { name: 'Trace', exact: true }).click();
 
     const ours = () =>
       logged.filter((entry) => entry.event.startsWith('data_source_')).map((e) => [e.event, e.properties]);

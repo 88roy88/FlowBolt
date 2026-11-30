@@ -19,7 +19,7 @@ export function TraceLink({ dataSourceId, traceId }: { dataSourceId: string; tra
       )}
       className="inline-flex shrink-0 items-center gap-0.5 text-[12px] font-normal text-primary hover:underline"
     >
-      {t('dataSources.traceLog')}
+      {t('dataSources.trace')}
       <ArrowUpRight size={12} aria-hidden className="rtl:-scale-x-100" />
     </a>
   );

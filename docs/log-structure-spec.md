@@ -253,7 +253,7 @@ Trigger: the user opens the package of a data source from the link in its title.
 | `data_source_id` | string | Yes | ID of the data source. |
 
 #### `data_source_trace_link_clicked`
-Trigger: the user opens **Trace log** in the results or error window of a preview run. Counted the same way as `data_source_package_link_clicked`.
+Trigger: the user opens **Trace** in the results or error window of a preview run. Counted the same way as `data_source_package_link_clicked`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
