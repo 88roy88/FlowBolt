@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Copy, X } from 'lucide-react';
-import { logger } from '../../services/logger';
-import { formatBody } from '../../utils/dataSourceParamsFormatting';
 import { cn } from '@/lib/utils';
-import { Button } from '../ui/button';
+import { Button } from './button';
 
 const FEEDBACK_MS = 2000;
 
-export function CopyButton({ dataSourceId, body, cut }: { dataSourceId: string; body: string; cut: boolean }) {
+interface CopyButtonProps {
+  label: string;
+  text: () => string;
+  blockedReason?: string | null;
+  onCopied?: () => void;
+}
+
+export function CopyButton({ label, text, blockedReason = null, onCopied }: CopyButtonProps) {
   const { t } = useTranslation();
   const [outcome, setOutcome] = useState<'copied' | 'copyFailed' | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -17,8 +22,8 @@ export function CopyButton({ dataSourceId, body, cut }: { dataSourceId: string; 
   const copy = async () => {
     let next: 'copied' | 'copyFailed' = 'copied';
     try {
-      await navigator.clipboard.writeText(formatBody(body));
-      logger.info('data_source_params_copied', { data_source_id: dataSourceId });
+      await navigator.clipboard.writeText(text());
+      onCopied?.();
     } catch {
       next = 'copyFailed';
     }
@@ -27,17 +32,17 @@ export function CopyButton({ dataSourceId, body, cut }: { dataSourceId: string; 
     timer.current = setTimeout(() => setOutcome(null), FEEDBACK_MS);
   };
 
-  const label = t(`dataSources.${outcome ?? 'copy'}`);
+  const shown = outcome ? t(`common.${outcome}`) : label;
   const Icon = outcome === 'copied' ? Check : outcome === 'copyFailed' ? X : Copy;
 
   return (
-    <span title={cut ? t('dataSources.copyCut') : label} className="inline-flex shrink-0">
+    <span title={blockedReason ?? shown} className="inline-flex shrink-0">
       <Button
         variant="ghost"
         size="icon-sm"
         onClick={copy}
-        disabled={cut}
-        aria-label={label}
+        disabled={blockedReason !== null}
+        aria-label={shown}
         className={cn(
           'h-5 w-5 text-muted-foreground hover:text-foreground',
           outcome === 'copyFailed' && 'text-destructive',
@@ -45,7 +50,7 @@ export function CopyButton({ dataSourceId, body, cut }: { dataSourceId: string; 
       >
         <Icon size={12} />
       </Button>
-      <span aria-live="polite" className="sr-only">{outcome && label}</span>
+      <span aria-live="polite" className="sr-only">{outcome && shown}</span>
     </span>
   );
 }
