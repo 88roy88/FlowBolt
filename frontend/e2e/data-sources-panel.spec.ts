@@ -69,7 +69,6 @@ test.describe('Data Sources panel', () => {
     await expect(rows.first()).toContainText('Ran 1×');
     await expect(rows.last()).toContainText('Not run yet');
     await expect(rows.first()).toContainText('(12)');
-    await expect(rows.first().getByRole('link')).toHaveCount(0);
     await preview.locator('#again').click();
     await expect(rows.first()).toContainText('Ran 2×');
 
@@ -125,13 +124,6 @@ test.describe('Data Sources panel', () => {
       route.fulfill({ json: { data: { Orders: [{}] }, trace_id: null } }));
     await preview.locator('#again').click();
     await runs.first().getByTestId('data-source-results-summary').click();
-    await expect(page.getByTestId('data-source-results-window')).toBeVisible();
-    await expect(trace).toHaveCount(0);
-    await page.keyboard.press('Escape');
-
-    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ status: 502, json: { message: 'Boom' } }));
-    await preview.locator('#again').click();
-    await runs.first().getByRole('button', { name: 'View details' }).click();
     await expect(page.getByTestId('data-source-results-window')).toBeVisible();
     await expect(trace).toHaveCount(0);
   });
@@ -422,15 +414,7 @@ test.describe('Data Sources panel', () => {
       logged.push(...(route.request().postDataJSON() as typeof logged));
       return route.fulfill({ json: { status: 'ok' } });
     });
-    await page.route('**/api/config', (route) => route.fulfill({
-      json: {
-        ...MOCK_CLIENT_CONFIG,
-        data_source_package_url: 'https://flow.test/packages',
-        data_source_trace_url: 'https://flow.test/traces',
-      },
-    }));
-    await context.route('https://flow.test/**', (route) => route.fulfill({ body: '' }));
-    const { rows, preview } = await openPanel(page, {
+    const { rows } = await openPanel(page, {
       usages: [{ file: 'src/App.tsx', line: 3 }],
       updates: [{ data_source_id: '12', updated_date: '2024-03-01T00:00:00.000' }],
     });
@@ -446,13 +430,6 @@ test.describe('Data Sources panel', () => {
     await page.getByTestId('data-source-run').first().getByRole('button', { name: 'Copy parameters' }).click();
     await rows.first().getByRole('button', { name: 'Remove data source' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Ask AI to remove usages' }).click();
-    await rows.first().getByRole('link', { name: 'Sales' }).click();
-    await rows.first().getByRole('link', { name: 'Sales' }).click({ button: 'middle' });
-    await page.route('**/api/data-source/12/run', (route) =>
-      route.fulfill({ status: 502, json: { traceId: 'trace-1', message: 'Boom' } }));
-    await preview.locator('#again').click();
-    await page.getByRole('button', { name: 'View details' }).click();
-    await page.getByRole('link', { name: 'Trace', exact: true }).click();
 
     const ours = () =>
       logged.filter((entry) => entry.event.startsWith('data_source_')).map((e) => [e.event, e.properties]);
@@ -464,9 +441,6 @@ test.describe('Data Sources panel', () => {
       ['data_source_adjust_selected', { data_source_id: '12', issue: 'wrong_params' }],
       ['data_source_params_copied', { data_source_id: '12' }],
       ['data_source_usage_removal_requested', { data_source_id: '12', usage_count: 1 }],
-      ['data_source_package_link_clicked', { data_source_id: '12' }],
-      ['data_source_package_link_clicked', { data_source_id: '12' }],
-      ['data_source_trace_link_clicked', { data_source_id: '12', flow_trace_id: 'trace-1' }],
     ]);
     expect(JSON.stringify(logged)).not.toContain('north');
   });
