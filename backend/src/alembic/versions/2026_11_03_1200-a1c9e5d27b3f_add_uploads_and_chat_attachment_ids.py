@@ -1,7 +1,7 @@
 """add uploads table and chat_messages.attachment_ids
 
 Revision ID: a1c9e5d27b3f
-Revises: 7f3e2a9c1b4d
+Revises: c3a91f5d7e24
 Create Date: 2026-11-03 12:00:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'a1c9e5d27b3f'
-down_revision: Union[str, Sequence[str], None] = '7f3e2a9c1b4d'
+down_revision: Union[str, Sequence[str], None] = 'c3a91f5d7e24'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

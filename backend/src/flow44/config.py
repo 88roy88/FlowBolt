@@ -10,6 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent
 _DEFAULT_WORKSPACE = str(_BACKEND_ROOT / "data" / "workspaces")
 _DEFAULT_TEMPLATE = str(_BACKEND_ROOT / "pnpm-project-template")
+_DEFAULT_PUBLISH_FORM_CONFIG = str(_BACKEND_ROOT / "config" / "publish_form_defaults.toml")
 
 
 class BuildAppSettings(BaseSettings):
@@ -71,6 +72,9 @@ class AIModelSettings(BuildAppSettings):
     AI_HISTORY_ATTACHMENT_TURNS: int = 3
     # Model ids that accept images even though litellm doesn't list them as vision capable.
     AI_VISION_MODELS: list[str] = []
+    AI_FOLLOWUP_MAX_ITERATIONS: int = 30
+    AI_SEND_PROMPT_CACHE_KEY: bool = True
+    CHAT_MESSAGE_MAX_CHARS: int = 100_000
 
     # if ai_model starts with bedrock/ set base_url and api_key to None
     # (using pydantic v2's model_validator to allow dynamic defaults based on other fields)
@@ -139,8 +143,14 @@ class S3Settings(BuildAppSettings):
     UPLOAD_MAX_ATTACHMENT_BYTES: int = 20 * 1024 * 1024
 
 
+class PublishSettings(BuildAppSettings):
+    PUBLISH_FORM_CONFIG_PATH: str = _DEFAULT_PUBLISH_FORM_CONFIG
+    APP_DESCRIPTION_MAX_CHARS: int = 500
+
+
 class LoggerSettings(BuildAppSettings):
     LOG_FILE_PATH: str | None = None
+    ENVIRONMENT: str | None = None
 
 
 class OpikSettings(BuildAppSettings):
@@ -171,6 +181,7 @@ class Settings(
     DirectorySettings,
     DataSourceEnrichmentSettings,
     S3Settings,
+    PublishSettings,
     OpikSettings,
     LoggerSettings,
     BuildAppSettings,

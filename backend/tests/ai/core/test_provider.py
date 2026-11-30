@@ -9,7 +9,13 @@ from typing import Any
 import litellm
 import pytest
 
-from flow44.ai.core.provider import ContextWindowExceeded, _handle_litellm_errors, stream_chat, supports_vision
+from flow44.ai.core.provider import (
+    ContextWindowExceeded,
+    _handle_litellm_errors,
+    _prompt_cache_kwargs,
+    stream_chat,
+    supports_vision,
+)
 from flow44.config import settings
 
 _MESSAGES = [{"role": "user", "content": "go"}]
@@ -66,3 +72,11 @@ def test_supports_vision_trusts_configured_models(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(settings, "AI_VISION_MODELS", ["google/gemma-4-31b-it:free"])
     assert supports_vision("google/gemma-4-31b-it:free") is True
     assert supports_vision("minimax/minimax-m2.7") is False
+
+
+@pytest.mark.parametrize(("enabled", "expected"), [(True, {"prompt_cache_key": "p1"}), (False, {})])
+def test_prompt_cache_key_follows_setting(
+    monkeypatch: pytest.MonkeyPatch, enabled: bool, expected: dict[str, Any]
+) -> None:
+    monkeypatch.setattr(settings, "AI_SEND_PROMPT_CACHE_KEY", enabled)
+    assert _prompt_cache_kwargs({"prompt_cache_key": "p1"}) == expected

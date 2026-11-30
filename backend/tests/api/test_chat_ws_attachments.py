@@ -79,7 +79,8 @@ def test_accepting_a_plan_with_a_model_without_vision_is_refused() -> None:
     state = BuildState(project_id=PROJECT_ID, attachment_ids=[SHOT.id])
     payload = {"type": "plan_response", "action": "accept", "model": "text-only"}
 
-    with patch("flow44.api.chat.get_pending_plan", AsyncMock(return_value=state.model_dump_json())):
+    turn = MagicMock(phase="awaiting_approval", state_json=state.model_dump_json())
+    with patch("flow44.api.chat.get_paused_turn", AsyncMock(return_value=turn)):
         reply = _refused(payload, [SHOT], vision=False)
 
     assert reply["type"] == "error"

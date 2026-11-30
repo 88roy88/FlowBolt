@@ -12,6 +12,7 @@ from flow44.api import (
     admin,
     bi_events,
     chat,
+    client_config,
     data_source_api,
     directory,
     errors,
@@ -33,17 +34,19 @@ from flow44.config import settings
 from flow44.db.database import init_db
 from flow44.db.project import list_all_projects
 from flow44.integrations.s3 import s3_storage
+from flow44.logic.publish_form import validate_publish_form_config
 from flow44.sandbox.idle_reaper import idle_reaper
 from flow44.sandbox.manager import sandbox_manager
 from flow44.services.heartbeat_reaper import heartbeat_reaper
 from flow44.services.logging import setup_logging
+from flow44.services.run_abort import abort_listener
 
 if os.name == "posix":
     # Sandbox workspaces live on an NFS PVC written to by pods with varying uids; the default umask
     # (022) strips write permission from files this process creates so other pods can't write to them.
     os.umask(0)
 
-setup_logging(settings.LOG_FILE_PATH)
+setup_logging(settings.LOG_FILE_PATH, settings.ENVIRONMENT)
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +54,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     setup_opik_tracing()
+    validate_publish_form_config()
 
     logger.info("Initialising database...")
     await init_db()
@@ -70,12 +74,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     heartbeat_reaper.start()
     logger.info("Heartbeat reaper started (stale=%ds).", settings.AGENT_RUN_STALE_TIMEOUT)
 
+    abort_listener.start()
+    logger.info("Abort listener started.")
+
     async with s3_storage.setup():
         yield
 
     logger.info("Shutting down — stopping reapers and destroying all sandboxes...")
     await idle_reaper.stop()
     await heartbeat_reaper.stop()
+    await abort_listener.stop()
     await sandbox_manager.suspend_all()
     flush_opik_traces()
     logger.info("Shutdown complete.")
@@ -116,6 +124,7 @@ auth_routes.include_router(export.router)
 auth_routes.include_router(publish.router)
 auth_routes.include_router(data_source_api.router)
 auth_routes.include_router(chat.http_router)
+auth_routes.include_router(client_config.router)
 auth_routes.include_router(iaagent.router)
 auth_routes.include_router(members.router)
 auth_routes.include_router(directory.router)

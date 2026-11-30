@@ -7,7 +7,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import partial
 from typing import Any
 
@@ -15,8 +15,9 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from flow44.ai.agents.execute.agent import ExecuteAgent
 from flow44.ai.agents.fix_error.agent import FixErrorAgent
-from flow44.ai.agents.followup.agent import FollowUpAgent
+from flow44.ai.agents.interview.models import InterviewAnswer, InterviewSession
 from flow44.ai.agents.plan.agent import PlanAgent
+from flow44.ai.agents.routing import AgentRouter
 from flow44.ai.attachments import MAX_ATTACHMENTS_PER_MESSAGE, unsupported_reason
 from flow44.ai.core.provider import ContextWindowExceeded
 from flow44.ai.selected_elements_context import format_selected_elements, parse_selected_elements
@@ -24,12 +25,13 @@ from flow44.ai.state import BuildState
 from flow44.api.deps import Permission, ProjectDep, TokenDep, WsProjectDep, WsUserDep, require_ws_permission
 from flow44.config import settings
 from flow44.db.chat import ChatRole, count_user_messages, get_messages, save_message
-from flow44.db.events import emit_event, get_events, get_latest_event, subscribe, unsubscribe
+from flow44.db.events import emit_event, emit_transient, get_events, get_last_event_id, subscribe, unsubscribe
 from flow44.db.heartbeat import clear_heartbeat, touch_heartbeat
-from flow44.db.pending_plan import delete_pending_plan, get_pending_plan
+from flow44.db.paused_turn import clear_paused_turn, get_paused_turn, pause_turn
 from flow44.db.uploads import Upload, get_uploads
 from flow44.logic import data_source as ds_logic
 from flow44.sandbox.manager import sandbox_manager
+from flow44.services import run_abort
 from flow44.services.logging import log_bi_event
 from flow44.services.versioning import service as versioning
 from flow44.services.versioning.git import GitError
@@ -40,16 +42,18 @@ http_router = APIRouter(prefix="/api/chat", tags=["chat"])
 ws_router = APIRouter()
 
 
-async def _is_new_project(project_id: str) -> bool:
-    """A project is 'new' if no build has completed yet (no action_complete event)."""
-    return await get_latest_event(project_id, "action_complete") is None
-
-
 # Strong refs: asyncio holds tasks weakly, so a run could be GC'd mid-flight.
 _RUNNING: set[asyncio.Task[None]] = set()
 
 _AGENT_BUSY = {"type": "error", "message": "An agent is already running for this project"}
 _VERSION_FAILED = {"type": "version_error", "message": "Version operation failed", "code": "failed"}
+
+
+def _message_too_long(text: str | None) -> dict[str, Any] | None:
+    limit = settings.CHAT_MESSAGE_MAX_CHARS
+    if text is None or len(text) <= limit:
+        return None
+    return {"type": "error", "message": f"Message is too long ({len(text):,} characters, max {limit:,})"}
 
 
 class AgentAlreadyRunning(Exception):
@@ -62,6 +66,10 @@ class AttachmentsRejected(Exception):
 
 class _RunBudgetExceeded(Exception):
     """The run outlived AGENT_RUN_TIMEOUT (distinct from a TimeoutError the agent raises)."""
+
+
+class _RunAborted(Exception):
+    """The user asked to stop the run."""
 
 
 @dataclass
@@ -86,18 +94,29 @@ class _UserTurn:
 async def _heartbeat_until_done(project_id: str, run_task: asyncio.Task[Any], beat: _Beat) -> None:
     deadline = time.monotonic() + settings.AGENT_RUN_TIMEOUT
     beat_interval = settings.AGENT_RUN_STALE_TIMEOUT / 4
-    while time.monotonic() < deadline:
-        timeout = min(beat_interval, deadline - time.monotonic())
-        done, _ = await asyncio.wait({run_task}, timeout=timeout)
-        if run_task in done:
-            return
+    with run_abort.watch(project_id) as abort_requested:
+        abort_wait = asyncio.create_task(abort_requested.wait())
         try:
-            beat.at = await touch_heartbeat(project_id)
-        except Exception:
-            # A transient DB blip must not tear down a healthy run; the reaper covers a
-            # genuinely dead one if writes keep failing past the stale window.
-            logger.warning("[chat] Heartbeat write failed for session %s; continuing", project_id, exc_info=True)
-    raise _RunBudgetExceeded
+            while time.monotonic() < deadline:
+                timeout = min(beat_interval, deadline - time.monotonic())
+                done, _ = await asyncio.wait(
+                    {run_task, abort_wait}, timeout=timeout, return_when=asyncio.FIRST_COMPLETED
+                )
+                if run_task in done:
+                    return
+                if abort_wait in done:
+                    raise _RunAborted
+                try:
+                    beat.at = await touch_heartbeat(project_id)
+                except Exception:
+                    # A transient DB blip must not tear down a healthy run; the reaper covers a
+                    # genuinely dead one if writes keep failing past the stale window.
+                    logger.warning(
+                        "[chat] Heartbeat write failed for session %s; continuing", project_id, exc_info=True
+                    )
+            raise _RunBudgetExceeded
+        finally:
+            await _cancel_task(abort_wait)
 
 
 async def _cancel_task(task: asyncio.Task[Any]) -> None:
@@ -113,13 +132,28 @@ async def _report_run_failure(project_id: str, message: str) -> None:
     await emit_event(project_id, {"type": "error", "message": message})
 
 
-async def _run_agent_safe(project_id: str, coro: Any, claimed_at: datetime) -> None:
+Rollback = Callable[[], Awaitable[None]]
+
+
+async def _rollback_turn(
+    project_id: str, after_event_id: int, after_ts: str, on_abort: Callable[[], Awaitable[Any]] | None
+) -> None:
+    await versioning.discard_agent_response(project_id, after_event_id, after_ts)
+    if on_abort is not None:
+        await on_abort()
+
+
+async def _run_agent_safe(project_id: str, coro: Any, claimed_at: datetime, rollback: Rollback | None = None) -> None:
     """Run the agent under a heartbeat + timeout, surfacing failures to the client."""
     run_task = asyncio.create_task(coro)
     beat = _Beat(at=claimed_at)
+    aborted = False
     try:
         await _heartbeat_until_done(project_id, run_task, beat)
         await run_task
+    except _RunAborted:
+        logger.info("[chat] Run aborted by the user for session %s", project_id)
+        aborted = True
     except _RunBudgetExceeded:
         logger.error(
             "[chat] Background agent timed out after %ss for session %s", settings.AGENT_RUN_TIMEOUT, project_id
@@ -137,8 +171,16 @@ async def _run_agent_safe(project_id: str, coro: Any, claimed_at: datetime) -> N
         await _report_run_failure(project_id, "AI processing failed")
     finally:
         await _cancel_task(run_task)
-        await versioning.commit_turn(project_id)
+        if aborted:
+            try:
+                if rollback is not None:
+                    await rollback()
+            except Exception:
+                logger.exception("[chat] Rolling back the aborted turn failed for session %s", project_id)
+        else:
+            await versioning.commit_turn(project_id)
         await clear_heartbeat(project_id, only_beat=beat.at)
+        await emit_transient(project_id, {"type": "turn_aborted" if aborted else "run_released"})
 
 
 async def _claim_run(project_id: str) -> datetime:
@@ -148,8 +190,8 @@ async def _claim_run(project_id: str) -> datetime:
     return claimed_at
 
 
-def _start_agent(project_id: str, coro: Any, claimed_at: datetime) -> None:
-    task = asyncio.create_task(_run_agent_safe(project_id, coro, claimed_at))
+def _start_agent(project_id: str, coro: Any, claimed_at: datetime, rollback: Rollback | None = None) -> None:
+    task = asyncio.create_task(_run_agent_safe(project_id, coro, claimed_at, rollback))
     _RUNNING.add(task)
     task.add_done_callback(_RUNNING.discard)
 
@@ -158,12 +200,16 @@ async def _start_turn(
     project_id: str,
     make_coro: Callable[[], Any],
     prepare: Callable[[], Awaitable[Any]] | None = None,
+    on_abort: Callable[[], Awaitable[Any]] | None = None,
 ) -> None:
     claimed_at = await _claim_run(project_id)
     try:
         if prepare is not None:
             await prepare()
-        _start_agent(project_id, make_coro(), claimed_at)
+        rollback = partial(
+            _rollback_turn, project_id, await get_last_event_id(project_id), datetime.now(UTC).isoformat(), on_abort
+        )
+        _start_agent(project_id, make_coro(), claimed_at, rollback)
     except Exception:
         await clear_heartbeat(project_id, only_beat=claimed_at)
         raise
@@ -238,6 +284,15 @@ async def chat_ws(  # noqa: C901, PLR0915
         except Exception:
             logger.debug("Event forwarding stopped for session %s", project.id)
 
+    async def _paused_state(phase: str, missing: str) -> str | None:
+        turn = await get_paused_turn(project.id)
+        if turn is None or turn.phase != phase:
+            await websocket.send_json({"type": "error", "message": missing})
+            return None
+        return turn.state_json
+
+    router = AgentRouter(project.id, sandbox, user_id=user_id, data_source_authorization=data_source_authorization)
+
     async def _receive_actions() -> None:  # noqa: C901, PLR0912, PLR0915
         while True:
             raw = await websocket.receive_text()
@@ -247,8 +302,12 @@ async def chat_ws(  # noqa: C901, PLR0915
             try:
                 if msg_type == "message":
                     user_content: str = data["content"]
+                    if error := _message_too_long(user_content):
+                        await websocket.send_json(error)
+                        continue
                     selected_model: str | None = data.get("model")
                     ds_ids: list[int] = data.get("dataSourceIds") or []
+                    mode: str = data.get("mode", "build")
                     elements = parse_selected_elements(data.get("selectedElements"))
                     attachments = await _resolve_attachments(project.id, data.get("attachmentIds"), selected_model)
 
@@ -274,32 +333,32 @@ async def chat_ws(  # noqa: C901, PLR0915
                             {"id": dsid, "name": dsname} for dsid, dsname in zip(ds_ids, ds_names, strict=True)
                         ]
 
-                    agent_cls = PlanAgent if await _is_new_project(project.id) else FollowUpAgent
-                    agent = agent_cls(
-                        project_id=project.id,
-                        sandbox=sandbox,
-                        model=selected_model,
-                        user_id=user_id,
-                        data_source_authorization=data_source_authorization,
-                    )
                     source_ids = [str(dsid) for dsid in ds_ids] if ds_ids else None
-                    run = partial(agent.run, turn.model_content, data_source_ids=source_ids)
-                    if agent_cls is PlanAgent:
-                        # FollowUpAgent reads attachments from the saved history instead.
-                        run = partial(run, attachment_ids=turn.attachment_ids)
                     # Claim first: a refused turn must not leave the message behind.
-                    await _start_turn(project.id, run, prepare=partial(_save_user_turn, project.id, turn))
+                    await _start_turn(
+                        project.id,
+                        partial(
+                            router.handle_message,
+                            turn.model_content,
+                            source_ids,
+                            model=selected_model,
+                            interview=mode == "interview",
+                            attachment_ids=turn.attachment_ids,
+                        ),
+                        prepare=partial(_save_user_turn, project.id, turn),
+                    )
 
                 elif msg_type == "plan_response":
                     action = data.get("action")
                     feedback = data.get("feedback")
                     selected_model = data.get("model")
-
-                    state_json = await get_pending_plan(project.id)
-                    if state_json is None:
-                        await websocket.send_json({"type": "error", "message": "No pending plan found"})
+                    if error := _message_too_long(feedback):
+                        await websocket.send_json(error)
                         continue
 
+                    state_json = await _paused_state("awaiting_approval", "No pending plan found")
+                    if state_json is None:
+                        continue
                     state = BuildState.model_validate_json(state_json)
 
                     if action == "accept":
@@ -317,7 +376,8 @@ async def chat_ws(  # noqa: C901, PLR0915
                         await _start_turn(
                             project.id,
                             execute_agent.run,
-                            prepare=partial(delete_pending_plan, project.id),
+                            prepare=partial(clear_paused_turn, project.id),
+                            on_abort=partial(pause_turn, project.id, "awaiting_approval", state_json),
                         )
 
                     elif action == "modify" and feedback:
@@ -328,6 +388,28 @@ async def chat_ws(  # noqa: C901, PLR0915
                             user_id=user_id,
                         )
                         await _start_turn(project.id, partial(plan_agent.rebuild_with_feedback, state, feedback))
+
+                elif msg_type == "interview_response":
+                    action = data.get("action")
+                    if action not in ("submit", "skip"):
+                        await websocket.send_json({"type": "error", "message": "Invalid interview action"})
+                        continue
+
+                    state_json = await _paused_state("awaiting_interview", "No pending interview found")
+                    if state_json is None:
+                        continue
+                    session = InterviewSession.model_validate_json(state_json)
+
+                    answers: list[InterviewAnswer] = []
+                    if action == "submit":
+                        answers = [InterviewAnswer.model_validate(a) for a in data.get("answers") or []]
+
+                    await _start_turn(
+                        project.id,
+                        partial(router.resume_interview, session, answers, model=session.model),
+                        prepare=partial(clear_paused_turn, project.id),
+                        on_abort=partial(pause_turn, project.id, "awaiting_interview", state_json),
+                    )
 
                 elif msg_type == "fix_error":
                     error_message = data.get("error_message", "")
@@ -366,6 +448,9 @@ async def chat_ws(  # noqa: C901, PLR0915
                         ),
                         prepare=partial(_save_user_turn, project.id, _UserTurn(prompt=error_desc, event=fix_event)),
                     )
+
+                elif msg_type == "abort":
+                    await run_abort.request_abort(project.id)
 
                 else:
                     await versioning.handle_action(project.id, msg_type, data)
