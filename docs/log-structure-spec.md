@@ -156,7 +156,7 @@ Trigger: the code view saves a file that the user edited by hand. The editor sav
 | `file_path` | string | Yes | Path of the file edited, relative to the project root. |
 
 #### `manual_edits_committed`
-Trigger: the user saves their manual edits as a new version. Also emitted when the user removes a data source, which saves a version.
+Trigger: the user saves their manual edits as a new version. Also emitted when the user removes a data source.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
