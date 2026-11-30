@@ -133,15 +133,13 @@
     "copyError": "Copy error",
     "viewDetails": "View details",
     "explorer": {
-      "queryTitle": "Query errors · {{time}}",
-      "runTitle": "Run error · {{time}}",
-      "failedList": "Failed ({{count}})",
       "fields": "Fields",
       "raw": "Raw",
       "wrap": "Wrap",
       "copyField": "Copy {{field}}"
     },
     "results": {
+      "errorTitle": "Run error · {{time}}",
       "failedCount_one": "{{count}} failed",
       "failedCount_other": "{{count}} failed",
       "failedOnly": "Failed {{count}}",

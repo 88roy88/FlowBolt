@@ -6,7 +6,7 @@ import { useDataSourceActivityStore, type DataSourceCall } from '../../stores/da
 import type { ParamLabel, ProjectDataSource } from '../../types';
 import { describeParams, formatBody } from '../../utils/dataSourceParamsFormatting';
 import { CopyButton } from './CopyButton';
-import { ErrorExplorer, type ExploredErrors } from './ErrorExplorer';
+import { ResultsWindow, type OpenedRun } from './ResultsWindow';
 import { RunError } from './RunError';
 import { RunResults } from './RunResults';
 
@@ -21,10 +21,10 @@ interface RunProps {
   dataSourceId: string;
   call: DataSourceCall;
   labels: ParamLabel[];
-  onExplore: (explored: ExploredErrors) => void;
+  onOpen: (run: OpenedRun) => void;
 }
 
-function Run({ dataSourceId, call, labels, onExplore }: RunProps) {
+function Run({ dataSourceId, call, labels, onOpen }: RunProps) {
   const { t } = useTranslation();
   const params = describeParams(call.params, labels);
   const startedAt = new Date(call.startedAt).toLocaleTimeString([], { hour12: false });
@@ -71,21 +71,13 @@ function Run({ dataSourceId, call, labels, onExplore }: RunProps) {
           <CornerDownRight size={12} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground/70 rtl:-scale-x-100" />
           <div className="min-w-0 flex-1">
             {error !== null ? (
-              <RunError
-                error={error}
-                onExplore={() => onExplore({
-                  title: t('dataSources.explorer.runTitle', { time: startedAt }),
-                  errors: [{ name: null, error }],
-                  index: 0,
-                })}
-              />
+              <RunError error={error} onOpen={() => onOpen({ startedAt, error })} />
             ) : (
               <RunResults
                 callId={call.id}
                 startedAt={startedAt}
                 queries={rows!}
-                onExplore={(errors, index) =>
-                  onExplore({ title: t('dataSources.explorer.queryTitle', { time: startedAt }), errors, index })}
+                onExplore={() => onOpen({ startedAt, queries: rows! })}
               />
             )}
           </div>
@@ -98,7 +90,7 @@ function Run({ dataSourceId, call, labels, onExplore }: RunProps) {
 export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | null }) {
   const { t } = useTranslation();
   // A copy held here, so the window stays open when its run leaves the history.
-  const [explored, setExplored] = useState<ExploredErrors | null>(null);
+  const [opened, setOpened] = useState<OpenedRun | null>(null);
   const calls = useDataSourceActivityStore((s) => (dataSource ? s.byId[dataSource.data_source_id]?.recent : undefined));
 
   if (!dataSource) {
@@ -128,7 +120,7 @@ export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | nul
               dataSourceId={dataSource.data_source_id}
               call={call}
               labels={dataSource.params}
-              onExplore={setExplored}
+              onOpen={setOpened}
             />
           ))}
         </ul>
@@ -137,7 +129,7 @@ export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | nul
           {t('dataSources.noCalls')}
         </p>
       )}
-      {explored && <ErrorExplorer explored={explored} onClose={() => setExplored(null)} />}
+      {opened && <ResultsWindow run={opened} onClose={() => setOpened(null)} />}
     </section>
   );
 }

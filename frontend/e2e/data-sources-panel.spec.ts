@@ -266,6 +266,7 @@ test.describe('Data Sources panel', () => {
     await expect(queries.nth(1)).toHaveText('Query number 12');
     await expect(results).not.toContainText('secret row');
     await expect(results).toBeInViewport({ ratio: 1 });
+    await expect(results.getByRole('button', { name: /Failed/ })).toHaveCount(0);
 
     await results.getByRole('button', { name: 'Empty 1' }).click();
     await expect(queries).toHaveCount(1);
@@ -275,6 +276,7 @@ test.describe('Data Sources panel', () => {
     await results.getByRole('textbox').fill('nothing like it');
     await expect(results).toContainText('No queries match');
 
+    await expect(page.getByTestId('data-source-error-window')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(results).toBeHidden();
   });
@@ -319,9 +321,9 @@ test.describe('Data Sources panel', () => {
     await expect(run.getByRole('button', { name: 'Copy parameters' })).toBeVisible();
 
     await error.getByRole('button', { name: 'View details' }).click();
-    const explorer = page.getByRole('dialog').filter({ hasText: 'Run error' });
+    const explorer = page.getByTestId('data-source-error-window');
     await expect(explorer).toContainText(message);
-    await expect(explorer.getByRole('navigation')).toHaveCount(0);
+    await expect(explorer.locator('table')).toHaveCount(0);
   });
 
   test('shows why a request never got a response', async ({ page, context }) => {
@@ -336,7 +338,7 @@ test.describe('Data Sources panel', () => {
     await expect(run.getByTestId('data-source-error')).toContainText('Failed to fetch');
     await expect(run).not.toContainText('Failed ·');
     await run.getByRole('button', { name: 'View details' }).click();
-    const explorer = page.getByRole('dialog').filter({ hasText: 'Run error' });
+    const explorer = page.getByTestId('data-source-error-window');
     await expect(explorer.locator('pre')).toHaveText('Failed to fetch');
     await expect(explorer.getByRole('button', { name: 'Raw' })).toHaveCount(0);
   });
@@ -367,15 +369,16 @@ test.describe('Data Sources panel', () => {
     const summary = run.getByTestId('data-source-results-summary');
     await expect(summary).toHaveText('5 queries·2 failed·1 empty');
     await summary.click();
-    const results = page.getByRole('dialog', { name: /Results/ });
+    const results = page.getByTestId('data-source-error-window');
     await expect(results.locator('tbody tr')).toContainText(['Forecast', 'Revenue', 'Returns', 'Orders', 'Notes']);
     await expect(results.locator('tbody tr').first()).toContainText('The forecast took too long');
     await expect(results).not.toContainText('secret');
+    await expect(page.getByRole('dialog', { name: /Results/ })).toHaveCount(0);
 
-    await results.getByRole('button', { name: /Forecast/ }).click();
-
-    await expect(results).toBeHidden();
-    const explorer = page.getByRole('dialog').filter({ hasText: 'Query errors' });
+    // The first failure is already open, beside all the queries.
+    const explorer = results;
+    await expect(results.getByRole('button', { name: /Forecast/ })).toHaveAttribute('aria-current', 'true');
+    await expect(results.getByRole('heading', { name: 'Forecast' })).toBeVisible();
     await expect(explorer).toContainText('QueryTimeoutError');
     await expect(explorer).toContainText('Timed out after 30000ms');
     await expect(explorer).toContainText('at step599');
@@ -391,9 +394,11 @@ test.describe('Data Sources panel', () => {
     await explorer.getByRole('button', { name: 'Raw' }).click();
     await expect(explorer.locator('pre')).toContainText('"warehouse": "analytics"');
 
-    await explorer.getByRole('navigation').getByRole('button', { name: /Revenue/ }).click();
+    await explorer.getByRole('button', { name: /Revenue/ }).click();
     await expect(explorer.getByRole('heading', { name: 'Revenue' })).toBeVisible();
     await expect(explorer).toContainText("invalid identifier 'REGION'");
+
+    await expect(explorer.locator('tbody tr')).toHaveCount(5);
 
     await page.keyboard.press('Escape');
     await expect(explorer).toHaveCount(0);

@@ -3,7 +3,7 @@ import { describeError } from '../../utils/dataSourceRunDetails';
 import { formatBody } from '../../utils/dataSourceParamsFormatting';
 import { CopyButton } from './CopyButton';
 
-export function RunError({ error, onExplore }: { error: string; onExplore: () => void }) {
+export function RunError({ error, onOpen }: { error: string; onOpen: () => void }) {
   const { t } = useTranslation();
   const { code, message } = describeError(error);
 
@@ -16,7 +16,7 @@ export function RunError({ error, onExplore }: { error: string; onExplore: () =>
         </div>
         <CopyButton label={t('dataSources.copyError')} text={() => formatBody(error)} />
       </div>
-      <button onClick={onExplore} className="text-primary hover:underline">
+      <button onClick={onOpen} aria-haspopup="dialog" className="text-primary hover:underline">
         {t('dataSources.viewDetails')}
       </button>
     </div>

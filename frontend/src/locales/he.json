@@ -133,15 +133,13 @@
     "copyError": "העתק שגיאה",
     "viewDetails": "הצג פרטים",
     "explorer": {
-      "queryTitle": "שגיאות שאילתות · {{time}}",
-      "runTitle": "שגיאת הרצה · {{time}}",
-      "failedList": "נכשלו ({{count}})",
       "fields": "שדות",
       "raw": "גולמי",
       "wrap": "גלישת שורות",
       "copyField": "העתק {{field}}"
     },
     "results": {
+      "errorTitle": "שגיאת הרצה · {{time}}",
       "failedCount_one": "אחת נכשלה",
       "failedCount_two": "{{count}} נכשלו",
       "failedCount_other": "{{count}} נכשלו",

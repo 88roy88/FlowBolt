@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { describeError, errorFields, orderedFields } from '../../utils/dataSourceRunDetails';
+import { errorFields, orderedFields } from '../../utils/dataSourceRunDetails';
 import { formatBody } from '../../utils/dataSourceParamsFormatting';
 import { cn } from '@/lib/utils';
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '../ui/dialog';
 import { CopyButton } from './CopyButton';
 
 /** Longer strings get their own scrolling block. */
@@ -79,7 +78,7 @@ function Fields({ value, open }: { value: object; open: boolean }) {
   );
 }
 
-function ErrorDetails({ name, error }: { name: string | null; error: string }) {
+export function ErrorDetails({ name, error }: { name: string | null; error: string }) {
   const { t } = useTranslation();
   const [raw, setRaw] = useState(false);
   const fields = errorFields(error);
@@ -107,55 +106,5 @@ function ErrorDetails({ name, error }: { name: string | null; error: string }) {
         )}
       </div>
     </div>
-  );
-}
-
-export interface ExploredErrors {
-  title: string;
-  /** A failed run has one error without a name; failed queries have one each. */
-  errors: { name: string | null; error: string }[];
-  index: number;
-}
-
-export function ErrorExplorer({ explored, onClose }: { explored: ExploredErrors; onClose: () => void }) {
-  const { t } = useTranslation();
-  const { title, errors } = explored;
-  const [index, setIndex] = useState(explored.index);
-
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="flex h-[80vh] w-[960px] max-w-[92vw] flex-col overflow-hidden p-0 text-start text-[12px]">
-        <DialogClose onClose={onClose} />
-        <DialogTitle className="shrink-0 border-b border-border px-4 py-3 pe-12 text-sm">{title}</DialogTitle>
-        <div className="flex min-h-0 flex-1">
-          {errors.length > 1 && (
-            <nav className="flex w-56 shrink-0 flex-col border-e border-border">
-              <p className="px-3 py-1.5 text-muted-foreground">
-                {t('dataSources.explorer.failedList', { count: errors.length })}
-              </p>
-              <ul className="min-h-0 flex-1 overflow-auto">
-                {errors.map(({ name, error }, i) => (
-                  <li key={name}>
-                    <button
-                      onClick={() => setIndex(i)}
-                      aria-current={i === index}
-                      title={name ?? undefined}
-                      className={cn('block w-full px-3 py-1.5 text-start', i === index ? 'bg-primary/10' : 'hover:bg-muted/50')}
-                    >
-                      <span dir="auto" className="block truncate">{name}</span>
-                      <span dir="auto" className="block truncate text-[11px] text-muted-foreground">
-                        {describeError(error).message}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
-          {/* Keyed, so each error opens on its fields, scrolled to the top. */}
-          <ErrorDetails key={index} {...errors[index]} />
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
