@@ -6,6 +6,7 @@ from sqlalchemy import Column, ForeignKey, Index, String, text
 from sqlmodel import Field, SQLModel, col, select
 
 from flow44.db import database
+from flow44.integrations.s3 import uploads_prefix
 
 
 class UploadKind(StrEnum):
@@ -46,7 +47,7 @@ class Upload(SQLModel, table=True):
 
 
 def upload_key(project_id: str, upload_id: str) -> str:
-    return f"projects/{project_id}/uploads/{upload_id}"
+    return f"{uploads_prefix(project_id)}{upload_id}"
 
 
 async def save_upload(upload: Upload) -> Upload:

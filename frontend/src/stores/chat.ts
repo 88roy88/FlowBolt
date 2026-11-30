@@ -4,7 +4,7 @@ import { WRITE_ROLES } from '../types';
 import { getChatSocket } from '../services/websocket';
 import { useSessionStore } from './session';
 import { fetchModels, fetchDefaultModel, fetchAgentEvents, updateProjectModel, uploadAttachment } from '../services/api';
-import { attachmentKind, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, prepareImage, type AttachmentKind } from '../utils/attachments';
+import { attachmentKind, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, MAX_IMAGE_BYTES, prepareImage, type AttachmentKind } from '../utils/attachments';
 // The bare singleton: '../i18n' initialises it at startup but touches localStorage on import.
 import i18n from 'i18next';
 import { createFixErrorHandler, createSendMessageHandler, finalizeHistoryReplayState, setReplayMode } from './chatHandlers';
@@ -116,8 +116,9 @@ async function uploadPending(
 ): Promise<void> {
   try {
     const prepared = pending.kind === 'image' ? await prepareImage(file) : { blob: file, width: undefined, height: undefined };
-    if (prepared.blob.size > MAX_ATTACHMENT_BYTES) {
-      throw new AttachmentTooLarge(i18n.t('chat.attachment.tooLarge', { name: file.name, mb: MAX_ATTACHMENT_BYTES / (1024 * 1024) }));
+    const limit = pending.kind === 'image' ? MAX_IMAGE_BYTES : MAX_ATTACHMENT_BYTES;
+    if (prepared.blob.size > limit) {
+      throw new AttachmentTooLarge(i18n.t('chat.attachment.tooLarge', { name: file.name, mb: limit / (1024 * 1024) }));
     }
     const upload = await uploadAttachment(projectId, prepared.blob, {
       name: file.name,

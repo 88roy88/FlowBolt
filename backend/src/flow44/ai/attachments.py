@@ -61,22 +61,45 @@ async def load_attachment_blocks(project_id: str, upload_ids: list[str]) -> list
     return await _blocks_for(await get_uploads(project_id, upload_ids))
 
 
-def history_chars(block: ContentBlock) -> int:
-    """What an attachment block costs against the character-based history budget."""
-    if isinstance(block, ImageContent):
+def _unreadable(upload: Upload, model: str | None) -> bool:
+    kind = attachment_kind(upload.content_type)
+    return (kind == "image" and not supports_vision(model)) or (kind == "pdf" and not supports_pdf_input(model))
+
+
+def _placeholder(upload: Upload) -> TextContent:
+    kind = attachment_kind(upload.content_type) or "file"
+    return TextContent(text=f"[attached {kind} not shown, the selected model can't read it: {upload.name}]")
+
+
+def history_chars(upload: Upload, model: str | None) -> int:
+    """What an attachment costs against the character-based history budget, judged before it is read."""
+    if _unreadable(upload, model):
+        return len(_placeholder(upload).text)
+    kind = attachment_kind(upload.content_type)
+    if kind == "image":
         return _IMAGE_HISTORY_CHARS
-    return len(block.model_dump_json())
+    if kind == "text":
+        return min(upload.size_bytes, _MAX_TEXT_CHARS) + len(upload.name)
+    return -(-upload.size_bytes // 3) * 4  # base64 length
 
 
-async def load_history_attachments(project_id: str, history: list[ChatMessage]) -> dict[str, list[ContentBlock]]:
-    """Map each user message id to its attachment blocks.
-
-    Every turn keeps its files, so the history stays the same from turn to turn and the provider's prompt
-    cache keeps matching; the history budget drops the oldest runs, files included, when it runs out.
-    """
+async def history_uploads(project_id: str, history: list[ChatMessage]) -> dict[str, list[Upload]]:
+    """Map each user message id to its live uploads, without reading the files."""
     user_rows = [m for m in history if m.role == ChatRole.user and m.attachment_ids]
     uploads = {u.id: u for u in await get_uploads(project_id, [i for m in user_rows for i in m.attachment_ids or []])}
-    loaded = await asyncio.gather(
-        *(_blocks_for([uploads[i] for i in m.attachment_ids or [] if i in uploads]) for m in user_rows)
-    )
-    return {m.id: b for m, b in zip(user_rows, loaded, strict=True)}
+    return {m.id: [uploads[i] for i in m.attachment_ids or [] if i in uploads] for m in user_rows}
+
+
+async def history_attachment_blocks(
+    uploads: dict[str, list[Upload]], model: str | None
+) -> dict[str, list[ContentBlock]]:
+    """Read the files for these messages. Files the model can't read become placeholders, not provider errors."""
+
+    async def blocks(rows: list[Upload]) -> list[ContentBlock]:
+        readable = [u for u in rows if not _unreadable(u, model)]
+        loaded = dict(zip((u.id for u in readable), await _blocks_for(readable), strict=True))
+        return [loaded.get(u.id) or _placeholder(u) for u in rows]
+
+    message_ids = list(uploads)
+    results = await asyncio.gather(*(blocks(uploads[mid]) for mid in message_ids))
+    return dict(zip(message_ids, results, strict=True))

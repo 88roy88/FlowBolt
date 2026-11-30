@@ -141,10 +141,13 @@ class S3Storage:
             etag=response.get("ETag"),
         )
 
-    async def _published_keys(self, project_id: str) -> list[str]:
+    async def _keys(self, bucket: str, prefix: str) -> list[str]:
         paginator = self.client.get_paginator("list_objects_v2")
-        pages = paginator.paginate(Bucket=settings.S3_BUCKET_NAME, Prefix=self._prefix(project_id))
+        pages = paginator.paginate(Bucket=bucket, Prefix=prefix)
         return [obj["Key"] async for page in pages for obj in page.get("Contents", [])]
+
+    async def _published_keys(self, project_id: str) -> list[str]:
+        return await self._keys(settings.S3_BUCKET_NAME, self._prefix(project_id))
 
     async def mark_old_files_for_deletion(self, project_id: str, kept_paths: set[str]) -> None:
         prefix = self._prefix(project_id)
@@ -173,14 +176,18 @@ class S3Storage:
             StorageClass=settings.S3_STORAGE_CLASS,
         )
 
-    async def delete_published_prefix(self, project_id: str) -> None:
+    async def _delete_prefix(self, bucket: str, prefix: str) -> None:
         try:
-            for batch in itertools.batched(await self._published_keys(project_id), _DELETE_BATCH_LIMIT, strict=False):
-                await self.client.delete_objects(
-                    Bucket=settings.S3_BUCKET_NAME, Delete={"Objects": [{"Key": key} for key in batch]}
-                )
+            for batch in itertools.batched(await self._keys(bucket, prefix), _DELETE_BATCH_LIMIT, strict=False):
+                await self.client.delete_objects(Bucket=bucket, Delete={"Objects": [{"Key": key} for key in batch]})
         except ClientError:
-            logger.warning("Failed to delete S3 objects under %s", self._prefix(project_id))
+            logger.warning("Failed to delete S3 objects under %s in %s", prefix, bucket)
+
+    async def delete_published_prefix(self, project_id: str) -> None:
+        await self._delete_prefix(settings.S3_BUCKET_NAME, self._prefix(project_id))
+
+    async def delete_project_uploads(self, project_id: str) -> None:
+        await self._delete_prefix(settings.S3_UPLOADS_BUCKET_NAME, uploads_prefix(project_id))
 
     async def upload_stream(self, key: str, chunks: AsyncIterator[bytes], content_type: str) -> int:
         bucket = settings.S3_UPLOADS_BUCKET_NAME
@@ -214,6 +221,10 @@ class S3Storage:
             raise
         body: bytes = await response["Body"].read()
         return body
+
+
+def uploads_prefix(project_id: str) -> str:
+    return f"projects/{project_id}/uploads/"
 
 
 async def _rechunk(chunks: AsyncIterator[bytes], size: int) -> AsyncIterator[bytes]:

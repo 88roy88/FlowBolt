@@ -329,3 +329,24 @@ async def test_read_upload_missing_returns_none(storage):
     storage._client = client
 
     assert await storage.read_upload("missing") is None
+
+
+@pytest.mark.asyncio
+async def test_delete_project_uploads_clears_the_uploads_prefix(storage):
+    client = AsyncMock()
+    listed: list[dict[str, str]] = []
+
+    async def _paginate(**kwargs):
+        listed.append(kwargs)
+        yield {"Contents": [{"Key": "projects/proj-123/uploads/a"}]}
+
+    client.get_paginator = MagicMock(return_value=MagicMock(paginate=_paginate))
+    storage._client = client
+
+    with patch.object(settings, "S3_UPLOADS_BUCKET_NAME", "uploads"):
+        await storage.delete_project_uploads("proj-123")
+
+    assert listed == [{"Bucket": "uploads", "Prefix": "projects/proj-123/uploads/"}]
+    client.delete_objects.assert_awaited_once_with(
+        Bucket="uploads", Delete={"Objects": [{"Key": "projects/proj-123/uploads/a"}]}
+    )

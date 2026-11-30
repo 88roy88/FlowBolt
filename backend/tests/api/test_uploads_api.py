@@ -77,7 +77,17 @@ def test_types_that_could_run_script_are_refused(storage: MagicMock, name: str, 
 def test_oversized_attachment_is_refused(storage: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "UPLOAD_MAX_ATTACHMENT_BYTES", 3)
 
-    assert _post(b"\x89PNG", "shot.png", "image/png").status_code == 413
+    assert _post(b"a,b,c", "data.csv", "text/csv").status_code == 413
+
+
+def test_images_have_a_stricter_limit(storage: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "UPLOAD_MAX_IMAGE_BYTES", 3)
+
+    response = _post(b"\x89PNG", "shot.png", "image/png")
+
+    assert response.status_code == 413
+    assert response.json()["detail"].startswith("Images are limited")
+    assert _post(b"a,b,c", "data.csv", "text/csv").status_code == 200
 
 
 def test_content_is_served_with_its_type_and_no_sniffing() -> None:

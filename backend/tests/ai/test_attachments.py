@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from flow44.ai.attachments import load_history_attachments, unsupported_reason
+from flow44.ai.attachments import history_attachment_blocks, history_chars, history_uploads, unsupported_reason
 from flow44.ai.core.messages import FileContent, ImageContent, TextContent
 from flow44.db.chat import ChatMessage, ChatRole
 from flow44.db.uploads import Upload, UploadKind
@@ -44,8 +44,10 @@ async def test_every_turn_keeps_its_files() -> None:
     with (
         patch("flow44.ai.attachments.get_uploads", AsyncMock(return_value=[old, shot, doc, notes])),
         patch("flow44.ai.attachments.s3_storage", s3),
+        patch("flow44.ai.attachments.supports_vision", return_value=True),
+        patch("flow44.ai.attachments.supports_pdf_input", return_value=True),
     ):
-        blocks = await load_history_attachments("p", history)
+        blocks = await history_attachment_blocks(await history_uploads("p", history), "m")
 
     [old_image] = blocks[history[0].id]
     assert old_image.image_url["url"] == "data:image/png;base64," + base64.b64encode(b"body:key-old.png").decode()
@@ -66,12 +68,43 @@ async def test_a_file_missing_from_storage_becomes_a_note() -> None:
     s3.read_upload = AsyncMock(return_value=None)
 
     with (
-        patch("flow44.ai.attachments.get_uploads", AsyncMock(return_value=[shot])),
         patch("flow44.ai.attachments.s3_storage", s3),
+        patch("flow44.ai.attachments.supports_vision", return_value=True),
     ):
-        blocks = await load_history_attachments("p", history)
+        blocks = await history_attachment_blocks({history[0].id: [shot]}, "m")
 
     assert blocks[history[0].id] == [TextContent(text="[attachment no longer available: shot.png]")]
+
+
+@pytest.mark.asyncio
+async def test_files_the_model_cannot_read_become_placeholders_and_are_not_read() -> None:
+    shot, notes = _upload("shot.png", "image/png"), _upload("notes.txt", "text/plain")
+    s3 = MagicMock()
+    s3.read_upload = AsyncMock(return_value=b"hello")
+
+    with (
+        patch("flow44.ai.attachments.s3_storage", s3),
+        patch("flow44.ai.attachments.supports_vision", return_value=False),
+    ):
+        [placeholder, text] = (await history_attachment_blocks({"m1": [shot, notes]}, "text-only"))["m1"]
+        cost = history_chars(shot, "text-only")
+
+    assert placeholder == TextContent(text="[attached image not shown, the selected model can't read it: shot.png]")
+    assert cost == len(placeholder.text)
+    assert text == TextContent(text='<attachment name="notes.txt">\nhello\n</attachment>')
+    s3.read_upload.assert_awaited_once_with("key-notes.txt")
+
+
+def test_history_chars_estimates_the_cost_without_reading_the_file() -> None:
+    image, pdf = _upload("a.png", "image/png"), _upload("b.pdf", "application/pdf")
+    image.size_bytes = pdf.size_bytes = 3_000_000
+
+    with (
+        patch("flow44.ai.attachments.supports_vision", return_value=True),
+        patch("flow44.ai.attachments.supports_pdf_input", return_value=True),
+    ):
+        assert history_chars(image, "m") == 1_600 * 4
+        assert history_chars(pdf, "m") == 4_000_000
 
 
 def test_unsupported_reason_checks_each_kind_against_the_model() -> None:

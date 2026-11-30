@@ -35,9 +35,9 @@ def _resolve_content_type(header: str | None, name: str) -> str:
     return content_type
 
 
-def _too_large() -> HTTPException:
-    limit_mb = settings.UPLOAD_MAX_ATTACHMENT_BYTES // (1024 * 1024)
-    return HTTPException(status_code=413, detail=f"Attachments are limited to {limit_mb} MB.")
+def _too_large(limit: int, kind: str) -> HTTPException:
+    noun = "Images" if kind == "image" else "Attachments"
+    return HTTPException(status_code=413, detail=f"{noun} are limited to {limit // (1024 * 1024)} MB.")
 
 
 async def _capped(chunks: AsyncIterator[bytes], limit: int) -> AsyncIterator[bytes]:
@@ -61,11 +61,12 @@ async def post_attachment(
 ) -> UploadResponse:
     name = name.replace("\\", "/").rsplit("/", maxsplit=1)[-1]
     content_type = _resolve_content_type(request.headers.get("content-type"), name)
-    if attachment_kind(content_type) is None:
+    kind = attachment_kind(content_type)
+    if kind is None:
         raise HTTPException(status_code=415, detail=f"Can't attach files of type {content_type}.")
-    limit = settings.UPLOAD_MAX_ATTACHMENT_BYTES
+    limit = settings.UPLOAD_MAX_IMAGE_BYTES if kind == "image" else settings.UPLOAD_MAX_ATTACHMENT_BYTES
     if int(request.headers.get("content-length") or 0) > limit:
-        raise _too_large()
+        raise _too_large(limit, kind)
 
     upload = Upload(
         project_id=project.id,
@@ -84,7 +85,7 @@ async def post_attachment(
             upload.s3_key, _capped(request.stream(), limit), content_type
         )
     except _TooLarge:
-        raise _too_large() from None
+        raise _too_large(limit, kind) from None
     upload = await save_upload(upload)
 
     log_bi_event("attachment_uploaded", content_type=content_type, size_bytes=upload.size_bytes)
