@@ -15,6 +15,7 @@ from flow44.ai.agents.execute.prompts import (
     render_feedback,
     render_merge,
 )
+from flow44.ai.agents.project_naming import apply_suggested_name
 from flow44.ai.core.flow import Flow
 from flow44.ai.core.messages import Message
 from flow44.ai.core.opik_utils import create_span, error_info, record_span_error
@@ -80,6 +81,7 @@ class ExecuteAgent(BaseAgent):
         self._set_trace_input({"action": "plan_approved"})
 
         await self.emit({"type": "plan_accepted", "overview": self._build_state.user_plan_overview.model_dump()})
+        await apply_suggested_name(self.project_id, self._build_state.user_plan_overview.name, self.emit)
 
         current_span = opik_context.get_current_span_data()
         exec_state = ExecutionState(

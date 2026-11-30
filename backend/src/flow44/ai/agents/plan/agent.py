@@ -13,6 +13,7 @@ from flow44.ai.agents.plan.prompts import (
     render_architecture,
     render_user_plan,
 )
+from flow44.ai.agents.project_naming import is_untitled
 from flow44.ai.core.flow import Flow
 from flow44.ai.core.messages import Message
 from flow44.ai.core.opik_utils import record_span_error
@@ -195,7 +196,9 @@ class PlanAgent(BaseAgent):
             model=self.model,
             metadata=self._llm_metadata("rebuild_user_plan"),
         )
+        suggested_name = self._state.user_plan_overview.name
         self._state.user_plan_overview = UserPlanOverview.model_validate(parse_json_response(raw))
+        self._state.user_plan_overview.name = suggested_name
 
         await pause_turn(self.project_id, "awaiting_approval", self._state.model_dump_json())
         await self.emit({"type": "phase", "phase": "awaiting_approval"})
@@ -242,6 +245,11 @@ class PlanAgent(BaseAgent):
 
     @track(name="build-user-plan-overview")  # type: ignore[untyped-decorator]
     async def _build_user_plan_overview(self) -> UserPlanOverview:
+        try:
+            suggest_name = await is_untitled(self.project_id)
+        except Exception:
+            logger.exception("[plan] Could not check project name for %s", self.project_id)
+            suggest_name = False
         plan_input = json.dumps(
             {
                 "user_request": self._state.user_content,
@@ -252,7 +260,7 @@ class PlanAgent(BaseAgent):
         )
         raw = await complete_chat(
             [Message.user(plan_input)],
-            render_user_plan(has_feedback=False),
+            render_user_plan(has_feedback=False, suggest_name=suggest_name),
             model=self.model,
             metadata=self._llm_metadata("build_user_plan"),
         )
