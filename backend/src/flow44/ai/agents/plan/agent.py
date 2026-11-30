@@ -31,7 +31,6 @@ _MAX_PROJECT_NAME_CHARS = 40
 
 
 def _clean_project_name(raw: str) -> str:
-    """Normalize an LLM-suggested title: strip quotes/trailing punctuation, collapse whitespace, cap length."""
     name = " ".join(raw.split()).strip(" \t\"'`“”‘’«».,;:!?-")
     return name[:_MAX_PROJECT_NAME_CHARS].rstrip()
 
@@ -179,14 +178,11 @@ class PlanAgent(BaseAgent):
 
         return state
 
-    # -- Auto-naming --
-
     async def _is_untitled(self) -> bool:
         project = await get_project(self.project_id)
         return project is not None and project.name.strip() in DEFAULT_PROJECT_NAMES
 
     async def _apply_suggested_name(self, suggested: str) -> None:
-        """Best-effort: rename a still-untitled project to the name suggested with the plan."""
         name = _clean_project_name(suggested)
         if not name:
             return

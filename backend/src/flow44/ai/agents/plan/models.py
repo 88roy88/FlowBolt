@@ -54,7 +54,7 @@ class PlanDecision(BaseModel):
 
 
 class UserPlanOverview(BaseModel):
-    name: str = ""  # suggested project title; only requested for untitled projects
+    name: str = ""
     summary: str = ""
     features: list[PlanFeature] = Field(default_factory=list)
     decisions: list[PlanDecision] = Field(default_factory=list)

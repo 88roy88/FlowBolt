@@ -167,7 +167,6 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     set((state) => patchProject(state, id, { name }));
   },
 
-  /** Local-only name update (e.g. server auto-naming); unlike renameProject, makes no API call. */
   applyProjectName(projectId: string, name: string) {
     set((state) => patchProject(state, projectId, { name }));
   },

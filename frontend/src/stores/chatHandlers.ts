@@ -307,7 +307,6 @@ export function createSendMessageHandler(
         break;
 
       case 'project_renamed': {
-        // Skip on history replay: the name may have been changed again since this event.
         const project = useSessionStore.getState().currentProject;
         if (!_replaying && project) useSessionStore.getState().applyProjectName(project.id, msg.name);
         break;
