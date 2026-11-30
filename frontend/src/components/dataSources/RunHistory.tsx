@@ -32,6 +32,7 @@ function Run({ dataSourceId, call, labels, onOpen }: RunProps) {
   const startedAt = new Date(call.startedAt).toLocaleTimeString([], { hour12: false });
   const { params: body, rows, error } = call;
   const status = error === null ? call.status : readRunError(error, call.status).status;
+  const traceId = error === null ? call.traceId : readRunError(error).traceId;
   const result = call.result === 'ok' && rows?.some((q) => q.error !== undefined) ? 'partial' : call.result;
 
   return (
@@ -75,13 +76,14 @@ function Run({ dataSourceId, call, labels, onOpen }: RunProps) {
           <CornerDownRight size={12} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground/70 rtl:-scale-x-100" />
           <div className="min-w-0 flex-1">
             {error !== null ? (
-              <RunError error={error} onOpen={() => onOpen({ startedAt, error })} />
+              <RunError error={error} onOpen={() => onOpen({ startedAt, traceId, error })} />
             ) : (
               <RunResultsSummary
                 callId={call.id}
                 startedAt={startedAt}
+                traceId={traceId}
                 queries={rows!}
-                onExplore={() => onOpen({ startedAt, queries: rows! })}
+                onExplore={() => onOpen({ startedAt, traceId, queries: rows! })}
               />
             )}
           </div>

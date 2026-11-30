@@ -131,6 +131,8 @@
     "copy": "Copy parameters",
     "copyCut": "These params are too large to copy: they arrived cut short",
     "copyError": "Copy error",
+    "openPackage": "Open the package in a new tab",
+    "traceLog": "Trace log",
     "viewDetails": "View details",
     "explorer": {
       "summary": "Summary",

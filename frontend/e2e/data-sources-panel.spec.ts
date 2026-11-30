@@ -1,7 +1,7 @@
 /** The mock preview loads the real `preview_toolbar.js` and calls a data source the way a generated app does. */
 import { type Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { PROJECT_ID } from './mocks/data';
+import { MOCK_CLIENT_CONFIG, PROJECT_ID } from './mocks/data';
 
 const SALES = {
   data_source_id: '12', name: 'Sales', module_path: 'src/dataSources/Sales.ts',
@@ -69,6 +69,7 @@ test.describe('Data Sources panel', () => {
     await expect(rows.first()).toContainText('Ran 1×');
     await expect(rows.last()).toContainText('Not run yet');
     await expect(rows.first()).toContainText('(12)');
+    await expect(rows.first().getByRole('link')).toHaveCount(0);
     await preview.locator('#again').click();
     await expect(rows.first()).toContainText('Ran 2×');
 
@@ -89,6 +90,50 @@ test.describe('Data Sources panel', () => {
 
     const tabs = page.getByRole('button', { name: /^(Data Sources|Server|Console)$/ });
     await expect(tabs.first()).toHaveText('Data Sources');
+  });
+
+  test('links to the package and to the trace of successful and failed runs', async ({ page }) => {
+    await page.route('**/api/config', (route) => route.fulfill({
+      json: {
+        ...MOCK_CLIENT_CONFIG,
+        data_source_package_url: 'https://flow.test/packages/',
+        data_source_trace_url: 'https://flow.test/traces',
+      },
+    }));
+    const { rows, preview } = await openPanel(page);
+    await expect(rows.first().getByRole('link', { name: 'Sales' }))
+      .toHaveAttribute('href', 'https://flow.test/packages/12?context=buildapp');
+    await rows.first().getByRole('button', { name: /Sales/ }).click();
+    const runs = page.getByTestId('data-source-run');
+    const trace = page.getByRole('link', { name: 'Trace log' });
+
+    await page.route('**/api/data-source/12/run', (route) =>
+      route.fulfill({ json: { data: { Orders: [{}] }, trace_id: 'trace-ok' } }));
+    await preview.locator('#again').click();
+    await runs.first().getByTestId('data-source-results-summary').click();
+    await expect(trace).toHaveAttribute('href', 'https://flow.test/traces/trace-ok?context=buildapp');
+    await page.keyboard.press('Escape');
+
+    await page.route('**/api/data-source/12/run', (route) =>
+      route.fulfill({ status: 502, json: { traceId: 'trace-failed', message: 'Boom' } }));
+    await preview.locator('#again').click();
+    await runs.first().getByRole('button', { name: 'View details' }).click();
+    await expect(trace).toHaveAttribute('href', 'https://flow.test/traces/trace-failed?context=buildapp');
+    await page.keyboard.press('Escape');
+
+    await page.route('**/api/data-source/12/run', (route) =>
+      route.fulfill({ json: { data: { Orders: [{}] }, trace_id: null } }));
+    await preview.locator('#again').click();
+    await runs.first().getByTestId('data-source-results-summary').click();
+    await expect(page.getByRole('dialog', { name: /Results/ })).toBeVisible();
+    await expect(trace).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ status: 502, json: { message: 'Boom' } }));
+    await preview.locator('#again').click();
+    await runs.first().getByRole('button', { name: 'View details' }).click();
+    await expect(page.getByTestId('data-source-error-window')).toBeVisible();
+    await expect(trace).toHaveCount(0);
   });
 
   test('Adjust options add to the chat input without sending', async ({ page }) => {

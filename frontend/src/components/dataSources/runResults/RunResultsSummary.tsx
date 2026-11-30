@@ -4,15 +4,17 @@ import { ChevronRight } from 'lucide-react';
 import type { QueryRows } from '../../../stores/dataSourceActivity';
 import { queryStatus } from '../../../utils/dataSourceRunDetails';
 import { QueryList } from './QueryList';
+import { TraceLink } from './TraceLink';
 
 interface RunResultsSummaryProps {
   callId: string;
   startedAt: string;
+  traceId: string | null;
   queries: QueryRows[];
   onExplore: () => void;
 }
 
-export function RunResultsSummary({ callId, startedAt, queries, onExplore }: RunResultsSummaryProps) {
+export function RunResultsSummary({ callId, startedAt, traceId, queries, onExplore }: RunResultsSummaryProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const hasErrors = queries.some((q) => q.error !== undefined);
@@ -80,9 +82,10 @@ export function RunResultsSummary({ callId, startedAt, queries, onExplore }: Run
       >
         {open && (
           <div className="flex max-h-[min(22rem,60vh)] flex-col">
-            <h4 className="shrink-0 border-b border-border px-3 py-1.5 font-medium">
-              {t('dataSources.results.title', { time: startedAt })}
-            </h4>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-1.5">
+              <h4 className="font-medium">{t('dataSources.results.title', { time: startedAt })}</h4>
+              <TraceLink traceId={traceId} />
+            </div>
             <QueryList queries={queries} inPopover />
           </div>
         )}
