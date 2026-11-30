@@ -1,12 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, Copy, History, X } from 'lucide-react';
-import { logger } from '../../services/logger';
+import { History } from 'lucide-react';
 import { useDataSourceActivityStore, type DataSourceCall } from '../../stores/dataSourceActivity';
 import type { ParamLabel, ProjectDataSource } from '../../types';
-import { describeParams, formatBody } from '../../utils/dataSourceParamsFormatting';
-import { cn } from '@/lib/utils';
-import { Button } from '../ui/button';
+import { describeParams } from '../../utils/dataSourceParamsFormatting';
+import { CopyButton } from './CopyButton';
 
 const RESULT_TEXT: Record<DataSourceCall['result'], string> = {
   running: 'text-primary',
@@ -14,51 +11,6 @@ const RESULT_TEXT: Record<DataSourceCall['result'], string> = {
   error: 'text-destructive',
   aborted: 'text-muted-foreground',
 };
-
-const FEEDBACK_MS = 2000;
-
-function CopyButton({ dataSourceId, body, cut }: { dataSourceId: string; body: string; cut: boolean }) {
-  const { t } = useTranslation();
-  const [outcome, setOutcome] = useState<'copied' | 'copyFailed' | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const copy = async () => {
-    let next: 'copied' | 'copyFailed' = 'copied';
-    try {
-      // Throws on a page without HTTPS, where there is no clipboard.
-      await navigator.clipboard.writeText(formatBody(body));
-      logger.info('data_source_params_copied', { data_source_id: dataSourceId });
-    } catch {
-      next = 'copyFailed';
-    }
-    setOutcome(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setOutcome(null), FEEDBACK_MS);
-  };
-
-  const label = t(`dataSources.${outcome ?? 'copy'}`);
-  const Icon = outcome === 'copied' ? Check : outcome === 'copyFailed' ? X : Copy;
-
-  return (
-    <span title={cut ? t('dataSources.copyCut') : label} className="inline-flex shrink-0">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={copy}
-        disabled={cut}
-        aria-label={label}
-        className={cn(
-          'h-5 w-5 text-muted-foreground hover:text-foreground',
-          outcome === 'copyFailed' && 'text-destructive',
-        )}
-      >
-        <Icon size={12} />
-      </Button>
-      <span aria-live="polite" className="sr-only">{outcome && label}</span>
-    </span>
-  );
-}
 
 function Run({ dataSourceId, call, labels }: { dataSourceId: string; call: DataSourceCall; labels: ParamLabel[] }) {
   const { t } = useTranslation();
