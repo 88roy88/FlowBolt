@@ -91,17 +91,11 @@ test.describe('Data Sources panel', () => {
     await expect(tabs.first()).toHaveText('Data Sources');
   });
 
-  test('links to the package and to the trace of successful and failed runs', async ({ page }) => {
+  test('links to the trace of a successful or failed run, only when it has a trace ID', async ({ page }) => {
     await page.route('**/api/config', (route) => route.fulfill({
-      json: {
-        ...MOCK_CLIENT_CONFIG,
-        data_source_package_url: 'https://flow.test/packages/',
-        data_source_trace_url: 'https://flow.test/traces',
-      },
+      json: { ...MOCK_CLIENT_CONFIG, data_source_trace_url: 'https://flow.test/traces' },
     }));
     const { rows, preview } = await openPanel(page);
-    await expect(rows.first().getByRole('link', { name: 'Sales' }))
-      .toHaveAttribute('href', 'https://flow.test/packages/12?context=buildapp');
     await rows.first().getByRole('button', { name: /Sales/ }).click();
     const runs = page.getByTestId('data-source-run');
     const trace = page.getByRole('link', { name: 'Trace', exact: true });
