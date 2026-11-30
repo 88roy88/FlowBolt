@@ -259,7 +259,7 @@ test.describe('Data Sources panel', () => {
     await expect(run).not.toContainText('Query number');
 
     await summary.click();
-    const results = page.getByRole('dialog', { name: /Results/ });
+    const results = page.getByTestId('data-source-results-window');
     const queries = results.locator('tbody tr');
     await expect(queries).toHaveCount(40);
     await expect(queries.first()).toHaveText('Query number 300');
@@ -276,9 +276,8 @@ test.describe('Data Sources panel', () => {
     await results.getByRole('textbox').fill('nothing like it');
     await expect(results).toContainText('No queries match');
 
-    await expect(page.getByTestId('data-source-error-window')).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(results).toBeHidden();
+    await expect(results).toHaveCount(0);
   });
 
   test("explains a failed package, by the status in its error rather than our backend's", async ({ page }) => {
@@ -299,7 +298,7 @@ test.describe('Data Sources panel', () => {
     await expect(run).toContainText('Failed · 429');
     await expect(run.getByTestId('data-source-error')).toContainText('Too many requests');
     await run.getByRole('button', { name: 'View details' }).click();
-    const explorer = page.getByTestId('data-source-error-window');
+    const explorer = page.getByTestId('data-source-results-window');
     for (const shown of ['RateLimitError', 'Slow down', 'Quota used up', 'trace-123', 'Orders', 'Boom']) {
       await expect(explorer).toContainText(shown);
     }
@@ -336,12 +335,11 @@ test.describe('Data Sources panel', () => {
     await expect(run).toContainText('Partially failed');
     await expect(rows.first()).toContainText('Ran 2× · Partially failed');
     await summary.click();
-    const results = page.getByTestId('data-source-error-window');
+    const results = page.getByTestId('data-source-results-window');
     await expect(results.locator('tbody tr')).toContainText(['Forecast', 'Revenue', 'Returns', 'Orders', 'Notes']);
     await expect(results.locator('tbody tr').first()).toContainText('The forecast took too long');
     await expect(results.locator('tbody tr').nth(1)).toContainText('Skipped');
     await expect(results).not.toContainText('secret');
-    await expect(page.getByRole('dialog', { name: /Results/ })).toHaveCount(0);
 
     const explorer = results;
     await expect(results.getByRole('button', { name: /Forecast/ })).toHaveAttribute('aria-current', 'true');

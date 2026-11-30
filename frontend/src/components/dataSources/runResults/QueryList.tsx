@@ -19,10 +19,9 @@ interface QueryListProps {
   queries: QueryRows[];
   selected?: string;
   onSelect?: (query: string) => void;
-  inPopover?: boolean;
 }
 
-export function QueryList({ queries, selected, onSelect, inPopover = false }: QueryListProps) {
+export function QueryList({ queries, selected, onSelect }: QueryListProps) {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
@@ -35,7 +34,6 @@ export function QueryList({ queries, selected, onSelect, inPopover = false }: Qu
       {queries.length > MAX_QUERIES_WITHOUT_SEARCH && (
         <div className="shrink-0 space-y-1.5 border-b border-border px-3 py-2">
           <Input
-            autoFocus={inPopover}
             dir="auto"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -66,7 +64,7 @@ export function QueryList({ queries, selected, onSelect, inPopover = false }: Qu
           <p className="px-3 py-2 text-muted-foreground">{t('dataSources.results.noMatch')}</p>
         ) : (
           <table className="w-full table-fixed">
-            <thead className={cn('sticky top-0 text-muted-foreground', inPopover ? 'bg-popover' : 'bg-card')}>
+            <thead className="sticky top-0 bg-card text-muted-foreground">
               <tr>
                 <th className="px-3 py-1 text-start font-normal">{t('dataSources.results.query')}</th>
                 <th className="w-24 px-3 py-1 text-end font-normal">{t('dataSources.results.count')}</th>

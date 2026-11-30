@@ -77,12 +77,7 @@ function Run({ dataSourceId, call, labels, onOpen }: RunProps) {
             {error !== null ? (
               <RunError error={error} onOpen={() => onOpen({ startedAt, error })} />
             ) : (
-              <RunResultsSummary
-                callId={call.id}
-                startedAt={startedAt}
-                queries={rows!}
-                onExplore={() => onOpen({ startedAt, queries: rows! })}
-              />
+              <RunResultsSummary queries={rows!} onOpen={() => onOpen({ startedAt, queries: rows! })} />
             )}
           </div>
         </div>
