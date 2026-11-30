@@ -148,13 +148,14 @@ def _quick_param_comment(p: ParamDefinition) -> str:
     return f" // {text}" if text else ""
 
 
-def _parameter_label(p: ParamDefinition) -> str | None:
+def _parameter_label(p: ParamDefinition) -> str:
     display_name = (p.quick_info and p.quick_info.display_name) or p.display_name
+    parts: list[str] = []
+    if display_name and not _redundant_display_name(p.name, display_name):
+        parts.append(display_name)
     if p.query_display_name:
-        return f"{display_name} ({p.query_display_name})"
-    if _redundant_display_name(p.name, display_name):
-        return None
-    return display_name
+        parts.append(f"({p.query_display_name})")
+    return " ".join(parts)
 
 
 def _build_body(

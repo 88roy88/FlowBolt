@@ -155,7 +155,7 @@ class TestDisplayNameComment:
     def test_comment_on_non_redundant_or_query_display_name(self) -> None:
         # "name" / "Name" → redundant → no comment
         # "dept_id" / "Department" → different → comment emitted
-        # "title" / "Title" + query display name → redundant, but comment emitted
+        # "title" / "Title" + query display name → only the query display name
         params = DataSourceParamsInfo(
             parameters=[
                 ParamDefinition(
@@ -197,7 +197,7 @@ class TestDisplayNameComment:
         )
         assert "name: string;\n  deptId: string; // Department" in result
         assert "name: string; // Name" not in result
-        assert "title: string; // Title (רשימת עובדים)\n" in result
+        assert "title: string; // (רשימת עובדים)\n" in result
 
     def test_comment_prefers_quick_info_display_name_and_description(self) -> None:
         params = DataSourceParamsInfo(
