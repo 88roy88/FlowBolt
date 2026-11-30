@@ -42,7 +42,7 @@ export function ResultsWindow({ run, onClose }: { run: OpenedRun; onClose: () =>
       >
         <DialogClose onClose={onClose} />
         <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3 pe-12">
-          <DialogTitle className="text-sm">{title}</DialogTitle>
+          <DialogTitle className="pe-0 text-sm">{title}</DialogTitle>
           <TraceLink traceId={run.traceId} />
         </div>
         <div className="flex min-h-0 flex-1">
