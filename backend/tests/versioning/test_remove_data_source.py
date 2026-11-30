@@ -43,7 +43,7 @@ async def test_delete_commits_the_removal_as_a_user_version(
     assert payload["author"] == "user"
     assert sorted(d["path"] for d in payload["diffs"]) == ["src/dataSources/Sales.docs.md", DS_MODULE]
     assert [m.content for m in await get_messages(project_id)] == [
-        '[I removed the data source "Sales". Don\'t use it or recreate its files.]'
+        f"[I edited these files myself: src/dataSources/Sales.docs.md, {DS_MODULE}]"
     ]
 
 

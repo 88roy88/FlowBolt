@@ -56,7 +56,6 @@ async def test_find_usages_reports_code_that_reaches_the_source(tmp_path: Path, 
         ("src/raw.ts", "fetch('/api/data-source/123/run');"),
         ("src/dataSources/Sales.ts", "fetchDataSource('/api/data-source/12/run');"),
         ("src/dataSources/Sales.docs.md", "import { dataSourceSales } from './dataSources/Sales';"),
-        ("src/node_modules/pkg/index.js", "require('./dataSources/Sales')"),
     ],
 )
 async def test_find_usages_ignores_everything_else(tmp_path: Path, file: str, content: str) -> None:

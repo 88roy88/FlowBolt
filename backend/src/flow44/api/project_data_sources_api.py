@@ -1,5 +1,3 @@
-from functools import partial
-
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -22,7 +20,7 @@ class ProjectDataSourceItem(BaseModel):
     params: list[ds_logic.ParamLabel]
 
 
-async def _get_active(project_id: str, sandbox: PnpmSandbox, data_source_id: str) -> DataSourceContext:
+async def _get_active_data_source(project_id: str, sandbox: PnpmSandbox, data_source_id: str) -> DataSourceContext:
     for ds in await ds_logic.list_active_data_sources(project_id, sandbox):
         if ds.data_source_id == data_source_id:
             return ds
@@ -53,26 +51,21 @@ async def list_updates(
 
 @router.get("/{data_source_id}/usages", dependencies=[require_permission(Permission.write)])
 async def get_usages(project: ProjectDep, sandbox: SandboxDep, data_source_id: str) -> list[ds_logic.Usage]:
-    ds = await _get_active(project.id, sandbox, data_source_id)
+    ds = await _get_active_data_source(project.id, sandbox, data_source_id)
     return await ds_logic.find_usages(sandbox, ds)
 
 
 @router.delete("/{data_source_id}", status_code=204, dependencies=[require_permission(Permission.write)])
 async def delete_data_source(project: ProjectDep, sandbox: SandboxDep, data_source_id: str) -> None:
-    # Before the first build, a paused interview or plan holds the data sources and would write them back.
     if await is_new_project(project.id):
         raise HTTPException(
             status_code=409, detail={"code": "not_built", "message": "Finish building the app before removing"}
         )
-    ds = await _get_active(project.id, sandbox, data_source_id)
-    name = ds.data_source_name
+    ds = await _get_active_data_source(project.id, sandbox, data_source_id)
     try:
-        await versioning.commit_user_change(
-            project.id,
-            message=f"Remove data source {name}",
-            note=f'[I removed the data source "{name}". Don\'t use it or recreate its files.]',
-            change=partial(ds_logic.delete_module, sandbox, ds),
-        )
+        await versioning.require_clean(project.id)
+        await ds_logic.delete_module(sandbox, ds)
+        await versioning.save_version(project.id, message=f"Remove data source {ds.data_source_name}")
     except ds_logic.DataSourceInUse as exc:
         raise HTTPException(
             status_code=409,
