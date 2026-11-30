@@ -2,9 +2,10 @@ import { useId, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, Loader2, RefreshCw, Trash2, WandSparkles } from 'lucide-react';
 import { useClientConfig } from '../../hooks/useClientConfig';
+import { logger } from '../../services/logger';
 import { useDataSourceActivityStore } from '../../stores/dataSourceActivity';
 import type { ProjectDataSource } from '../../types';
-import { buildAppContextUrl } from '../../utils/links';
+import { buildAppContextUrl, onLinkOpen } from '../../utils/links';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { FlowLogo } from '../ui/flow-logo';
@@ -46,6 +47,9 @@ export function DataSourceRow({
   const problem = failed ? 'error' : partial ? 'partial' : null;
   const packageUrl = buildAppContextUrl(useClientConfig()?.data_source_package_url, dataSource.data_source_id);
   const textId = useId();
+  const packageLinkHandlers = onLinkOpen(() =>
+    logger.info('data_source_package_link_clicked', { data_source_id: dataSource.data_source_id }),
+  );
 
   const syncTooltip = () => {
     if (updatedDate) return t('dataSources.updateTooltip', { date: formatDate(updatedDate) });
@@ -95,7 +99,11 @@ export function DataSourceRow({
                   href={packageUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    packageLinkHandlers.onClick();
+                  }}
+                  onAuxClick={packageLinkHandlers.onAuxClick}
                   title={`${t('dataSources.openPackage')}\n${dataSource.module_path}`}
                   className="group relative flex min-w-0 items-center gap-0.5 hover:underline"
                 >

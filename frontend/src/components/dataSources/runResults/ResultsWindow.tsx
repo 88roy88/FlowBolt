@@ -8,7 +8,7 @@ import { ErrorDetails } from './ErrorDetails';
 import { QueryList } from './QueryList';
 import { TraceLink } from './TraceLink';
 
-export type OpenedRun = { startedAt: string; traceId: string | null } & ({ queries: QueryRows[] } | { error: string });
+export type OpenedRun = { dataSourceId: string; startedAt: string; traceId: string | null } & ({ queries: QueryRows[] } | { error: string });
 
 function QueryResults({ queries }: { queries: QueryRows[] }) {
   const [selected, setSelected] = useState(() => problemsFirst(queries)[0].query);
@@ -43,7 +43,7 @@ export function ResultsWindow({ run, onClose }: { run: OpenedRun; onClose: () =>
         <DialogClose onClose={onClose} />
         <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3 pe-12">
           <DialogTitle className="pe-0 text-sm">{title}</DialogTitle>
-          <TraceLink traceId={run.traceId} />
+          <TraceLink dataSourceId={run.dataSourceId} traceId={run.traceId} />
         </div>
         <div className="flex min-h-0 flex-1">
           {'queries' in run ? <QueryResults queries={run.queries} /> : <ErrorDetails name={null} error={run.error} />}

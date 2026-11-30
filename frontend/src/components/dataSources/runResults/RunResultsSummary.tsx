@@ -7,6 +7,7 @@ import { QueryList } from './QueryList';
 import { TraceLink } from './TraceLink';
 
 interface RunResultsSummaryProps {
+  dataSourceId: string;
   callId: string;
   startedAt: string;
   traceId: string | null;
@@ -14,7 +15,7 @@ interface RunResultsSummaryProps {
   onExplore: () => void;
 }
 
-export function RunResultsSummary({ callId, startedAt, traceId, queries, onExplore }: RunResultsSummaryProps) {
+export function RunResultsSummary({ dataSourceId, callId, startedAt, traceId, queries, onExplore }: RunResultsSummaryProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const hasErrors = queries.some((q) => q.error !== undefined);
@@ -84,7 +85,7 @@ export function RunResultsSummary({ callId, startedAt, traceId, queries, onExplo
           <div className="flex max-h-[min(22rem,60vh)] flex-col">
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-1.5">
               <h4 className="font-medium">{t('dataSources.results.title', { time: startedAt })}</h4>
-              <TraceLink traceId={traceId} />
+              <TraceLink dataSourceId={dataSourceId} traceId={traceId} />
             </div>
             <QueryList queries={queries} inPopover />
           </div>

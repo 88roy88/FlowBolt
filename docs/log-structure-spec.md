@@ -245,6 +245,21 @@ Trigger: the user copies the parameters of a preview run, and the copy succeeds.
 |---|---|---|---|
 | `data_source_id` | string | Yes | ID of the data source. |
 
+#### `data_source_package_link_clicked`
+Trigger: the user opens the package of a data source from the link in its title. A click or a middle click counts; opening it from the browser's right-click menu does not.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `data_source_id` | string | Yes | ID of the data source. |
+
+#### `data_source_trace_link_clicked`
+Trigger: the user opens **Trace log** in the results or error window of a preview run. Counted the same way as `data_source_package_link_clicked`.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `data_source_id` | string | Yes | ID of the data source. |
+| `flow_trace_id` | string | Yes | Trace ID of the run, as in `flapi_call_made`. |
+
 #### `flapi_call_made`
 Trigger: the running app calls flapi.
 

@@ -76,14 +76,15 @@ function Run({ dataSourceId, call, labels, onOpen }: RunProps) {
           <CornerDownRight size={12} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground/70 rtl:-scale-x-100" />
           <div className="min-w-0 flex-1">
             {error !== null ? (
-              <RunError error={error} onOpen={() => onOpen({ startedAt, traceId, error })} />
+              <RunError error={error} onOpen={() => onOpen({ dataSourceId, startedAt, traceId, error })} />
             ) : (
               <RunResultsSummary
+                dataSourceId={dataSourceId}
                 callId={call.id}
                 startedAt={startedAt}
                 traceId={traceId}
                 queries={rows!}
-                onExplore={() => onOpen({ startedAt, traceId, queries: rows! })}
+                onExplore={() => onOpen({ dataSourceId, startedAt, traceId, queries: rows! })}
               />
             )}
           </div>

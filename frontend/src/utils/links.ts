@@ -10,6 +10,16 @@ export function buildAppContextUrl(baseUrl: string | null | undefined, id: strin
   return base && id?.trim() ? `${base}/${encodeURIComponent(id)}?context=buildapp` : null;
 }
 
+/** Handlers that report a link being opened by a click or a middle click. */
+export function onLinkOpen(report: () => void) {
+  return {
+    onClick: report,
+    onAuxClick: (e: MouseEvent) => {
+      if (e.button === 1) report();
+    },
+  };
+}
+
 export function appHref(): string {
   return window.location.pathname + window.location.search;
 }
