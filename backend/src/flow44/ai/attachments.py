@@ -5,13 +5,16 @@ from typing import Literal
 
 from flow44.ai.core.messages import ContentBlock, FileContent, ImageContent, TextContent
 from flow44.ai.core.provider import supports_pdf_input, supports_vision
-from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole
 from flow44.db.uploads import Upload, get_uploads
 from flow44.integrations.s3 import s3_storage
 
 MAX_ATTACHMENTS_PER_MESSAGE = 10
 _MAX_TEXT_CHARS = 100_000
+# The history budget counts characters, but an image costs the model tokens, not its base64 length.
+# Uploads are downscaled to a 1568px long edge, which models bill at up to about 1,600 tokens;
+# at ~4 characters per token that is 6,400 characters.
+_IMAGE_HISTORY_CHARS = 1_600 * 4
 
 _IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
 _TEXT_TYPES = frozenset({"text/plain", "text/csv", "text/markdown", "text/tab-separated-values", "application/json"})
@@ -38,10 +41,6 @@ def unsupported_reason(uploads: Iterable[Upload], model: str | None) -> str | No
     return None
 
 
-def attachment_placeholder(upload: Upload) -> str:
-    return f"[attached {attachment_kind(upload.content_type) or 'file'}: {upload.name}]"
-
-
 def _to_block(upload: Upload, body: bytes | None) -> ContentBlock:
     if body is None:
         return TextContent(text=f"[attachment no longer available: {upload.name}]")
@@ -62,18 +61,22 @@ async def load_attachment_blocks(project_id: str, upload_ids: list[str]) -> list
     return await _blocks_for(await get_uploads(project_id, upload_ids))
 
 
+def history_chars(block: ContentBlock) -> int:
+    """What an attachment block costs against the character-based history budget."""
+    if isinstance(block, ImageContent):
+        return _IMAGE_HISTORY_CHARS
+    return len(block.model_dump_json())
+
+
 async def load_history_attachments(project_id: str, history: list[ChatMessage]) -> dict[str, list[ContentBlock]]:
-    """Map each user message id to its attachment blocks; only the latest turns get the files themselves."""
-    user_turns = [m for m in history if m.role == ChatRole.user]
-    recent = {m.id for m in user_turns[-settings.AI_HISTORY_ATTACHMENT_TURNS :]}
-    user_rows = [m for m in user_turns if m.attachment_ids]
+    """Map each user message id to its attachment blocks.
+
+    Every turn keeps its files, so the history stays the same from turn to turn and the provider's prompt
+    cache keeps matching; the history budget drops the oldest runs, files included, when it runs out.
+    """
+    user_rows = [m for m in history if m.role == ChatRole.user and m.attachment_ids]
     uploads = {u.id: u for u in await get_uploads(project_id, [i for m in user_rows for i in m.attachment_ids or []])}
-
-    async def blocks(message: ChatMessage) -> list[ContentBlock]:
-        rows = [uploads[i] for i in message.attachment_ids or [] if i in uploads]
-        if message.id in recent:
-            return await _blocks_for(rows)
-        return [TextContent(text=attachment_placeholder(u)) for u in rows]
-
-    loaded = await asyncio.gather(*(blocks(m) for m in user_rows))
+    loaded = await asyncio.gather(
+        *(_blocks_for([uploads[i] for i in m.attachment_ids or [] if i in uploads]) for m in user_rows)
+    )
     return {m.id: b for m, b in zip(user_rows, loaded, strict=True)}

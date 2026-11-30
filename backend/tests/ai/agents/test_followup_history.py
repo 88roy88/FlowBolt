@@ -114,15 +114,14 @@ def test_user_turns_carry_their_attachment_blocks_before_the_text() -> None:
     assert user.content == [image, TextContent(text="match this")]
 
 
-def test_attachments_count_toward_the_history_budget(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "AI_HISTORY_CHAR_BUDGET", 1000)
+@pytest.mark.parametrize(("base64_chars", "budget", "kept"), [(4, 7_000, 1), (100_000, 10_000, 2)])
+def test_images_cost_their_token_estimate_not_their_base64_length(
+    monkeypatch: pytest.MonkeyPatch, base64_chars: int, budget: int, kept: int
+) -> None:
+    monkeypatch.setattr(settings, "AI_HISTORY_CHAR_BUDGET", budget)
     history = _history(2)
-    image = ImageContent.from_data_uri("data:image/png;base64," + "A" * 1000)
-    placeholder = TextContent(text="[attached image: shot.png]")
-    agent = object.__new__(FollowUpAgent)
+    image = ImageContent.from_data_uri("data:image/png;base64," + "A" * base64_chars)
 
-    assert _user_requests(agent._history_to_messages(history, {history[0].id: [image]})) == ["request 1"]
-    assert _user_requests(agent._history_to_messages(history, {history[0].id: [placeholder]})) == [
-        [placeholder, TextContent(text="request 0")],
-        "request 1",
-    ]
+    requests = _user_requests(object.__new__(FollowUpAgent)._history_to_messages(history, {history[0].id: [image]}))
+
+    assert len(requests) == kept

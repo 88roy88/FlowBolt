@@ -11,7 +11,7 @@ from flow44.ai.agents._chat_agent import ChatAgent
 from flow44.ai.agents.analyze_data_source import fetch_and_analyze_data_source, generate_data_source_files
 from flow44.ai.agents.file_diffs import DiffTracker
 from flow44.ai.agents.followup.prompts import render_followup
-from flow44.ai.attachments import load_history_attachments
+from flow44.ai.attachments import history_chars, load_history_attachments
 from flow44.ai.core.messages import ContentBlock, Message
 from flow44.ai.core.react_flow import ReActFlow, looks_like_leaked_tool_call
 from flow44.ai.core.tools import ToolExecutor, ToolResult, tool
@@ -30,7 +30,7 @@ MAX_READ_LINES = 1000
 def _history_size(m: ChatMessage, attachments: list[ContentBlock]) -> int:
     if m.raw_message:
         return len(json.dumps(m.raw_message))
-    return len(m.content) + sum(len(b.model_dump_json()) for b in attachments)
+    return len(m.content) + sum(history_chars(b) for b in attachments)
 
 
 def _trim_start(history: list[ChatMessage], attachments: dict[str, list[ContentBlock]]) -> int:
