@@ -2,7 +2,11 @@ import type { ClientConfig } from '../services/api';
 
 export type AttachmentLimits = Pick<
   ClientConfig,
-  'upload_max_attachment_bytes' | 'upload_max_image_bytes' | 'upload_image_max_pixels' | 'max_attachments_per_message'
+  | 'upload_max_attachment_bytes'
+  | 'upload_max_image_bytes'
+  | 'upload_image_max_pixels'
+  | 'max_attachments_per_message'
+  | 'max_attachment_text_chars'
 >;
 
 export type AttachmentKind = 'image' | 'text';

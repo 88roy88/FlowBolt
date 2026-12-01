@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from flow44.ai.attachments import MAX_ATTACHMENTS_PER_MESSAGE
+from flow44.ai.attachments import MAX_ATTACHMENT_TEXT_CHARS, MAX_ATTACHMENTS_PER_MESSAGE
 from flow44.config import settings
 from flow44.logic.publish_form import PublishFormConfig, get_publish_form_config
 
@@ -17,6 +17,7 @@ class ClientConfig(BaseModel):
     upload_max_image_bytes: int
     upload_image_max_pixels: int
     max_attachments_per_message: int
+    max_attachment_text_chars: int
     publish_form: PublishFormConfig
 
 
@@ -29,5 +30,6 @@ async def client_config() -> ClientConfig:
         upload_max_image_bytes=settings.UPLOAD_MAX_IMAGE_BYTES,
         upload_image_max_pixels=settings.UPLOAD_IMAGE_MAX_PIXELS,
         max_attachments_per_message=MAX_ATTACHMENTS_PER_MESSAGE,
+        max_attachment_text_chars=MAX_ATTACHMENT_TEXT_CHARS,
         publish_form=get_publish_form_config(),
     )

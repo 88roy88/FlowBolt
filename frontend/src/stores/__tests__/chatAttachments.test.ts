@@ -45,7 +45,7 @@ vi.mock('../../services/websocket', () => ({
   getChatSocket: () => ({ send: socketSend, onMessage: vi.fn(), offMessage: vi.fn() }),
 }));
 
-const LIMITS = { upload_max_attachment_bytes: 20_000_000, upload_max_image_bytes: 3_000_000, upload_image_max_pixels: 1_690_000, max_attachments_per_message: 10 };
+const LIMITS = { upload_max_attachment_bytes: 20_000_000, upload_max_image_bytes: 3_000_000, upload_image_max_pixels: 1_690_000, max_attachments_per_message: 10, max_attachment_text_chars: 5 };
 const SHOT: ChatAttachment = { id: 'up-1', name: 'shot.png', content_type: 'image/png', width: 800, height: 600 };
 
 function deferred<T>() {
@@ -127,6 +127,21 @@ describe('chat attachments', () => {
 
     expect(useChatStore.getState().pendingAttachments).toEqual([]);
     expect(uploadAttachment).not.toHaveBeenCalled();
+  });
+
+  it('flags a text file longer than the limit, and not a short one', async () => {
+    uploadAttachment.mockResolvedValue({ ...SHOT, id: 'up-2', name: 'notes.txt', content_type: 'text/plain' });
+
+    useChatStore.getState().addAttachments([
+      new File(['a,b,c,d,e,f'], 'long.csv', { type: 'text/csv' }),
+      new File(['a,b'], 'short.csv', { type: 'text/csv' }),
+    ], LIMITS);
+    await flush();
+
+    const [long, short] = useChatStore.getState().pendingAttachments;
+    expect(long).toMatchObject({ name: 'long.csv', status: 'ready', truncatedAt: 5 });
+    expect(short).toMatchObject({ name: 'short.csv', status: 'ready' });
+    expect(short.truncatedAt).toBeUndefined();
   });
 
   it('removing a chip frees its preview', async () => {

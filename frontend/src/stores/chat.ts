@@ -30,6 +30,8 @@ export interface PendingAttachment {
   status: 'uploading' | 'ready' | 'failed';
   progress: number;
   upload?: ChatAttachment;
+  /** Set for a text file longer than this: only that many characters reach the model. */
+  truncatedAt?: number;
 }
 
 export interface ChatState {
@@ -116,6 +118,9 @@ async function uploadPending(
   update: (patch: Partial<PendingAttachment>) => void,
 ): Promise<void> {
   try {
+    if (pending.kind === 'text' && (await file.text()).length > limits.max_attachment_text_chars) {
+      update({ truncatedAt: limits.max_attachment_text_chars });
+    }
     const limit = pending.kind === 'image' ? limits.upload_max_image_bytes : limits.upload_max_attachment_bytes;
     const prepared = pending.kind === 'image' ? await prepareImage(file, limit, limits.upload_image_max_pixels) : { blob: file, width: undefined, height: undefined };
     if (prepared.blob.size > limit) {

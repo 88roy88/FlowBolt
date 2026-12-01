@@ -11,7 +11,7 @@ from flow44.db.uploads import Upload, get_uploads
 from flow44.integrations.s3 import s3_storage
 
 MAX_ATTACHMENTS_PER_MESSAGE = 10
-_MAX_ATTACHMENT_TEXT_CHARS = 100_000
+MAX_ATTACHMENT_TEXT_CHARS = 100_000
 _CHARS_PER_TOKEN = 4
 
 _IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
@@ -40,7 +40,7 @@ def _upload_to_content_block(upload: Upload, body: bytes | None) -> ContentBlock
         return TextContent(text=f"[attachment no longer available: {upload.name}]")
     kind = attachment_kind(upload.content_type)
     if kind == "text":
-        text = body.decode("utf-8", errors="replace")[:_MAX_ATTACHMENT_TEXT_CHARS]
+        text = body.decode("utf-8", errors="replace")[:MAX_ATTACHMENT_TEXT_CHARS]
         return TextContent(text=f'<attachment name="{upload.name}">\n{text}\n</attachment>')
     return ImageContent.from_data_uri(f"data:{upload.content_type};base64,{base64.b64encode(body).decode()}")
 
@@ -71,7 +71,7 @@ def history_chars(upload: Upload, model: str | None) -> int:
     if kind == "image":
         # An image costs the model tokens, not its base64 length.
         return settings.AI_IMAGE_MAX_TOKENS * _CHARS_PER_TOKEN
-    return min(upload.size_bytes, _MAX_ATTACHMENT_TEXT_CHARS) + len(upload.name)
+    return min(upload.size_bytes, MAX_ATTACHMENT_TEXT_CHARS) + len(upload.name)
 
 
 async def history_uploads(project_id: str, history: list[ChatMessage]) -> dict[str, list[Upload]]:

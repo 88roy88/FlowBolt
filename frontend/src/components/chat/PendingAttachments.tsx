@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, FileText, Loader2, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, FileText, Loader2, X } from 'lucide-react';
 import { useChatStore } from '../../stores/chat';
 import type { PendingAttachment } from '../../stores/chat';
 
@@ -8,7 +8,10 @@ function AttachmentChip({ attachment }: { attachment: PendingAttachment }) {
   const removeAttachment = useChatStore((s) => s.removeAttachment);
   const failed = attachment.status === 'failed';
   const uploading = attachment.status === 'uploading';
-  const title = failed ? t('chat.attachment.failedShort') : uploading ? t('chat.attachment.uploading') : attachment.name;
+  const truncated = !failed && attachment.truncatedAt !== undefined
+    ? t('chat.attachment.truncated', { name: attachment.name, max: attachment.truncatedAt.toLocaleString() })
+    : null;
+  const title = failed ? t('chat.attachment.failedShort') : uploading ? t('chat.attachment.uploading') : truncated ?? attachment.name;
 
   return (
     <div
@@ -30,6 +33,7 @@ function AttachmentChip({ attachment }: { attachment: PendingAttachment }) {
         </span>
       )}
       {failed && <AlertCircle size={14} className="text-destructive shrink-0" />}
+      {truncated && <AlertTriangle size={14} className="text-warning shrink-0" aria-label={truncated} />}
       {uploading && (
         <span
           className="absolute bottom-0 start-0 h-0.5 bg-primary rounded-full transition-[width]"

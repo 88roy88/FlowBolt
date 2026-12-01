@@ -261,6 +261,7 @@ export interface ClientConfig {
   upload_max_image_bytes: number;
   upload_image_max_pixels: number;
   max_attachments_per_message: number;
+  max_attachment_text_chars: number;
   publish_form: PublishFormConfig;
 }
 
