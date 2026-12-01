@@ -9,7 +9,7 @@ from sqlmodel import select
 from flow44.config import settings
 from flow44.db import database
 from flow44.db.chat import get_messages, save_message
-from flow44.db.events import clear_events, emit_event, get_events
+from flow44.db.events import clear_events, emit_event, get_events, has_any_event
 from flow44.db.heartbeat import (
     AgentRunHeartbeat,
     clear_heartbeat,
@@ -244,6 +244,18 @@ class TestAgentEventCRUD:
         project = await create_project("App", user_id="test-user")
         events = await get_events(project.id)
         assert events == []
+
+    async def test_has_any_event(self, test_db):
+        project = await create_project("App", user_id="test-user")
+        other = await create_project("Other", user_id="test-user")
+        await emit_event(project.id, {"type": "plan_accepted", "overview": {}}, notify=False)
+        await emit_event(other.id, {"type": "action_complete"}, notify=False)
+
+        assert await has_any_event(project.id, "plan_accepted", "action_complete") is True
+        assert await has_any_event(project.id, "plan_accepted") is True
+        assert await has_any_event(project.id, "action_complete") is False
+        assert await has_any_event(other.id, "action_complete") is True
+        assert await has_any_event(other.id, "plan_accepted") is False
 
     async def test_clear_events(self, test_db):
         project = await create_project("App", user_id="test-user")
