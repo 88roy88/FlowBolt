@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from flow44.api.deps import UserDep, is_admin
 from flow44.config import settings
+from flow44.db.page_view import ProjectViewCount, list_page_view_counts
 from flow44.db.platform_user import (
     add_platform_user,
     list_platform_users,
@@ -20,11 +21,11 @@ from flow44.db.platform_user_group import (
 )
 from flow44.db.project import Project, list_published_projects
 from flow44.sandbox.base import workspace_path
+from flow44.services.maintenance.platform_update import run_as_platform_update
+from flow44.services.maintenance.pnpm_migration import configure_project_npmrc, reinstall_dependencies
 from flow44.services.maintenance.runner import ProjectMaintenanceResult, run_over_projects
 from flow44.services.maintenance.sandbox_file_permissions import fix_file_permissions
 from flow44.services.maintenance.template_sync import sync_protected_template_files
-from flow44.services.versioning import service as versioning
-from flow44.services.versioning.git import Git
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -72,6 +73,9 @@ class PublishedAppResponse(BaseModel):
     public_path: str
     created_at: str
     published_at: str
+    app_type: str | None
+    production_views: int
+    preview_views: int
 
 
 @router.get("/users")
@@ -100,6 +104,8 @@ async def invite_user(user_id: AdminDep, body: InviteUserRequest) -> PlatformUse
 async def list_published_apps(user_id: AdminDep) -> list[PublishedAppResponse]:
     """List every published project across the platform."""
     projects = await list_published_projects()
+    view_counts = await list_page_view_counts([p.id for p in projects])
+    no_views = ProjectViewCount(project_id="")
     return [
         PublishedAppResponse(
             project_id=p.id,
@@ -109,6 +115,9 @@ async def list_published_apps(user_id: AdminDep) -> list[PublishedAppResponse]:
             public_path=f"/shared/{handle}",
             created_at=p.created_at,
             published_at=published_at,
+            app_type=p.app_type,
+            production_views=view_counts.get(p.id, no_views).production_views,
+            preview_views=view_counts.get(p.id, no_views).preview_views,
         )
         # published_url/published_at are non-null for every row the query returns;
         # the walrus bindings narrow them for the type checker.
@@ -179,14 +188,28 @@ async def sync_protected_files(user_id: AdminDep) -> list[ProjectMaintenanceResu
     """Overwrite each project's template files with the up-to-date template if they differ."""
 
     async def sync_files(project: Project) -> str:
-        git = Git(project.id)
-        has_repo = await git.is_repo()
-        if has_repo and (git.is_detached() or await git.is_dirty()):
-            return "skipped: previewing or unsaved edits"
         workspace_dir = workspace_path(project.id)
-        summary = await asyncio.to_thread(sync_protected_template_files, workspace_dir, settings.TEMPLATE_DIR)
-        if has_repo:
-            await versioning.save_version(project.id, message=versioning.PLATFORM_UPDATE_MESSAGE, author="system")
-        return summary
+        return await run_as_platform_update(
+            project.id,
+            lambda: asyncio.to_thread(sync_protected_template_files, workspace_dir, settings.TEMPLATE_DIR),
+        )
 
     return await run_over_projects(sync_files)
+
+
+@router.post("/maintenance/configure-npmrc", tags=["maintenance"])
+async def configure_projects_npmrc(user_id: AdminDep) -> list[ProjectMaintenanceResult]:
+    """Rewrite each project's .npmrc from the current npm/pnpm settings."""
+    return await run_over_projects(
+        lambda project: run_as_platform_update(project.id, lambda: configure_project_npmrc(project.id))
+    )
+
+
+@router.post("/maintenance/reinstall-dependencies", tags=["maintenance"])
+async def reinstall_project_dependencies(user_id: AdminDep) -> list[ProjectMaintenanceResult]:
+    """Refresh .npmrc, delete node_modules and reinstall so dependencies are hard-linked from the shared pnpm store."""
+
+    async def reinstall(project: Project) -> str:
+        return await run_as_platform_update(project.id, lambda: reinstall_dependencies(project.id))
+
+    return await run_over_projects(reinstall)

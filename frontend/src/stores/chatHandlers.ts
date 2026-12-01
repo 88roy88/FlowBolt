@@ -149,7 +149,12 @@ function handleUserMessage(msg: WSMessage & { type: 'user_message' }, set: SetSt
   if (msg.error_fix_request) {
     userMsg.agentCard = { type: 'error_fix_request', ...msg.error_fix_request };
   }
-  set((s) => ({ messages: [...s.messages, userMsg] }));
+  set((s) => ({
+    messages: [...s.messages, userMsg],
+    ...getTransientReset(),
+    error: null,
+    planOverview: null,
+  }));
 }
 
 export function createFixErrorHandler(
@@ -303,6 +308,10 @@ export function createSendMessageHandler(
 
       case 'followup_step':
         handleFollowUpStep(msg, set);
+        break;
+
+      case 'step_limit_reached':
+        set({ followUpStepLimitReached: true });
         break;
 
       case 'fix_step':
@@ -494,6 +503,7 @@ function handleActionComplete(set: SetState, get: GetState, cleanup: () => void)
         answer: state.currentAssistantMessage || undefined,
         filesChanged: filesChanged.length > 0 ? filesChanged : undefined,
         diffs: [...state.fileDiffs],
+        stepLimitReached: state.followUpStepLimitReached || undefined,
       },
     });
   } else if (state.currentAssistantMessage) {

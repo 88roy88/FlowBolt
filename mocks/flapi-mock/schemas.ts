@@ -125,6 +125,11 @@ export const QuickParamDefinitionSchema = Type.Object({
     Type.Object({
       DisplayName: Type.Union([Type.String(), Type.Null()]),
       Description: Type.Union([Type.String(), Type.Null()]),
+      RequiredType: Type.Optional(
+        Type.Object({
+          IsRequired: Type.Boolean(),
+        }),
+      ),
     }),
   ),
 });
@@ -134,6 +139,7 @@ export type QuickParamDefinition = Static<typeof QuickParamDefinitionSchema>;
 // Run Result types
 export const RunResultSchema = Type.Object({
   results: Type.Record(Type.String(), Type.Unknown()),
+  traceId: Type.Optional(Type.String()),
 });
 
 export type RunResult = Static<typeof RunResultSchema>;
