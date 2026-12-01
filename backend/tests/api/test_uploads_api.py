@@ -68,8 +68,11 @@ def test_content_type_falls_back_to_the_extension(storage: MagicMock) -> None:
     assert _post(b"a,b", "data.csv", "application/octet-stream").json()["content_type"] == "text/csv"
 
 
-@pytest.mark.parametrize(("name", "content_type"), [("page.html", "text/html"), ("logo.svg", "image/svg+xml")])
-def test_types_that_could_run_script_are_refused(storage: MagicMock, name: str, content_type: str) -> None:
+@pytest.mark.parametrize(
+    ("name", "content_type"),
+    [("page.html", "text/html"), ("logo.svg", "image/svg+xml"), ("spec.pdf", "application/pdf")],
+)
+def test_unsupported_types_are_refused(storage: MagicMock, name: str, content_type: str) -> None:
     assert _post(b"<script>", name, content_type).status_code == 415
     storage.upload_stream.assert_not_awaited()
 

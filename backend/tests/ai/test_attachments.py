@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from flow44.ai.attachments import history_attachment_blocks, history_chars, history_uploads, unsupported_reason
-from flow44.ai.core.messages import FileContent, ImageContent, TextContent
+from flow44.ai.core.messages import ImageContent, TextContent
 from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole
 from flow44.db.uploads import Upload, UploadKind
@@ -32,32 +32,28 @@ def _user(content: str, uploads: list[Upload]) -> ChatMessage:
 
 @pytest.mark.asyncio
 async def test_every_turn_keeps_its_files() -> None:
-    old, shot, doc, notes = (
+    old, shot, notes = (
         _upload("old.png", "image/png"),
         _upload("shot.png", "image/png"),
-        _upload("spec.pdf", "application/pdf"),
         _upload("notes.txt", "text/plain"),
     )
-    history = [_user("first", [old]), _user("second", []), _user("third", [shot, doc, notes])]
+    history = [_user("first", [old]), _user("second", []), _user("third", [shot, notes])]
     s3 = MagicMock()
     s3.read_upload = AsyncMock(side_effect=lambda key: b"body:" + key.encode())
 
     with (
-        patch("flow44.ai.attachments.get_uploads", AsyncMock(return_value=[old, shot, doc, notes])),
+        patch("flow44.ai.attachments.get_uploads", AsyncMock(return_value=[old, shot, notes])),
         patch("flow44.ai.attachments.s3_storage", s3),
         patch("flow44.ai.attachments.supports_vision", return_value=True),
-        patch("flow44.ai.attachments.supports_pdf_input", return_value=True),
     ):
         blocks = await history_attachment_blocks(await history_uploads("p", history), "m")
 
     [old_image] = blocks[history[0].id]
     assert old_image.image_url["url"] == "data:image/png;base64," + base64.b64encode(b"body:key-old.png").decode()
     assert history[1].id not in blocks
-    image, pdf, text = blocks[history[2].id]
+    image, text = blocks[history[2].id]
     assert isinstance(image, ImageContent)
     assert image.image_url["url"] == "data:image/png;base64," + base64.b64encode(b"body:key-shot.png").decode()
-    assert isinstance(pdf, FileContent)
-    assert pdf.file["file_data"].startswith("data:application/pdf;base64,")
     assert text == TextContent(text='<attachment name="notes.txt">\nbody:key-notes.txt\n</attachment>')
 
 
@@ -97,28 +93,17 @@ async def test_files_the_model_cannot_read_become_placeholders_and_are_not_read(
 
 
 def test_history_chars_estimates_the_cost_without_reading_the_file() -> None:
-    image, pdf = _upload("a.png", "image/png"), _upload("b.pdf", "application/pdf")
-    image.size_bytes = pdf.size_bytes = 3_000_000
+    image, notes = _upload("a.png", "image/png"), _upload("notes.txt", "text/plain")
+    image.size_bytes = notes.size_bytes = 3_000_000
 
-    with (
-        patch("flow44.ai.attachments.supports_vision", return_value=True),
-        patch("flow44.ai.attachments.supports_pdf_input", return_value=True),
-    ):
+    with patch("flow44.ai.attachments.supports_vision", return_value=True):
         assert history_chars(image, "m") == settings.AI_IMAGE_MAX_TOKENS * 4
-        assert history_chars(pdf, "m") == 4_000_000
+        assert history_chars(notes, "m") == 100_000 + len("notes.txt")
 
 
-def test_unsupported_reason_checks_each_kind_against_the_model() -> None:
-    image, pdf, text = (
-        _upload("a.png", "image/png"),
-        _upload("b.pdf", "application/pdf"),
-        _upload("c.txt", "text/plain"),
-    )
+def test_unsupported_reason_refuses_images_for_models_without_vision() -> None:
+    image, text = _upload("a.png", "image/png"), _upload("c.txt", "text/plain")
 
-    with (
-        patch("flow44.ai.attachments.supports_vision", return_value=False),
-        patch("flow44.ai.attachments.supports_pdf_input", return_value=False),
-    ):
+    with patch("flow44.ai.attachments.supports_vision", return_value=False):
         assert unsupported_reason([text], "m") is None
         assert "images" in (unsupported_reason([text, image], "m") or "")
-        assert "PDFs" in (unsupported_reason([pdf], "m") or "")

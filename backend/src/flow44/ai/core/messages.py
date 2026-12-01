@@ -24,15 +24,6 @@ class ImageContent(ContentBlock):
         return cls(image_url={"url": data_uri})
 
 
-class FileContent(ContentBlock):
-    type: Literal["file"] = "file"
-    file: dict[str, str]
-
-    @classmethod
-    def from_data_uri(cls, data_uri: str) -> FileContent:
-        return cls(file={"file_data": data_uri})
-
-
 class ToolUseContent(ContentBlock):
     type: Literal["tool_use"] = "tool_use"
     id: str

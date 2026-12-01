@@ -3,8 +3,8 @@ import base64
 from collections.abc import Iterable
 from typing import Literal
 
-from flow44.ai.core.messages import ContentBlock, FileContent, ImageContent, TextContent
-from flow44.ai.core.provider import supports_pdf_input, supports_vision
+from flow44.ai.core.messages import ContentBlock, ImageContent, TextContent
+from flow44.ai.core.provider import supports_vision
 from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole
 from flow44.db.uploads import Upload, get_uploads
@@ -17,14 +17,12 @@ _CHARS_PER_TOKEN = 4
 _IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
 _TEXT_TYPES = frozenset({"text/plain", "text/csv", "text/markdown", "text/tab-separated-values", "application/json"})
 
-AttachmentKind = Literal["image", "pdf", "text"]
+AttachmentKind = Literal["image", "text"]
 
 
 def attachment_kind(content_type: str) -> AttachmentKind | None:
     if content_type in _IMAGE_TYPES:
         return "image"
-    if content_type == "application/pdf":
-        return "pdf"
     if content_type in _TEXT_TYPES:
         return "text"
     return None
@@ -34,8 +32,6 @@ def unsupported_reason(uploads: Iterable[Upload], model: str | None) -> str | No
     kinds = {attachment_kind(u.content_type) for u in uploads}
     if "image" in kinds and not supports_vision(model):
         return "The selected model can't read images. Pick a model with vision support."
-    if "pdf" in kinds and not supports_pdf_input(model):
-        return "The selected model can't read PDFs. Pick another model or paste the text."
     return None
 
 
@@ -46,8 +42,7 @@ def _upload_to_content_block(upload: Upload, body: bytes | None) -> ContentBlock
     if kind == "text":
         text = body.decode("utf-8", errors="replace")[:_MAX_ATTACHMENT_TEXT_CHARS]
         return TextContent(text=f'<attachment name="{upload.name}">\n{text}\n</attachment>')
-    data_uri = f"data:{upload.content_type};base64,{base64.b64encode(body).decode()}"
-    return ImageContent.from_data_uri(data_uri) if kind == "image" else FileContent.from_data_uri(data_uri)
+    return ImageContent.from_data_uri(f"data:{upload.content_type};base64,{base64.b64encode(body).decode()}")
 
 
 async def _blocks_for(uploads: list[Upload]) -> list[ContentBlock]:
@@ -60,8 +55,7 @@ async def load_attachment_blocks(project_id: str, upload_ids: list[str]) -> list
 
 
 def _unreadable(upload: Upload, model: str | None) -> bool:
-    kind = attachment_kind(upload.content_type)
-    return (kind == "image" and not supports_vision(model)) or (kind == "pdf" and not supports_pdf_input(model))
+    return attachment_kind(upload.content_type) == "image" and not supports_vision(model)
 
 
 def _placeholder(upload: Upload) -> TextContent:
@@ -77,9 +71,7 @@ def history_chars(upload: Upload, model: str | None) -> int:
     if kind == "image":
         # An image costs the model tokens, not its base64 length.
         return settings.AI_IMAGE_MAX_TOKENS * _CHARS_PER_TOKEN
-    if kind == "text":
-        return min(upload.size_bytes, _MAX_ATTACHMENT_TEXT_CHARS) + len(upload.name)
-    return -(-upload.size_bytes // 3) * 4  # base64 length
+    return min(upload.size_bytes, _MAX_ATTACHMENT_TEXT_CHARS) + len(upload.name)
 
 
 async def history_uploads(project_id: str, history: list[ChatMessage]) -> dict[str, list[Upload]]:

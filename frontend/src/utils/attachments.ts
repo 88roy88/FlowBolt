@@ -5,18 +5,17 @@ export type AttachmentLimits = Pick<
   'upload_max_attachment_bytes' | 'upload_max_image_bytes' | 'upload_image_max_pixels' | 'max_attachments_per_message'
 >;
 
-export type AttachmentKind = 'image' | 'pdf' | 'text';
+export type AttachmentKind = 'image' | 'text';
 
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const TEXT_TYPES = new Set(['text/plain', 'text/csv', 'text/markdown', 'text/tab-separated-values', 'application/json']);
 // Browsers leave File.type empty for some of these (notably .md).
 const TEXT_EXTENSIONS = new Set(['txt', 'csv', 'md', 'tsv', 'json']);
 
-export const ATTACHMENT_ACCEPT = [...IMAGE_TYPES, 'application/pdf', ...TEXT_TYPES, ...[...TEXT_EXTENSIONS].map((e) => `.${e}`)].join(',');
+export const ATTACHMENT_ACCEPT = [...IMAGE_TYPES, ...TEXT_TYPES, ...[...TEXT_EXTENSIONS].map((e) => `.${e}`)].join(',');
 
 export function attachmentKind(contentType: string, name: string): AttachmentKind | null {
   if (IMAGE_TYPES.has(contentType)) return 'image';
-  if (contentType === 'application/pdf') return 'pdf';
   if (TEXT_TYPES.has(contentType)) return 'text';
   const extension = name.split('.').pop()?.toLowerCase() ?? '';
   return !contentType && TEXT_EXTENSIONS.has(extension) ? 'text' : null;
