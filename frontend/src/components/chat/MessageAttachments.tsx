@@ -4,7 +4,6 @@ import { FileText } from 'lucide-react';
 import type { ChatAttachment } from '../../types';
 import { attachmentContentUrl } from '../../services/api';
 import { useSessionStore } from '../../stores/session';
-import { attachmentKind } from '../../utils/attachments';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
 
 export function MessageAttachments({ attachments }: { attachments: ChatAttachment[] }) {
@@ -17,7 +16,7 @@ export function MessageAttachments({ attachments }: { attachments: ChatAttachmen
   return (
     <div className="flex flex-wrap gap-1.5 mb-1.5">
       {attachments.map((a) =>
-        attachmentKind(a.content_type, a.name) === 'image' ? (
+        a.content_type.startsWith('image/') ? (
           <button
             key={a.id}
             onClick={() => setEnlarged(a)}

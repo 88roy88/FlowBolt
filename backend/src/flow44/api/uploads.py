@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from flow44.ai.attachments import attachment_kind
+from flow44.ai.attachments import TEXT_EXTENSIONS, attachment_kind
 from flow44.api.deps import Permission, ProjectDep, UserDep, require_permission
 from flow44.config import settings
 from flow44.db.uploads import Upload, UploadKind, get_upload, save_upload, upload_key
@@ -32,6 +32,10 @@ def _resolve_content_type(header: str | None, name: str) -> str:
     content_type = (header or "").split(";")[0].strip().lower()
     if not content_type or content_type == "application/octet-stream":
         content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
+    # Code and other text files become text/plain, so /content never serves them as HTML or script.
+    extension = name.rsplit(".", maxsplit=1)[-1].lower() if "." in name else ""
+    if extension in TEXT_EXTENSIONS and attachment_kind(content_type) != "text":
+        return "text/plain"
     return content_type
 
 

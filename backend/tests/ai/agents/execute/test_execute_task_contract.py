@@ -14,7 +14,7 @@ from flow44.ai.agents.execute.agent import ExecuteAgent
 from flow44.ai.agents.execute.execution_state import ExecutionState
 from flow44.ai.agents.execute.models import Task, WorkPlan
 from flow44.ai.agents.plan.models import ArchitectureDesign, UXDesign
-from flow44.ai.core.messages import ImageContent
+from flow44.ai.core.messages import ImageContent, Message, TextContent
 from flow44.ai.file_safety import FileSafetyError
 from flow44.ai.state import BuildState
 
@@ -299,18 +299,17 @@ def _recording_stream(seen: list[Any]) -> Any:
     return _fake_stream
 
 
-async def test_execute_task_sends_the_attachments_to_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_execute_task_sends_the_codegen_message_with_its_attachments(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[Any] = []
     monkeypatch.setattr(execute_agent, "stream_chat", _recording_stream(seen))
     task = Task(id="t1", title="A", description="", files=["src/components/Foo.tsx"])
     state = _make_state(task, _RecordingSandbox())
     image = ImageContent.from_data_uri("data:image/png;base64,AAAA")
-    state.attachment_blocks = [image]
+    state.codegen_message = Message.user("Generate the code.", [image])
 
     await ExecuteAgent.__new__(ExecuteAgent)._execute_task(task, state)
 
-    assert seen[0].content[0] == image
-    assert "attached files" in seen[0].content[-1].text
+    assert seen[0].content == [image, TextContent(text="Generate the code.")]
 
 
 async def test_execute_task_without_attachments_sends_plain_text(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -326,7 +325,7 @@ async def test_execute_task_without_attachments_sends_plain_text(monkeypatch: py
 async def test_run_loads_the_plan_attachments(monkeypatch: pytest.MonkeyPatch) -> None:
     image = ImageContent.from_data_uri("data:image/png;base64,AAAA")
     load = AsyncMock(return_value=[image])
-    monkeypatch.setattr(execute_agent, "load_attachment_blocks", load)
+    monkeypatch.setattr("flow44.ai.agents._base.load_attachment_blocks", load)
 
     class _Stop(Exception):
         pass
@@ -347,5 +346,5 @@ async def test_run_loads_the_plan_attachments(monkeypatch: pytest.MonkeyPatch) -
     with pytest.raises(_Stop):
         await agent.run()
 
-    load.assert_awaited_once_with("p", ["u1"])
-    assert flow.run.await_args.args[0].attachment_blocks == [image]
+    load.assert_awaited_once_with("p", ["u1"], None)
+    assert flow.run.await_args.args[0].codegen_message == Message.user("Generate the code.", [image])

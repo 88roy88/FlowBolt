@@ -44,13 +44,9 @@ class Message(BaseModel):
     tool_call_id: str | None = None
 
     @classmethod
-    def user(cls, text: str) -> Message:
-        return cls(role="user", content=text)
-
-    @classmethod
-    def user_with_attachments(cls, text: str, attachments: Sequence[ContentBlock]) -> Message:
+    def user(cls, text: str, attachments: Sequence[ContentBlock] = ()) -> Message:
         if not attachments:
-            return cls.user(text)
+            return cls(role="user", content=text)
         return cls(role="user", content=[*attachments, TextContent(text=text)])
 
     @classmethod

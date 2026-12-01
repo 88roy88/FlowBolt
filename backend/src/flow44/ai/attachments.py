@@ -14,14 +14,24 @@ MAX_ATTACHMENTS_PER_MESSAGE = 10
 MAX_ATTACHMENT_TEXT_CHARS = 100_000
 _CHARS_PER_TOKEN = 4
 
-_IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
+IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
 _TEXT_TYPES = frozenset({"text/plain", "text/csv", "text/markdown", "text/tab-separated-values", "application/json"})
+TEXT_EXTENSIONS = frozenset(
+    {
+        *("txt", "log", "csv", "tsv", "md", "markdown", "json", "jsonl"),
+        *("html", "htm", "css", "scss", "less", "svg", "xml"),
+        *("js", "jsx", "mjs", "cjs", "ts", "tsx", "vue", "svelte"),
+        *("py", "rb", "php", "java", "kt", "go", "rs", "c", "h", "cpp", "hpp", "cs", "swift", "scala"),
+        *("sh", "bash", "ps1", "sql", "graphql", "gql"),
+        *("yaml", "yml", "toml", "ini", "cfg", "conf"),
+    }
+)
 
 AttachmentKind = Literal["image", "text"]
 
 
 def attachment_kind(content_type: str) -> AttachmentKind | None:
-    if content_type in _IMAGE_TYPES:
+    if content_type in IMAGE_TYPES:
         return "image"
     if content_type in _TEXT_TYPES:
         return "text"
@@ -35,7 +45,7 @@ def unsupported_reason(uploads: Iterable[Upload], model: str | None) -> str | No
     return None
 
 
-def _upload_to_content_block(upload: Upload, body: bytes | None) -> ContentBlock:
+def _upload_as_content_block(upload: Upload, body: bytes | None) -> ContentBlock:
     if body is None:
         return TextContent(text=f"[attachment no longer available: {upload.name}]")
     kind = attachment_kind(upload.content_type)
@@ -47,11 +57,7 @@ def _upload_to_content_block(upload: Upload, body: bytes | None) -> ContentBlock
 
 async def _blocks_for(uploads: list[Upload]) -> list[ContentBlock]:
     bodies = await asyncio.gather(*(s3_storage.read_upload(u.s3_key) for u in uploads))
-    return [_upload_to_content_block(u, body) for u, body in zip(uploads, bodies, strict=True)]
-
-
-async def load_attachment_blocks(project_id: str, upload_ids: list[str]) -> list[ContentBlock]:
-    return await _blocks_for(await get_uploads(project_id, upload_ids))
+    return [_upload_as_content_block(u, body) for u, body in zip(uploads, bodies, strict=True)]
 
 
 def _unreadable(upload: Upload, model: str | None) -> bool:
@@ -63,8 +69,18 @@ def _placeholder(upload: Upload) -> TextContent:
     return TextContent(text=f"[attached {kind} not shown, the selected model can't read it: {upload.name}]")
 
 
-def history_chars(upload: Upload, model: str | None) -> int:
-    """What an attachment costs against the character-based history budget, judged before it is read."""
+async def _readable_blocks(uploads: list[Upload], model: str | None) -> list[ContentBlock]:
+    """Read the files; ones the model can't read become placeholders instead of provider errors."""
+    readable = [u for u in uploads if not _unreadable(u, model)]
+    loaded = dict(zip((u.id for u in readable), await _blocks_for(readable), strict=True))
+    return [loaded.get(u.id) or _placeholder(u) for u in uploads]
+
+
+async def load_attachment_blocks(project_id: str, upload_ids: list[str], model: str | None) -> list[ContentBlock]:
+    return await _readable_blocks(await get_uploads(project_id, upload_ids), model)
+
+
+def upload_chars_estimate(upload: Upload, model: str | None) -> int:
     if _unreadable(upload, model):
         return len(_placeholder(upload).text)
     kind = attachment_kind(upload.content_type)
@@ -84,13 +100,6 @@ async def history_uploads(project_id: str, history: list[ChatMessage]) -> dict[s
 async def history_attachment_blocks(
     uploads: dict[str, list[Upload]], model: str | None
 ) -> dict[str, list[ContentBlock]]:
-    """Read the files for these messages. Files the model can't read become placeholders, not provider errors."""
-
-    async def blocks(rows: list[Upload]) -> list[ContentBlock]:
-        readable = [u for u in rows if not _unreadable(u, model)]
-        loaded = dict(zip((u.id for u in readable), await _blocks_for(readable), strict=True))
-        return [loaded.get(u.id) or _placeholder(u) for u in rows]
-
     message_ids = list(uploads)
-    results = await asyncio.gather(*(blocks(uploads[mid]) for mid in message_ids))
+    results = await asyncio.gather(*(_readable_blocks(uploads[mid], model) for mid in message_ids))
     return dict(zip(message_ids, results, strict=True))

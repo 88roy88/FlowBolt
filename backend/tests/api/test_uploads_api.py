@@ -70,7 +70,22 @@ def test_content_type_falls_back_to_the_extension(storage: MagicMock) -> None:
 
 @pytest.mark.parametrize(
     ("name", "content_type"),
-    [("page.html", "text/html"), ("logo.svg", "image/svg+xml"), ("spec.pdf", "application/pdf")],
+    [("page.html", "text/html"), ("logo.svg", "image/svg+xml"), ("App.ts", "video/mp2t"), ("app.js", "")],
+)
+def test_code_files_are_stored_as_plain_text(storage: MagicMock, name: str, content_type: str) -> None:
+    response = _post(b"<script>alert(1)</script>", name, content_type or "application/octet-stream")
+
+    assert response.status_code == 200
+    assert response.json()["content_type"] == "text/plain"
+
+
+def test_known_text_types_keep_their_type(storage: MagicMock) -> None:
+    assert _post(b"a,b", "data.csv", "text/csv").json()["content_type"] == "text/csv"
+
+
+@pytest.mark.parametrize(
+    ("name", "content_type"),
+    [("spec.pdf", "application/pdf"), ("archive.zip", "application/zip"), ("page.html.exe", "text/html")],
 )
 def test_unsupported_types_are_refused(storage: MagicMock, name: str, content_type: str) -> None:
     assert _post(b"<script>", name, content_type).status_code == 415

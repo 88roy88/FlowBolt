@@ -5,7 +5,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from flow44.ai.attachments import history_attachment_blocks, history_chars, history_uploads, unsupported_reason
+from flow44.ai.attachments import (
+    history_attachment_blocks,
+    history_uploads,
+    load_attachment_blocks,
+    unsupported_reason,
+    upload_chars_estimate,
+)
 from flow44.ai.core.messages import ImageContent, TextContent
 from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole
@@ -84,7 +90,7 @@ async def test_files_the_model_cannot_read_become_placeholders_and_are_not_read(
         patch("flow44.ai.attachments.supports_vision", return_value=False),
     ):
         [placeholder, text] = (await history_attachment_blocks({"m1": [shot, notes]}, "text-only"))["m1"]
-        cost = history_chars(shot, "text-only")
+        cost = upload_chars_estimate(shot, "text-only")
 
     assert placeholder == TextContent(text="[attached image not shown, the selected model can't read it: shot.png]")
     assert cost == len(placeholder.text)
@@ -92,13 +98,13 @@ async def test_files_the_model_cannot_read_become_placeholders_and_are_not_read(
     s3.read_upload.assert_awaited_once_with("key-notes.txt")
 
 
-def test_history_chars_estimates_the_cost_without_reading_the_file() -> None:
+def test_upload_chars_estimate_works_without_reading_the_file() -> None:
     image, notes = _upload("a.png", "image/png"), _upload("notes.txt", "text/plain")
     image.size_bytes = notes.size_bytes = 3_000_000
 
     with patch("flow44.ai.attachments.supports_vision", return_value=True):
-        assert history_chars(image, "m") == settings.AI_IMAGE_MAX_TOKENS * 4
-        assert history_chars(notes, "m") == 100_000 + len("notes.txt")
+        assert upload_chars_estimate(image, "m") == settings.AI_IMAGE_MAX_TOKENS * 4
+        assert upload_chars_estimate(notes, "m") == 100_000 + len("notes.txt")
 
 
 def test_unsupported_reason_refuses_images_for_models_without_vision() -> None:
@@ -107,3 +113,20 @@ def test_unsupported_reason_refuses_images_for_models_without_vision() -> None:
     with patch("flow44.ai.attachments.supports_vision", return_value=False):
         assert unsupported_reason([text], "m") is None
         assert "images" in (unsupported_reason([text, image], "m") or "")
+
+
+@pytest.mark.asyncio
+async def test_load_attachment_blocks_replaces_files_the_model_cannot_read() -> None:
+    shot = _upload("shot.png", "image/png")
+    s3 = MagicMock()
+    s3.read_upload = AsyncMock(return_value=b"png")
+
+    with (
+        patch("flow44.ai.attachments.get_uploads", AsyncMock(return_value=[shot])),
+        patch("flow44.ai.attachments.s3_storage", s3),
+        patch("flow44.ai.attachments.supports_vision", return_value=False),
+    ):
+        blocks = await load_attachment_blocks("p", [shot.id], "text-only")
+
+    assert blocks == [TextContent(text="[attached image not shown, the selected model can't read it: shot.png]")]
+    s3.read_upload.assert_not_awaited()

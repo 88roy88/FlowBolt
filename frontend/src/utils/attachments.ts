@@ -1,28 +1,27 @@
 import type { ClientConfig } from '../services/api';
 
-export type AttachmentLimits = Pick<
+export type AttachmentConfig = Pick<
   ClientConfig,
   | 'upload_max_attachment_bytes'
   | 'upload_max_image_bytes'
   | 'upload_image_max_pixels'
   | 'max_attachments_per_message'
   | 'max_attachment_text_chars'
+  | 'attachment_image_types'
+  | 'attachment_text_extensions'
 >;
 
 export type AttachmentKind = 'image' | 'text';
 
-const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
-const TEXT_TYPES = new Set(['text/plain', 'text/csv', 'text/markdown', 'text/tab-separated-values', 'application/json']);
-// Browsers leave File.type empty for some of these (notably .md).
-const TEXT_EXTENSIONS = new Set(['txt', 'csv', 'md', 'tsv', 'json']);
+export function attachmentAccept(config: AttachmentConfig): string {
+  return [...config.attachment_image_types, ...config.attachment_text_extensions.map((e) => `.${e}`)].join(',');
+}
 
-export const ATTACHMENT_ACCEPT = [...IMAGE_TYPES, ...TEXT_TYPES, ...[...TEXT_EXTENSIONS].map((e) => `.${e}`)].join(',');
-
-export function attachmentKind(contentType: string, name: string): AttachmentKind | null {
-  if (IMAGE_TYPES.has(contentType)) return 'image';
-  if (TEXT_TYPES.has(contentType)) return 'text';
-  const extension = name.split('.').pop()?.toLowerCase() ?? '';
-  return !contentType && TEXT_EXTENSIONS.has(extension) ? 'text' : null;
+// Text files go by extension: browsers report code inconsistently (.ts as video/mp2t, .js as text/javascript).
+export function attachmentKind(file: File, config: AttachmentConfig): AttachmentKind | null {
+  if (config.attachment_image_types.includes(file.type)) return 'image';
+  const extension = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : '';
+  return config.attachment_text_extensions.includes(extension) ? 'text' : null;
 }
 
 export interface PreparedImage {

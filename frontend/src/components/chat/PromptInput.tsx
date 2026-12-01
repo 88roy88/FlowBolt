@@ -15,7 +15,7 @@ import { useClientConfig } from '../../hooks/useClientConfig';
 import { Badge } from '../ui/badge';
 import { startProjectFromPrompt } from '../../utils/newProject';
 import { elementLabel, elementTooltip } from '../../utils/selectedElement';
-import { ATTACHMENT_ACCEPT } from '../../utils/attachments';
+import { attachmentAccept } from '../../utils/attachments';
 import type { AgentPhase } from '../../types';
 
 const PHASE_LABEL_KEYS: Partial<Record<AgentPhase, string>> = {
@@ -271,7 +271,7 @@ export function PromptInput() {
                 ref={fileInputRef}
                 type="file"
                 multiple
-                accept={ATTACHMENT_ACCEPT}
+                accept={clientConfig ? attachmentAccept(clientConfig) : undefined}
                 className="hidden"
                 data-testid="attachment-input"
                 onChange={(e) => {

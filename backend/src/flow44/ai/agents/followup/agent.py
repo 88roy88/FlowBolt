@@ -11,7 +11,7 @@ from flow44.ai.agents._chat_agent import ChatAgent
 from flow44.ai.agents.analyze_data_source import fetch_and_analyze_data_source, generate_data_source_files
 from flow44.ai.agents.file_diffs import DiffTracker
 from flow44.ai.agents.followup.prompts import render_followup
-from flow44.ai.attachments import history_attachment_blocks, history_chars, history_uploads
+from flow44.ai.attachments import history_attachment_blocks, history_uploads, upload_chars_estimate
 from flow44.ai.core.messages import ContentBlock, Message
 from flow44.ai.core.react_flow import ReActFlow, looks_like_leaked_tool_call
 from flow44.ai.core.tools import ToolExecutor, ToolResult, tool
@@ -197,7 +197,9 @@ class FollowUpAgent(ChatAgent):
             get_messages(self.project_id),
         )
         uploads = await history_uploads(self.project_id, history)
-        attachment_chars = {mid: sum(history_chars(u, self.model) for u in rows) for mid, rows in uploads.items()}
+        attachment_chars = {
+            mid: sum(upload_chars_estimate(u, self.model) for u in rows) for mid, rows in uploads.items()
+        }
         # Trim before reading, so files of dropped runs are never downloaded.
         history = history[_trim_start(history, attachment_chars) :]
         kept = {m.id: uploads[m.id] for m in history if m.id in uploads}
@@ -276,7 +278,7 @@ class FollowUpAgent(ChatAgent):
 
         for m in history[_trim_start(history, attachment_chars or {}) :]:
             if m.role == ChatRole.user:
-                messages.append(Message.user_with_attachments(m.content, attachments.get(m.id, [])))
+                messages.append(Message.user(m.content, attachments.get(m.id, [])))
             elif m.raw_message is not None:
                 messages.append(m.raw_message)
             elif m.role == ChatRole.assistant and m.content.strip() and not looks_like_leaked_tool_call(m.content):

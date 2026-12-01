@@ -38,7 +38,6 @@ class AgentRouter:
         if isinstance(agent, PlanAgent):
             await agent.run(content, data_source_ids, attachment_ids=attachment_ids)
             return
-        # FollowUpAgent reads attachments from the saved history instead.
         await agent.run(content, data_source_ids)
 
     async def resume_interview(
