@@ -117,7 +117,7 @@ async function uploadPending(
 ): Promise<void> {
   try {
     const limit = pending.kind === 'image' ? limits.upload_max_image_bytes : limits.upload_max_attachment_bytes;
-    const prepared = pending.kind === 'image' ? await prepareImage(file, limit) : { blob: file, width: undefined, height: undefined };
+    const prepared = pending.kind === 'image' ? await prepareImage(file, limit, limits.upload_image_max_pixels) : { blob: file, width: undefined, height: undefined };
     if (prepared.blob.size > limit) {
       throw new AttachmentTooLarge(i18n.t('chat.attachment.tooLarge', { name: file.name, mb: limit / (1024 * 1024) }));
     }

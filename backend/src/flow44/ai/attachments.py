@@ -5,16 +5,14 @@ from typing import Literal
 
 from flow44.ai.core.messages import ContentBlock, FileContent, ImageContent, TextContent
 from flow44.ai.core.provider import supports_pdf_input, supports_vision
+from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole
 from flow44.db.uploads import Upload, get_uploads
 from flow44.integrations.s3 import s3_storage
 
 MAX_ATTACHMENTS_PER_MESSAGE = 10
 _MAX_ATTACHMENT_TEXT_CHARS = 100_000
-# The history budget counts characters, but an image costs the model tokens, not its base64 length.
-# Uploads are downscaled to a 1568px long edge, which models bill at up to about 1,600 tokens;
-# at ~4 characters per token that is 6,400 characters.
-_IMAGE_HISTORY_CHARS = 1_600 * 4
+_CHARS_PER_TOKEN = 4
 
 _IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
 _TEXT_TYPES = frozenset({"text/plain", "text/csv", "text/markdown", "text/tab-separated-values", "application/json"})
@@ -41,7 +39,7 @@ def unsupported_reason(uploads: Iterable[Upload], model: str | None) -> str | No
     return None
 
 
-def _to_block(upload: Upload, body: bytes | None) -> ContentBlock:
+def _upload_to_content_block(upload: Upload, body: bytes | None) -> ContentBlock:
     if body is None:
         return TextContent(text=f"[attachment no longer available: {upload.name}]")
     kind = attachment_kind(upload.content_type)
@@ -54,7 +52,7 @@ def _to_block(upload: Upload, body: bytes | None) -> ContentBlock:
 
 async def _blocks_for(uploads: list[Upload]) -> list[ContentBlock]:
     bodies = await asyncio.gather(*(s3_storage.read_upload(u.s3_key) for u in uploads))
-    return [_to_block(u, body) for u, body in zip(uploads, bodies, strict=True)]
+    return [_upload_to_content_block(u, body) for u, body in zip(uploads, bodies, strict=True)]
 
 
 async def load_attachment_blocks(project_id: str, upload_ids: list[str]) -> list[ContentBlock]:
@@ -77,7 +75,8 @@ def history_chars(upload: Upload, model: str | None) -> int:
         return len(_placeholder(upload).text)
     kind = attachment_kind(upload.content_type)
     if kind == "image":
-        return _IMAGE_HISTORY_CHARS
+        # An image costs the model tokens, not its base64 length.
+        return settings.AI_IMAGE_MAX_TOKENS * _CHARS_PER_TOKEN
     if kind == "text":
         return min(upload.size_bytes, _MAX_ATTACHMENT_TEXT_CHARS) + len(upload.name)
     return -(-upload.size_bytes // 3) * 4  # base64 length

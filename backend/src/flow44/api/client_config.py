@@ -15,6 +15,7 @@ class ClientConfig(BaseModel):
     app_description_max_chars: int
     upload_max_attachment_bytes: int
     upload_max_image_bytes: int
+    upload_image_max_pixels: int
     max_attachments_per_message: int
     publish_form: PublishFormConfig
 
@@ -26,6 +27,7 @@ async def client_config() -> ClientConfig:
         app_description_max_chars=settings.APP_DESCRIPTION_MAX_CHARS,
         upload_max_attachment_bytes=settings.UPLOAD_MAX_ATTACHMENT_BYTES,
         upload_max_image_bytes=settings.UPLOAD_MAX_IMAGE_BYTES,
+        upload_image_max_pixels=settings.UPLOAD_IMAGE_MAX_PIXELS,
         max_attachments_per_message=MAX_ATTACHMENTS_PER_MESSAGE,
         publish_form=get_publish_form_config(),
     )

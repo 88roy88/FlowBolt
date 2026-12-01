@@ -7,6 +7,7 @@ import pytest
 
 from flow44.ai.attachments import history_attachment_blocks, history_chars, history_uploads, unsupported_reason
 from flow44.ai.core.messages import FileContent, ImageContent, TextContent
+from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole
 from flow44.db.uploads import Upload, UploadKind
 
@@ -103,7 +104,7 @@ def test_history_chars_estimates_the_cost_without_reading_the_file() -> None:
         patch("flow44.ai.attachments.supports_vision", return_value=True),
         patch("flow44.ai.attachments.supports_pdf_input", return_value=True),
     ):
-        assert history_chars(image, "m") == 1_600 * 4
+        assert history_chars(image, "m") == settings.AI_IMAGE_MAX_TOKENS * 4
         assert history_chars(pdf, "m") == 4_000_000
 
 

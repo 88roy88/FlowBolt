@@ -61,13 +61,13 @@ class DatabaseSettings(BuildAppSettings):
 
 class AIModelSettings(BuildAppSettings):
     AI_MODEL: str = "qwen/qwen3-coder-30b-a3b-instruct"
-    AI_VISION_MODELS: list[str] = []  # Overrides litellm's vision support
-    # Base URL for OpenAI-compatible endpoints (vLLM, Ollama, OpenRouter, etc.)
+    AI_VISION_MODELS: list[str] = []  # Overrides litellm's model map for vision
     AI_BASE_URL: str | None = "http://flow-44-models.com/openai/v1"
     AI_API_KEY: str | None = "default"
     AI_REQUEST_TIMEOUT: int = 300
     AI_STREAM_TIMEOUT: int = 600
     AI_HISTORY_CHAR_BUDGET: int = 600_000
+    AI_IMAGE_MAX_TOKENS: int = 1_024
     AI_FOLLOWUP_MAX_ITERATIONS: int = 30
     AI_SEND_PROMPT_CACHE_KEY: bool = True
     CHAT_MESSAGE_MAX_CHARS: int = 100_000
@@ -136,7 +136,8 @@ class S3Settings(BuildAppSettings):
     S3_PENDING_DELETION_DAYS: int = 7
     S3_UPLOADS_BUCKET_NAME: str = "flowbolt-uploads"
     UPLOAD_MAX_ATTACHMENT_BYTES: int = 20 * 1024 * 1024
-    UPLOAD_MAX_IMAGE_BYTES: int = 3 * 1024 * 1024  # 5 MB once base64-encoded
+    UPLOAD_MAX_IMAGE_BYTES: int = 20 * 1024 * 1024
+    UPLOAD_IMAGE_MAX_PIXELS: int = 1300 * 1300  # Larger images are downscaled in the browser
 
 
 class PublishSettings(BuildAppSettings):

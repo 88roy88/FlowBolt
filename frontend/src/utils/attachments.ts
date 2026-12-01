@@ -1,11 +1,9 @@
 import type { ClientConfig } from '../services/api';
 
 export type AttachmentLimits = Pick<
-  ClientConfig, 'upload_max_attachment_bytes' | 'upload_max_image_bytes' | 'max_attachments_per_message'
+  ClientConfig,
+  'upload_max_attachment_bytes' | 'upload_max_image_bytes' | 'upload_image_max_pixels' | 'max_attachments_per_message'
 >;
-
-// Models downscale anything larger, so sending more only costs upload time and tokens.
-const MAX_IMAGE_EDGE = 1568;
 
 export type AttachmentKind = 'image' | 'pdf' | 'text';
 
@@ -44,9 +42,10 @@ function encode(bitmap: ImageBitmap, width: number, height: number, type: string
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-export async function prepareImage(file: File, maxBytes: number): Promise<PreparedImage> {
+// Models downscale anything larger than maxPixels, so sending more only costs upload time and tokens.
+export async function prepareImage(file: File, maxBytes: number, maxPixels: number): Promise<PreparedImage> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, Math.sqrt(maxPixels / (bitmap.width * bitmap.height)));
   // Small images are fine as they are, and GIFs under the limit keep their animation.
   if ((scale === 1 || file.type === 'image/gif') && file.size <= maxBytes) {
     bitmap.close();
