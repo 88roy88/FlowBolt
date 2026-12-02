@@ -59,12 +59,11 @@ async def test_unprefixed_context_length_error_becomes_context_window_exceeded()
 @pytest.mark.parametrize(
     ("model", "expected"),
     [
-        ("anthropic/claude-3-5-sonnet-20241022", True),
-        ("bedrock/us.anthropic.Claude-unreleased-v1:0", True),
+        ("anthropic/claude-sonnet-4-5", True),
         ("minimax/minimax-m2.7", False),
     ],
 )
-def test_supports_vision_trusts_claude_ids_and_asks_litellm_otherwise(model: str, expected: bool) -> None:
+def test_supports_vision_asks_litellm(model: str, expected: bool) -> None:
     assert supports_vision(model) is expected
 
 

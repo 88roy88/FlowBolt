@@ -19,8 +19,7 @@ class ContextWindowExceeded(Exception):
 
 def supports_vision(model: str | None) -> bool:
     model = model or settings.AI_MODEL
-    # litellm doesn't know every Claude id (Bedrock profiles, new releases), but they all take images.
-    if "claude" in model.lower() or model in settings.AI_VISION_MODELS:
+    if model in settings.AI_VISION_MODELS:
         return True
     try:
         return bool(litellm.supports_vision(model))

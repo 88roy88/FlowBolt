@@ -17,6 +17,7 @@ class ExecutionState(BaseModel):
     # Input
     build_state: BuildState
     project_id: str
+    codegen_message: Message
     sandbox_ref: Any = None  # Can't serialize sandbox, just hold reference
     emit_fn: Any = None  # Can't serialize function
     model: str | None = None
@@ -24,7 +25,6 @@ class ExecutionState(BaseModel):
     root_span_id: str | None = None  # The `run()` @track span — parent for top-level step spans
     observation_id: str | None = None
     llm_metadata_fn: Any = None  # Function to generate metadata
-    codegen_message: Message = Field(default_factory=lambda: Message.user("Generate the code."))
 
     # Validation results
     typecheck_errors: str = ""

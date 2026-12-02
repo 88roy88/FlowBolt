@@ -52,6 +52,7 @@ def _make_state(task: Task, sandbox: _RecordingSandbox) -> ExecutionState:
     return ExecutionState(
         build_state=build_state,
         project_id="p",
+        codegen_message=Message.user("Generate the code."),
         sandbox_ref=sandbox,
         emit_fn=_noop_emit,
         llm_metadata_fn=lambda _name, **_kwargs: {},
