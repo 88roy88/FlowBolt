@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { FileText, SquareDashedMousePointer, TerminalSquare } from 'lucide-react';
 import type { Message, SelectedElement } from '../../types';
 import { formatClock } from '../../utils/formatTime';
-import { bidiMarkdownComponents } from '../../utils/markdownBidi';
 import { elementLabel, elementTooltip } from '../../utils/selectedElement';
 import { Badge } from '../ui/badge';
 import {
@@ -145,7 +144,6 @@ export const ChatMessage = memo(function ChatMessage({ message, isStreaming }: C
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
-                ...bidiMarkdownComponents,
                 table({ children, ...props }) {
                   return (
                     <div className="overflow-x-auto max-w-full">
