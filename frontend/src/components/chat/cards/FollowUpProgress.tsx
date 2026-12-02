@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, CheckCircle2, ChevronRight } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { bidiMarkdownComponents } from '../../../utils/markdownBidi';
 import remarkGfm from 'remark-gfm';
 import type { FollowUpStep, FileDiff } from '../../../types';
 import { CardWrapper } from './CardWrapper';
@@ -97,7 +98,7 @@ export function FollowUpProgress({ steps, answer, filesChanged, diffs, isLive, s
       {/* Answer */}
       {answer && (
         <div className="markdown-content mt-2.5 border-t border-border pt-2.5 text-[13px] leading-relaxed break-words">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={bidiMarkdownComponents}>{answer}</ReactMarkdown>
         </div>
       )}
 
