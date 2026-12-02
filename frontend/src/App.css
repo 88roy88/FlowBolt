@@ -313,8 +313,10 @@
 .markdown-content { overflow-wrap: break-word; word-break: break-word; }
 .markdown-content pre { overflow-x: auto; max-width: 100%; }
 .markdown-content p { margin: 4px 0; }
-.markdown-content :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, th, td) { unicode-bidi: plaintext; text-align: start; }
-.markdown-content ul, .markdown-content ol { padding-inline-start: 20px; margin: 4px 0; }
+.markdown-content :is(p, h1, h2, h3, h4, h5, h6, blockquote, th, td) { unicode-bidi: plaintext; text-align: start; }
+.markdown-content ul, .markdown-content ol { padding-inline: 20px; margin: 4px 0; }
+.markdown-content ul { list-style: disc; }
+.markdown-content ol { list-style: decimal; }
 .markdown-content table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12px; }
 .markdown-content th, .markdown-content td { border: 1px solid var(--border); padding: 6px 10px; text-align: start; }
 .markdown-content th { background: var(--background); font-weight: 600; }

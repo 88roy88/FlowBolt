@@ -19,6 +19,7 @@ import {
   InterviewAnsweredCard,
   UserEditCard,
 } from './cards';
+import { AutoDirListItem } from './AutoDirListItem';
 import { VersionControl } from './VersionControl';
 
 interface ChatMessageProps {
@@ -144,6 +145,7 @@ export const ChatMessage = memo(function ChatMessage({ message, isStreaming }: C
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
+                li: AutoDirListItem,
                 table({ children, ...props }) {
                   return (
                     <div className="overflow-x-auto max-w-full">
