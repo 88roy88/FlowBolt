@@ -142,7 +142,15 @@
   },
   "chat": {
     "chat": "צ'אט",
+    "stop": "עצור ובטל את השינויים",
+    "queue": {
+      "title": "הודעות בתור",
+      "add": "הוסף לתור",
+      "send": "שלח עכשיו",
+      "remove": "הסר מהתור"
+    },
     "scrollToBottom": "גלול לתחתית",
+    "stepLimitReached": "הגעתי למגבלת הצעדים לפני שסיימתי. כתוב \"המשך\" ואמשיך מאיפה שעצרתי.",
     "today": "היום",
     "yesterday": "אתמול",
     "messageTooLong": "ההודעה ארוכה מדי ({{length}} / {{max}} תווים)",
@@ -153,6 +161,7 @@
       "reviewPlan": "בדוק את התוכנית למעלה, ולאחר מכן אשר או שנה",
       "reviewInterview": "ענה על השאלות למעלה, או דלג",
       "working": "הבינה המלאכותית עובדת...",
+      "queue": "כתוב הודעה כדי להוסיף אותה לתור עד שהבינה המלאכותית תסיים",
       "readOnly": "גישת צפייה בלבד",
       "default": "מה תרצה לבנות? לחץ על + כדי להוסיף מארזי פלואו."
     },
@@ -237,6 +246,7 @@
     "colName": "פרויקט",
     "colOwner": "בעלים",
     "colUrl": "כתובת",
+    "colType": "סוג",
     "colCreated": "נוצר",
     "colPublished": "פורסם",
     "colLiveViews": "צפיות באתר",
@@ -285,8 +295,8 @@
     "copyLink": "העתק קישור",
     "openLive": "פתח גרסה חיה",
     "publishing": "מפרסם...",
-    "chooseSlugTitle": "בחר כתובת URL מותאמת אישית",
-    "chooseSlugSubtitle": "בחר שם קצר וקליט לקישור הציבורי של האפליקציה",
+    "publishTitle": "פרסום האפליקציה",
+    "publishSubtitle": "בחר קישור וספר לנו עליה",
     "slugLabel": "כתובת URL מותאמת",
     "slugPlaceholder": "האפליקציה-שלי",
     "slugAvailable": "זמין",
@@ -295,14 +305,21 @@
     "slugChecking": "בודק...",
     "publishWithSlug": "פרסם",
     "skipSlug": "השתמש בקישור ברירת מחדל",
-    "republishTitle": "פרסם מחדש",
-    "republishSubtitle": "האפליקציה תתעדכן באותה כתובת URL",
+    "republishTitle": "פרסום מחדש של האפליקציה",
+    "republishSubtitle": "עדכן את הגרסה החיה ובדוק את הפרטים שלה",
     "currentUrl": "כתובת URL נוכחית",
     "changeUrl": "שנה כתובת URL",
     "cancelChange": "ביטול",
     "republish": "פרסם מחדש",
     "republishWithNewSlug": "פרסם עם כתובת URL חדשה",
     "overwriteWarning": "פעולה זו תחליף את הגרסה המפורסמת הנוכחית.",
-    "slugChangeWarning": "שינוי הכתובת ישבית לצמיתות את הקישור הישן."
+    "slugChangeWarning": "שינוי הכתובת ישבית לצמיתות את הקישור הישן.",
+    "optional": "לא חובה",
+    "appTypeLabel": "סוג האפליקציה",
+    "descriptionLabel": "תיאור האפליקציה",
+    "descriptionPlaceholder": "מה האפליקציה שלך עושה?",
+    "reasonLabel": "למה בנית את האפליקציה הזו ב-BuildApp?",
+    "reasonPlaceholder": "בחר סיבה",
+    "formLoadFailed": "טעינת טופס הפרסום נכשלה."
   }
 }

@@ -87,6 +87,14 @@ Trigger: the user sends an instruction to the model.
 | `version_id` | string | Yes | The version ID the prompt was sent in. |
 | `selected_element_count` | integer | Yes | Number of preview elements the user attached to the prompt, 0 when none. |
 
+#### `response_aborted`
+Trigger: the user presses Stop while the model is working, logged by the client once the outcome is known.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `outcome` | enum: `aborted`, `too_late` | Yes | `aborted` when the run was stopped and its changes discarded; `too_late` when the turn finished before the abort reached it. |
+| `elapsed_ms` | integer | Yes | Time from pressing Stop to the outcome. |
+
 
 #### `response_received` || Not yet implemented
 Trigger: the model returns a response to a prompt.
@@ -119,6 +127,14 @@ Trigger: the user rates a response.
 | `rating_value` | enum: `up`, `down` | Yes | The rating the user gave. |
 | `rating_comment_provided` | boolean | Yes | Whether the user also left a comment. |
 
+#### `agent_max_iterations_reached`
+Trigger: an agent uses all its LLM turns for one prompt before it finishes. The agent then stops and tells the user what is left to do.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `agent` | enum: `followup` | Yes | Agent that reached the limit. |
+| `max_iterations` | integer | Yes | Turn limit in effect for the run. Set by `AIB_AI_FOLLOWUP_MAX_ITERATIONS`. |
+
 ### 4.3 Code Events
 
 #### `code_generated`
@@ -144,7 +160,15 @@ Trigger: the user saves their manual edits as a new version.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `version_id` | string | Yes | ID of the new version (the git commit SHA). |
+| `version_number` | integer | Yes | Number of the new version, as the user sees it (`v3` is 3). Version 0 is the blank scaffold. |
 | `file_count` | integer | Yes | Number of files changed in the version. |
+
+#### `manual_edits_discarded`
+Trigger: the user throws away their unsaved manual edits.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `file_count` | integer | Yes | Number of files that held unsaved edits. |
 
 #### `file_created`
 Trigger: a new file appears in the project, from the model or the user.
@@ -197,6 +221,8 @@ Trigger: the running app calls flapi.
 | `data_source_id` | string | Yes | Package this call belongs to. |
 | `endpoint` | string | Yes | flapi endpoint called. |
 | `duration_ms` | integer | Yes | Time from request to response. |
+| `app_source` | enum: `preview`, `published` | No | Whether the call came from the builder preview or a published app. Sent by the app itself, so absent for apps built from an older template. |
+| `flow_trace_id` | string | No | Trace ID returned by flapi next to the results. |
 | `status_code` | integer | Yes | HTTP status code of the response. |
 | `is_error` | boolean | Yes | True if the call failed, false if successful. |
 | `error_message` | string | No | Short, sanitized error text, present only when `is_error` is true. |
@@ -265,5 +291,27 @@ Trigger: the backend serves a page load of a generated app: a published app at `
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `view_source` | enum: `production`, `preview` | Yes | Whether the published app or the preview was viewed. |
+
+### 4.8 Version Events
+
+A version is one git commit. Its number is its position in the project's version list, starting at 0. After a restore, the next new versions reuse the numbers of the removed versions.
+
+#### `version_previewed`
+Trigger: the user opens a version to look at it, without changing the project history. Opening the newest version also logs this event.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `version_id` | string | Yes | ID of the version opened (the git commit SHA). |
+| `version_number` | integer | Yes | Number of the version opened. |
+| `versions_behind` | integer | Yes | Number of newer versions that exist, 0 for the newest version. |
+
+#### `version_restored`
+Trigger: the user restores the project to an earlier version. The newer versions and their chat messages are removed.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `version_id` | string | Yes | ID of the version restored to. |
+| `version_number` | integer | Yes | Number of the version restored to. |
+| `versions_discarded` | integer | Yes | Number of newer versions removed by the restore. |
 
 ---
