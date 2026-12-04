@@ -110,8 +110,6 @@ export async function uploadFileEntry(projectId: string, path: string, file: Blo
 
 export interface AttachmentUploadOptions {
   name: string;
-  width?: number;
-  height?: number;
   onProgress?: (fraction: number) => void;
 }
 
@@ -136,8 +134,6 @@ export async function uploadAttachment(
   allowRetry = true,
 ): Promise<ChatAttachment> {
   const params = new URLSearchParams({ name: options.name });
-  if (options.width) params.set('width', String(options.width));
-  if (options.height) params.set('height', String(options.height));
   const token = await authSession.ensureFreshToken();
   const { status, text } = await postWithProgress(
     `${BASE}/uploads/${projectId}/attachments?${params}`, body, token, options.onProgress,
@@ -258,7 +254,6 @@ export interface ClientConfig {
   app_description_max_chars: number;
   upload_max_attachment_bytes: number;
   upload_max_image_bytes: number;
-  upload_image_max_pixels: number;
   max_attachments_per_message: number;
   max_attachment_text_chars: number;
   attachment_image_types: string[];

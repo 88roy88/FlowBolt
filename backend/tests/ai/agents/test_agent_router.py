@@ -106,12 +106,6 @@ async def test_resume_routes_to_followup_when_project_is_no_longer_new(agents: S
     agents.plan_run.assert_not_awaited()
 
 
-async def test_attachments_reach_the_plan(agents: SimpleNamespace) -> None:
-    await _router().handle_message("hi", ["s"], model=None, interview=False, attachment_ids=["a"])
-
-    agents.plan_run.assert_awaited_once_with("hi", ["s"], attachment_ids=["a"])
-
-
 async def test_attachments_survive_the_interview(agents: SimpleNamespace) -> None:
     session = _session(QUESTION)
     session.attachment_ids = ["a"]

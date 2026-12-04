@@ -26,7 +26,6 @@ class Upload(SQLModel, table=True):
             "name",
             unique=True,
             postgresql_where=_LIVE_ASSET,
-            sqlite_where=_LIVE_ASSET,
         ),
     )
 
@@ -69,7 +68,6 @@ async def get_upload(project_id: str, upload_id: str) -> Upload | None:
 
 
 async def get_uploads(project_id: str, upload_ids: list[str]) -> list[Upload]:
-    """Return the live uploads among ``upload_ids`` in the given order, skipping unknown ids."""
     if not upload_ids:
         return []
     async with database.async_session() as session:

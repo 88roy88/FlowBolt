@@ -1,6 +1,6 @@
 import type { ChatAttachment } from '../types';
 import { uploadAttachment } from './api';
-import { prepareImage, type AttachmentConfig, type AttachmentKind } from '../utils/attachments';
+import type { AttachmentConfig, AttachmentKind } from '../utils/attachments';
 
 export interface PendingAttachment {
   localId: string;
@@ -10,7 +10,6 @@ export interface PendingAttachment {
   status: 'uploading' | 'ready' | 'failed';
   progress: number;
   upload?: ChatAttachment;
-  /** Set for a text file longer than this: only that many characters reach the model. */
   truncatedAt?: number;
 }
 
@@ -20,13 +19,12 @@ export class AttachmentTooLarge extends Error {
   }
 }
 
-/** Frees the chips' image previews; returns the empty list to store. */
 export function dropAttachments(attachments: PendingAttachment[]): [] {
   for (const a of attachments) if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
   return [];
 }
 
-export async function uploadPending(
+export async function uploadPendingAttachment(
   projectId: string,
   file: File,
   pending: PendingAttachment,
@@ -38,16 +36,11 @@ export async function uploadPending(
       update({ truncatedAt: config.max_attachment_text_chars });
     }
     const limit = pending.kind === 'image' ? config.upload_max_image_bytes : config.upload_max_attachment_bytes;
-    const prepared = pending.kind === 'image'
-      ? await prepareImage(file, limit, config.upload_image_max_pixels)
-      : { blob: file, width: undefined, height: undefined };
-    if (prepared.blob.size > limit) {
+    if (file.size > limit) {
       throw new AttachmentTooLarge(file.name, limit);
     }
-    const upload = await uploadAttachment(projectId, prepared.blob, {
+    const upload = await uploadAttachment(projectId, file, {
       name: file.name,
-      width: prepared.width,
-      height: prepared.height,
       onProgress: (progress) => update({ progress }),
     });
     update({ status: 'ready', progress: 1, upload });

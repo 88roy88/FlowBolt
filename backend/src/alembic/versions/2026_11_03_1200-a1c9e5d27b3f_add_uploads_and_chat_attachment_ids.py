@@ -45,7 +45,6 @@ def upgrade() -> None:
         ['project_id', 'name'],
         unique=True,
         postgresql_where=live_asset,
-        sqlite_where=live_asset,
     )
     op.add_column('chat_messages', sa.Column('attachment_ids', sa.JSON(), nullable=True))
 

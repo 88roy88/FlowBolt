@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useChatStore } from '../../stores/chat';
+import { getCurrentModel, useChatStore } from '../../stores/chat';
 import { isAwaitingPlanApproval, isAwaitingInterview } from '../../stores/chatAgentState';
 import { useSessionStore } from '../../stores/session';
 import { LOCK_MESSAGES, useWorkspaceLock } from '../../stores/workspaceLock';
@@ -50,9 +50,7 @@ export function PromptInput() {
   const removeSelectedElement = useChatStore((s) => s.removeSelectedElement);
   const addAttachments = useChatStore((s) => s.addAttachments);
   const attachmentsSettled = useChatStore((s) => s.pendingAttachments.every((a) => a.status === 'ready'));
-  const modelReadsImages = useChatStore(
-    (s) => (s.models.find((m) => m.id === s.selectedModel) ?? s.models[0])?.supports_vision !== false,
-  );
+  const modelReadsImages = useChatStore((s) => getCurrentModel(s)?.supports_vision !== false);
   const projectId = useSessionStore((s) => s.projectId);
   const isCreating = useSessionStore((s) => s.isCreating);
   const canCreate = useSessionStore((s) => !!(s.userStatus?.is_platform_user || s.userStatus?.is_admin));

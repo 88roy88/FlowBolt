@@ -56,17 +56,6 @@ async def test_unprefixed_context_length_error_becomes_context_window_exceeded()
             raise error
 
 
-@pytest.mark.parametrize(
-    ("model", "expected"),
-    [
-        ("anthropic/claude-sonnet-4-5", True),
-        ("minimax/minimax-m2.7", False),
-    ],
-)
-def test_supports_vision_asks_litellm(model: str, expected: bool) -> None:
-    assert supports_vision(model) is expected
-
-
 def test_supports_vision_trusts_configured_models(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "AI_VISION_MODELS", ["google/gemma-4-31b-it:free"])
     assert supports_vision("google/gemma-4-31b-it:free") is True

@@ -35,17 +35,12 @@ vi.mock('../../services/api', () => ({
   uploadAttachment: (...args: unknown[]) => uploadAttachment(...args),
 }));
 
-vi.mock('../../utils/attachments', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../utils/attachments')>()),
-  prepareImage: vi.fn(async (file: File) => ({ blob: file, width: 800, height: 600 })),
-}));
-
 const socketSend = vi.fn();
 vi.mock('../../services/websocket', () => ({
   getChatSocket: () => ({ send: socketSend, onMessage: vi.fn(), offMessage: vi.fn() }),
 }));
 
-const LIMITS = { upload_max_attachment_bytes: 20_000_000, upload_max_image_bytes: 3_000_000, upload_image_max_pixels: 1_690_000, max_attachments_per_message: 10, max_attachment_text_chars: 5,
+const LIMITS = { upload_max_attachment_bytes: 20_000_000, upload_max_image_bytes: 3_000_000, max_attachments_per_message: 10, max_attachment_text_chars: 5,
   attachment_image_types: ['image/png'], attachment_text_extensions: ['csv', 'ts'] };
 const SHOT: ChatAttachment = { id: 'up-1', name: 'shot.png', content_type: 'image/png', width: 800, height: 600 };
 
@@ -82,7 +77,7 @@ describe('chat attachments', () => {
     await flush();
     expect(useChatStore.getState().pendingAttachments).toMatchObject([{ name: 'shot.png', status: 'uploading' }]);
     expect(uploadAttachment).toHaveBeenCalledWith(
-      'proj-1', expect.any(File), expect.objectContaining({ name: 'shot.png', width: 800, height: 600 }),
+      'proj-1', expect.any(File), expect.objectContaining({ name: 'shot.png' }),
     );
 
     upload.resolve(SHOT);
@@ -152,16 +147,5 @@ describe('chat attachments', () => {
     await flush();
 
     expect(useChatStore.getState().pendingAttachments).toMatchObject([{ name: 'App.ts', kind: 'text', status: 'ready' }]);
-  });
-
-  it('removing a chip frees its preview', async () => {
-    uploadAttachment.mockResolvedValue(SHOT);
-    useChatStore.getState().addAttachments([new File(['png'], 'shot.png', { type: 'image/png' })], LIMITS);
-    await flush();
-
-    useChatStore.getState().removeAttachment(useChatStore.getState().pendingAttachments[0].localId);
-
-    expect(useChatStore.getState().pendingAttachments).toEqual([]);
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
   });
 });

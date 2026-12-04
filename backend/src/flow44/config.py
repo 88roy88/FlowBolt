@@ -68,6 +68,7 @@ class AIModelSettings(BuildAppSettings):
     AI_STREAM_TIMEOUT: int = 600
     AI_HISTORY_CHAR_BUDGET: int = 600_000
     AI_IMAGE_MAX_TOKENS: int = 1_024
+    AI_IMAGE_MAX_PIXELS: int = 1300 * 1300
     AI_FOLLOWUP_MAX_ITERATIONS: int = 30
     AI_SEND_PROMPT_CACHE_KEY: bool = True
     CHAT_MESSAGE_MAX_CHARS: int = 100_000
@@ -137,7 +138,6 @@ class S3Settings(BuildAppSettings):
     S3_UPLOADS_BUCKET_NAME: str = "flowbolt-uploads"
     UPLOAD_MAX_ATTACHMENT_BYTES: int = 20 * 1024 * 1024
     UPLOAD_MAX_IMAGE_BYTES: int = 20 * 1024 * 1024
-    UPLOAD_IMAGE_MAX_PIXELS: int = 1300 * 1300  # Larger images are downscaled in the browser
 
 
 class PublishSettings(BuildAppSettings):

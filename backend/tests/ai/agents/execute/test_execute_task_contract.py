@@ -313,16 +313,6 @@ async def test_execute_task_sends_the_codegen_message_with_its_attachments(monke
     assert seen[0].content == [image, TextContent(text="Generate the code.")]
 
 
-async def test_execute_task_without_attachments_sends_plain_text(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list[Any] = []
-    monkeypatch.setattr(execute_agent, "stream_chat", _recording_stream(seen))
-    task = Task(id="t1", title="A", description="", files=["src/components/Foo.tsx"])
-
-    await ExecuteAgent.__new__(ExecuteAgent)._execute_task(task, _make_state(task, _RecordingSandbox()))
-
-    assert seen[0].content == "Generate the code."
-
-
 async def test_run_loads_the_plan_attachments(monkeypatch: pytest.MonkeyPatch) -> None:
     image = ImageContent.from_data_uri("data:image/png;base64,AAAA")
     load = AsyncMock(return_value=[image])

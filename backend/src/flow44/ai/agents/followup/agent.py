@@ -11,7 +11,7 @@ from flow44.ai.agents._chat_agent import ChatAgent
 from flow44.ai.agents.analyze_data_source import fetch_and_analyze_data_source, generate_data_source_files
 from flow44.ai.agents.file_diffs import DiffTracker
 from flow44.ai.agents.followup.prompts import render_followup
-from flow44.ai.attachments import history_attachment_blocks, history_uploads, upload_chars_estimate
+from flow44.ai.attachments import chars_estimate_of_upload, history_attachment_blocks, history_uploads
 from flow44.ai.core.messages import ContentBlock, Message
 from flow44.ai.core.react_flow import ReActFlow, looks_like_leaked_tool_call
 from flow44.ai.core.tools import ToolExecutor, ToolResult, tool
@@ -27,7 +27,7 @@ from flow44.services.logging.helpers import bi_logger
 MAX_READ_LINES = 1000
 
 
-def _history_size(m: ChatMessage, attachment_chars: int) -> int:
+def _chars_estimate_of_message(m: ChatMessage, attachment_chars: int) -> int:
     if m.raw_message:
         return len(json.dumps(m.raw_message))
     return len(m.content) + attachment_chars
@@ -38,7 +38,7 @@ def _trim_start(history: list[ChatMessage], attachment_chars: dict[str, int]) ->
     if not run_starts:
         return 0
     budget = settings.AI_HISTORY_CHAR_BUDGET
-    sizes = [_history_size(m, attachment_chars.get(m.id, 0)) for m in history]
+    sizes = [_chars_estimate_of_message(m, attachment_chars.get(m.id, 0)) for m in history]
     suffix_sizes = list(accumulate(reversed(sizes)))[::-1]
     if suffix_sizes[0] <= budget:
         return 0
@@ -198,9 +198,9 @@ class FollowUpAgent(ChatAgent):
         )
         uploads = await history_uploads(self.project_id, history)
         attachment_chars = {
-            mid: sum(upload_chars_estimate(u, self.model) for u in rows) for mid, rows in uploads.items()
+            mid: sum(chars_estimate_of_upload(u, self.model) for u in rows) for mid, rows in uploads.items()
         }
-        # Trim before reading, so files of dropped runs are never downloaded.
+        # Trim first, so files of dropped runs are never downloaded.
         history = history[_trim_start(history, attachment_chars) :]
         kept = {m.id: uploads[m.id] for m in history if m.id in uploads}
         blocks = await history_attachment_blocks(kept, self.model)

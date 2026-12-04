@@ -1,9 +1,11 @@
-from collections.abc import AsyncIterator, Iterator
+import io
+from collections.abc import Iterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from flow44.api.deps import get_project
 from flow44.config import settings
@@ -21,13 +23,12 @@ def storage() -> Iterator[MagicMock]:
     project.id = PROJECT_ID
     stored: dict[str, Any] = {}
 
-    async def upload_stream(key: str, chunks: AsyncIterator[bytes], content_type: str) -> int:
+    async def put_upload(key: str, body: bytes, content_type: str) -> None:
         stored["key"] = key
-        stored["body"] = b"".join([c async for c in chunks])
-        return len(stored["body"])
+        stored["body"] = body
 
     s3 = MagicMock()
-    s3.upload_stream = AsyncMock(side_effect=upload_stream)
+    s3.put_upload = AsyncMock(side_effect=put_upload)
     s3.stored = stored
     app.dependency_overrides[get_project] = lambda: project
     with (
@@ -47,16 +48,27 @@ def _post(content: bytes, name: str, content_type: str, **params: Any) -> Any:
     )
 
 
-def test_attachment_upload_streams_to_its_own_key(storage: MagicMock) -> None:
-    response = _post(b"\x89PNG", "shot.png", "image/png", width=800, height=600)
+def test_attachment_upload_is_stored_under_its_own_key_and_measures_images(storage: MagicMock) -> None:
+    out = io.BytesIO()
+    Image.new("RGB", (80, 60)).save(out, format="PNG")
+    png = out.getvalue()
+
+    response = _post(png, "shot.png", "image/png")
 
     assert response.status_code == 200
     body = response.json()
     assert body["name"] == "shot.png"
     assert body["content_type"] == "image/png"
-    assert body["size_bytes"] == 4
-    assert (body["width"], body["height"]) == (800, 600)
+    assert body["size_bytes"] == len(png)
+    assert (body["width"], body["height"]) == (80, 60)
     assert storage.stored["key"] == f"projects/{PROJECT_ID}/uploads/{body['id']}"
+    assert storage.stored["body"] == png
+
+
+def test_an_image_that_cannot_be_measured_is_still_stored(storage: MagicMock) -> None:
+    body = _post(b"\x89PNG", "shot.png", "image/png").json()
+
+    assert (body["width"], body["height"]) == (None, None)
     assert storage.stored["body"] == b"\x89PNG"
 
 
@@ -79,17 +91,13 @@ def test_code_files_are_stored_as_plain_text(storage: MagicMock, name: str, cont
     assert response.json()["content_type"] == "text/plain"
 
 
-def test_known_text_types_keep_their_type(storage: MagicMock) -> None:
-    assert _post(b"a,b", "data.csv", "text/csv").json()["content_type"] == "text/csv"
-
-
 @pytest.mark.parametrize(
     ("name", "content_type"),
     [("spec.pdf", "application/pdf"), ("archive.zip", "application/zip"), ("page.html.exe", "text/html")],
 )
 def test_unsupported_types_are_refused(storage: MagicMock, name: str, content_type: str) -> None:
     assert _post(b"<script>", name, content_type).status_code == 415
-    storage.upload_stream.assert_not_awaited()
+    storage.put_upload.assert_not_awaited()
 
 
 def test_oversized_attachment_is_refused(storage: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:

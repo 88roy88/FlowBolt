@@ -1,7 +1,11 @@
 import asyncio
 import base64
+import io
+import math
 from collections.abc import Iterable
 from typing import Literal
+
+from PIL import ExifTags, Image, ImageOps
 
 from flow44.ai.core.messages import ContentBlock, ImageContent, TextContent
 from flow44.ai.core.provider import supports_vision
@@ -45,19 +49,51 @@ def unsupported_reason(uploads: Iterable[Upload], model: str | None) -> str | No
     return None
 
 
-def _upload_as_content_block(upload: Upload, body: bytes | None) -> ContentBlock:
+def image_size(body: bytes) -> tuple[int, int] | None:
+    try:
+        with Image.open(io.BytesIO(body)) as image:
+            width, height = image.size
+            if image.getexif().get(ExifTags.Base.Orientation) in (5, 6, 7, 8):
+                return height, width
+            return width, height
+    except (OSError, Image.DecompressionBombError):
+        return None
+
+
+def _shrink_image_if_large(content_type: str, body: bytes) -> tuple[str, bytes]:
+    """Models downscale anything over AI_IMAGE_MAX_PIXELS, so sending more only costs upload time and tokens."""
+    with Image.open(io.BytesIO(body)) as original:
+        scale = math.sqrt(settings.AI_IMAGE_MAX_PIXELS / (original.width * original.height))
+        if scale >= 1:
+            return content_type, body
+        image = ImageOps.exif_transpose(original)
+        image.thumbnail((max(1, round(image.width * scale)), max(1, round(image.height * scale))))
+        # A resized GIF only keeps one frame.
+        image_format = "PNG" if original.format in (None, "GIF") else original.format
+        out = io.BytesIO()
+        image.save(out, format=image_format, quality=85)
+        return Image.MIME[image_format], out.getvalue()
+
+
+def _attachment_as_content_block(upload: Upload, body: bytes | None) -> ContentBlock:
     if body is None:
         return TextContent(text=f"[attachment no longer available: {upload.name}]")
     kind = attachment_kind(upload.content_type)
     if kind == "text":
         text = body.decode("utf-8", errors="replace")[:MAX_ATTACHMENT_TEXT_CHARS]
         return TextContent(text=f'<attachment name="{upload.name}">\n{text}\n</attachment>')
-    return ImageContent.from_data_uri(f"data:{upload.content_type};base64,{base64.b64encode(body).decode()}")
+    try:
+        content_type, body = _shrink_image_if_large(upload.content_type, body)
+    except (OSError, Image.DecompressionBombError):
+        return TextContent(text=f"[attached image couldn't be read: {upload.name}]")
+    return ImageContent.from_data_uri(f"data:{content_type};base64,{base64.b64encode(body).decode()}")
 
 
 async def _blocks_for(uploads: list[Upload]) -> list[ContentBlock]:
     bodies = await asyncio.gather(*(s3_storage.read_upload(u.s3_key) for u in uploads))
-    return [_upload_as_content_block(u, body) for u, body in zip(uploads, bodies, strict=True)]
+    return await asyncio.gather(
+        *(asyncio.to_thread(_attachment_as_content_block, u, body) for u, body in zip(uploads, bodies, strict=True))
+    )
 
 
 def _unreadable(upload: Upload, model: str | None) -> bool:
@@ -80,7 +116,7 @@ async def load_attachment_blocks(project_id: str, upload_ids: list[str], model: 
     return await _readable_blocks(await get_uploads(project_id, upload_ids), model)
 
 
-def upload_chars_estimate(upload: Upload, model: str | None) -> int:
+def chars_estimate_of_upload(upload: Upload, model: str | None) -> int:
     if _unreadable(upload, model):
         return len(_placeholder(upload).text)
     kind = attachment_kind(upload.content_type)

@@ -363,7 +363,7 @@ async def chat_ws(  # noqa: C901, PLR0915
 
                     if action == "accept":
                         execute_model = selected_model or state.model
-                        # The plan can be accepted with a different model than the one that made it.
+                        # Potentially refuse the plan if it's accepted with a different model than the one that made it.
                         await _resolve_attachments(project.id, state.attachment_ids, execute_model)
                         execute_agent = ExecuteAgent(
                             project_id=project.id,

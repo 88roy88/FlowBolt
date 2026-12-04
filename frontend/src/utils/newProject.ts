@@ -10,7 +10,6 @@ export async function startProjectFromPrompt(message: string): Promise<void> {
   if (await openNewProject()) useChatStore.getState().sendMessage(message);
 }
 
-/** Creates an untitled project and opens it, keeping what's in the prompt box; resolves to whether it worked. */
 export async function openNewProject(): Promise<boolean> {
   try {
     await useSessionStore.getState().createProject(i18n.t('sidebar.untitledProject'));

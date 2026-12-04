@@ -4,9 +4,8 @@ import { WRITE_ROLES } from '../types';
 import { getChatSocket } from '../services/websocket';
 import { useSessionStore } from './session';
 import { fetchModels, fetchDefaultModel, fetchAgentEvents, updateProjectModel } from '../services/api';
-import { AttachmentTooLarge, dropAttachments, uploadPending, type PendingAttachment } from '../services/attachmentUpload';
+import { AttachmentTooLarge, dropAttachments, uploadPendingAttachment, type PendingAttachment } from '../services/attachmentUpload';
 import { attachmentKind, type AttachmentConfig } from '../utils/attachments';
-// The bare singleton: '../i18n' initialises it at startup but touches localStorage on import.
 import i18n from 'i18next';
 import { createFixErrorHandler, createSendMessageHandler, finalizeHistoryReplayState, setReplayMode } from './chatHandlers';
 import { armTurn, handleVersionMessage, useVersionStore } from './version';
@@ -86,11 +85,11 @@ export interface ChatState {
   loadModels: () => Promise<void>;
 }
 
-export const MAX_SELECTED_ELEMENTS = 5;
-
-function currentModel(state: Pick<ChatState, 'models' | 'selectedModel'>): AIModel | undefined {
+export function getCurrentModel(state: Pick<ChatState, 'models' | 'selectedModel'>): AIModel | undefined {
   return state.models.find((m) => m.id === state.selectedModel) ?? state.models[0];
 }
+
+export const MAX_SELECTED_ELEMENTS = 5;
 
 function generateId(): string {
   return crypto.randomUUID();
@@ -556,7 +555,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const max = config.max_attachments_per_message;
     const room = max - get().pendingAttachments.length;
     if (files.length > room) set({ error: i18n.t('chat.attachment.tooMany', { max }) });
-    const imagesAllowed = currentModel(get())?.supports_vision !== false;
+    const imagesAllowed = getCurrentModel(get())?.supports_vision !== false;
 
     for (const file of files.slice(0, Math.max(room, 0))) {
       const kind = attachmentKind(file, config);
@@ -577,7 +576,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         progress: 0,
       };
       set((state) => ({ pendingAttachments: [...state.pendingAttachments, pending] }));
-      void uploadPending(projectId, file, pending, config, (patch) => {
+      void uploadPendingAttachment(projectId, file, pending, config, (patch) => {
         set((state) => ({
           pendingAttachments: state.pendingAttachments.map((a) => (a.localId === pending.localId ? { ...a, ...patch } : a)),
         }));

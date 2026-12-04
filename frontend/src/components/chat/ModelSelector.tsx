@@ -1,7 +1,7 @@
 import { useEffect, useRef, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Check, Search } from 'lucide-react';
-import { useChatStore } from '../../stores/chat';
+import { getCurrentModel, useChatStore } from '../../stores/chat';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import type { AIModel } from '../../types';
 
@@ -18,7 +18,6 @@ export function ModelSelector() {
   const grouped = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const groups: Record<string, AIModel[]> = {};
-    // Groups keep the store's order, so the "default" group stays first; models sort within each group.
     for (const model of models) {
       if (needle && !model.name.toLowerCase().includes(needle) && !model.id.toLowerCase().includes(needle)) continue;
       if (!groups[model.provider]) groups[model.provider] = [];
@@ -28,7 +27,7 @@ export function ModelSelector() {
     return groups;
   }, [models, query]);
 
-  const current = models.find((m) => m.id === selectedModel) ?? models[0];
+  const current = useChatStore(getCurrentModel);
 
   // If the selected model is no longer available, sync the store to the fallback
   useEffect(() => {
@@ -75,7 +74,7 @@ export function ModelSelector() {
                   {provider}
                 </div>
                 {providerModels.map((m) => {
-                  const isActive = (selectedModel ?? current.id) === m.id;
+                  const isActive = m.id === current?.id;
                   return (
                     <button
                       key={m.id}
