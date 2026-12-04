@@ -1,30 +1,47 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { History } from 'lucide-react';
+import { CornerDownRight, History } from 'lucide-react';
 import { logger } from '../../services/logger';
 import { useDataSourceActivityStore, type DataSourceCall } from '../../stores/dataSourceActivity';
 import type { ParamLabel, ProjectDataSource } from '../../types';
 import { describeParams, formatBody } from '../../utils/dataSourceParamsFormatting';
+import { readRunError } from '../../utils/dataSourceRunDetails';
 import { CopyButton } from '../ui/copy-button';
+import { ResultsWindow, type OpenedRun } from './runResults/ResultsWindow';
+import { RunError } from './runResults/RunError';
+import { RunResultsSummary } from './runResults/RunResultsSummary';
 
-const RESULT_TEXT: Record<DataSourceCall['result'], string> = {
+const RESULT_TEXT: Record<DataSourceCall['result'] | 'partial', string> = {
   running: 'text-primary',
   ok: 'text-success',
+  partial: 'text-warning',
   error: 'text-destructive',
   aborted: 'text-muted-foreground',
 };
 
-function Run({ dataSourceId, call, labels }: { dataSourceId: string; call: DataSourceCall; labels: ParamLabel[] }) {
+interface RunProps {
+  dataSourceId: string;
+  call: DataSourceCall;
+  labels: ParamLabel[];
+  onOpen: (run: OpenedRun) => void;
+}
+
+function Run({ dataSourceId, call, labels, onOpen }: RunProps) {
   const { t } = useTranslation();
   const params = describeParams(call.params, labels);
-  const body = call.params;
+  const startedAt = new Date(call.startedAt).toLocaleTimeString([], { hour12: false });
+  const { params: body, rows, error } = call;
+  const status = error === null ? call.status : readRunError(error, call.status).status;
+  const result = call.result === 'ok' && rows?.some((q) => q.error !== undefined) ? 'partial' : call.result;
 
   return (
-    <li data-testid="data-source-run" className="border-b border-border/60 px-3 py-1.5 text-[11px]">
+    <li data-testid="data-source-run" className="border-b border-border px-3 py-2 text-[11px]">
       <div className="flex items-center gap-2">
-        <span className="text-muted-foreground">
-          {new Date(call.startedAt).toLocaleTimeString([], { hour12: false })}
+        <span className="text-muted-foreground">{startedAt}</span>
+        <span className={RESULT_TEXT[result]}>
+          {t(`dataSources.result.${result}`)}
+          {call.result === 'error' && status !== null && ` · ${status}`}
         </span>
-        <span className={RESULT_TEXT[call.result]}>{t(`dataSources.result.${call.result}`)}</span>
         <span className="ms-auto">
           {body && (
             <CopyButton
@@ -53,12 +70,25 @@ function Run({ dataSourceId, call, labels }: { dataSourceId: string; call: DataS
           ))}
         </dl>
       )}
+      {(rows || error !== null) && (
+        <div className="mt-1 flex items-start gap-1.5">
+          <CornerDownRight size={12} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground/70 rtl:-scale-x-100" />
+          <div className="min-w-0 flex-1">
+            {error !== null ? (
+              <RunError error={error} onOpen={() => onOpen({ startedAt, error })} />
+            ) : (
+              <RunResultsSummary queries={rows!} onOpen={() => onOpen({ startedAt, queries: rows! })} />
+            )}
+          </div>
+        </div>
+      )}
     </li>
   );
 }
 
 export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | null }) {
   const { t } = useTranslation();
+  const [opened, setOpened] = useState<OpenedRun | null>(null);
   const calls = useDataSourceActivityStore((s) => (dataSource ? s.byId[dataSource.data_source_id]?.recent : undefined));
 
   if (!dataSource) {
@@ -83,7 +113,13 @@ export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | nul
       {calls?.length ? (
         <ul className="min-h-0 flex-1 overflow-auto">
           {calls.map((call) => (
-            <Run key={call.id} dataSourceId={dataSource.data_source_id} call={call} labels={dataSource.params} />
+            <Run
+              key={call.id}
+              dataSourceId={dataSource.data_source_id}
+              call={call}
+              labels={dataSource.params}
+              onOpen={setOpened}
+            />
           ))}
         </ul>
       ) : (
@@ -91,6 +127,7 @@ export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | nul
           {t('dataSources.noCalls')}
         </p>
       )}
+      {opened && <ResultsWindow run={opened} onClose={() => setOpened(null)} />}
     </section>
   );
 }
