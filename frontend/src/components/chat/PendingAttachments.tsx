@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, AlertTriangle, FileText, Loader2, X } from 'lucide-react';
 import { useChatStore } from '../../stores/chat';
-import type { PendingAttachment } from '../../stores/chat';
+import type { PendingAttachment } from '../../services/attachmentUpload';
 
 function AttachmentChip({ attachment }: { attachment: PendingAttachment }) {
   const { t } = useTranslation();

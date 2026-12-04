@@ -13,7 +13,7 @@ import { ModeSelector } from './ModeSelector';
 import { MessageLengthHint } from './MessageLengthHint';
 import { useClientConfig } from '../../hooks/useClientConfig';
 import { Badge } from '../ui/badge';
-import { startProjectFromPrompt } from '../../utils/newProject';
+import { openNewProject, startProjectFromPrompt } from '../../utils/newProject';
 import { elementLabel, elementTooltip } from '../../utils/selectedElement';
 import { attachmentAccept } from '../../utils/attachments';
 import type { AgentPhase } from '../../types';
@@ -90,18 +90,20 @@ export function PromptInput() {
   const disabled = inputBlocked || (!projectId && !startsProject);
   const canStop = agentBusy && !awaitingPlan && !awaitingInterview && !!projectId;
   const canSend = length > 0 && !disabled && !tooLong && attachmentsSettled;
-  // Uploads belong to a project, so a prompt that starts one can't carry attachments yet.
-  const canAttach = !!projectId && !disabled && !!clientConfig;
+  const canAttach = !disabled && !!clientConfig;
 
-  const attach = (files: FileList | File[] | null | undefined) => {
+  const attach = async (files: FileList | File[] | null | undefined) => {
     const list = Array.from(files ?? []);
-    if (list.length > 0 && canAttach) addAttachments(list, clientConfig);
+    if (list.length === 0 || !canAttach) return;
+    // Uploads belong to a project, so attaching on the home page creates one first.
+    if (!projectId && !(await openNewProject())) return;
+    addAttachments(list, clientConfig);
   };
 
   const handlePaste = (e: React.ClipboardEvent) => {
     if (e.clipboardData.files.length === 0 || !canAttach) return;
     e.preventDefault();
-    attach(e.clipboardData.files);
+    void attach(e.clipboardData.files);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -115,7 +117,7 @@ export function PromptInput() {
     setDragging(false);
     if (!canAttach || e.dataTransfer.files.length === 0) return;
     e.preventDefault();
-    attach(e.dataTransfer.files);
+    void attach(e.dataTransfer.files);
   };
   const dsOpen = showDsSelector && !disabled;
 
@@ -256,7 +258,7 @@ export function PromptInput() {
             </button>
           )}
 
-          {projectId && (
+          {(projectId || startsProject) && (
             <>
               <button
                 onClick={() => fileInputRef.current?.click()}
@@ -275,7 +277,7 @@ export function PromptInput() {
                 className="hidden"
                 data-testid="attachment-input"
                 onChange={(e) => {
-                  attach(e.target.files);
+                  void attach(e.target.files);
                   e.target.value = '';
                 }}
               />

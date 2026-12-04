@@ -151,7 +151,6 @@ export async function uploadAttachment(
   return JSON.parse(text) as ChatAttachment;
 }
 
-// Loaded by <img>, which can't send a Bearer header, so this relies on the auth cookie.
 export function attachmentContentUrl(projectId: string, attachmentId: string): string {
   credentialsStore.ensureCookie();
   return `${BASE}/uploads/${projectId}/${attachmentId}/content`;

@@ -155,6 +155,8 @@
     "yesterday": "אתמול",
     "messageTooLong": "ההודעה ארוכה מדי ({{length}} / {{max}} תווים)",
     "model": "מודל",
+    "modelSearch": "חיפוש מודלים",
+    "modelSearchEmpty": "אין מודלים תואמים.",
     "placeholder": {
       "selectProject": "בחר פרויקט תחילה",
       "creatingProject": "יוצר פרויקט...",

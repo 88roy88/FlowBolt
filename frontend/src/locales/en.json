@@ -155,6 +155,8 @@
     "yesterday": "Yesterday",
     "messageTooLong": "Message is too long ({{length}} / {{max}} characters)",
     "model": "Model",
+    "modelSearch": "Search models",
+    "modelSearchEmpty": "No models match.",
     "placeholder": {
       "selectProject": "Select a project first",
       "creatingProject": "Creating project...",
