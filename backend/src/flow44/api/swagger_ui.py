@@ -49,4 +49,4 @@ async def swagger_ui(request: Request) -> HTMLResponse:
         swagger_ui_parameters={"persistAuthorization": True},
     )
     script = QUICK_SIGN_IN_BUTTON_SCRIPT % json.dumps(settings.SANDBOX_AUTH_PROVIDER_URL)
-    return HTMLResponse(page.body.decode().replace("</body>", script + "</body>"))
+    return HTMLResponse(bytes(page.body).decode().replace("</body>", script + "</body>"))

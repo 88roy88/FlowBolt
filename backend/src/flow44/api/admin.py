@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated
@@ -71,7 +72,9 @@ def get_maintenance_options(
 MaintenanceDep = Annotated[MaintenanceOptions, Depends(get_maintenance_options)]
 
 
-def _run_maintenance(operation, options: MaintenanceOptions):
+def _run_maintenance(
+    operation: Callable[[Project], Awaitable[str]], options: MaintenanceOptions
+) -> Awaitable[list[ProjectMaintenanceResult]]:
     return run_over_projects(
         operation,
         concurrency=options.concurrency,
