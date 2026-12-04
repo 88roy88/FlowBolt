@@ -9,6 +9,7 @@ from PIL import ExifTags, Image, ImageOps
 
 from flow44.ai.core.messages import ContentBlock, ImageContent, TextContent
 from flow44.ai.core.provider import supports_vision
+from flow44.ai.document_extraction import DOCUMENT_TYPES, is_document
 from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole
 from flow44.db.uploads import Upload, get_uploads
@@ -37,7 +38,8 @@ AttachmentKind = Literal["image", "text"]
 def attachment_kind(content_type: str) -> AttachmentKind | None:
     if content_type in IMAGE_TYPES:
         return "image"
-    if content_type in _TEXT_TYPES:
+    # Documents reach the model as the text extracted at upload time, so they count as text.
+    if content_type in _TEXT_TYPES or content_type in DOCUMENT_TYPES:
         return "text"
     return None
 
@@ -89,8 +91,14 @@ def _attachment_as_content_block(upload: Upload, body: bytes | None) -> ContentB
     return ImageContent.from_data_uri(f"data:{content_type};base64,{base64.b64encode(body).decode()}")
 
 
+async def _read_for_model(upload: Upload) -> bytes | None:
+    if is_document(upload.content_type):
+        return await s3_storage.read_extracted_text(upload.s3_key)
+    return await s3_storage.read_upload(upload.s3_key)
+
+
 async def _blocks_for(uploads: list[Upload]) -> list[ContentBlock]:
-    bodies = await asyncio.gather(*(s3_storage.read_upload(u.s3_key) for u in uploads))
+    bodies = await asyncio.gather(*(_read_for_model(u) for u in uploads))
     return await asyncio.gather(
         *(asyncio.to_thread(_attachment_as_content_block, u, body) for u, body in zip(uploads, bodies, strict=True))
     )

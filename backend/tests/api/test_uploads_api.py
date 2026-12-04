@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from flow44.ai.document_extraction import PPTX_TYPE, DocumentExtractionError, ExtractedText
 from flow44.api.deps import get_project
 from flow44.config import settings
 from flow44.db.uploads import Upload, UploadKind
@@ -93,7 +94,7 @@ def test_code_files_are_stored_as_plain_text(storage: MagicMock, name: str, cont
 
 @pytest.mark.parametrize(
     ("name", "content_type"),
-    [("spec.pdf", "application/pdf"), ("archive.zip", "application/zip"), ("page.html.exe", "text/html")],
+    [("legacy.doc", "application/msword"), ("archive.zip", "application/zip"), ("page.html.exe", "text/html")],
 )
 def test_unsupported_types_are_refused(storage: MagicMock, name: str, content_type: str) -> None:
     assert _post(b"<script>", name, content_type).status_code == 415
@@ -148,3 +149,42 @@ def test_content_is_served_with_its_type_and_no_sniffing() -> None:
     assert response.headers["x-content-type-options"] == "nosniff"
     s3.read_upload.assert_awaited_once_with("k")
     assert missing.status_code == 404
+
+
+def test_a_document_is_stored_with_its_extracted_text(storage: MagicMock) -> None:
+    storage.put_extracted_text = AsyncMock()
+    extracted = ExtractedText(text="Slide text", truncated=True)
+
+    with patch("flow44.api.uploads.extract_text", return_value=extracted) as extract:
+        response = _post(b"pptx-bytes", "deck.pptx", "application/octet-stream")
+
+    body = response.json()
+    assert response.status_code == 200
+    assert body["content_type"] == PPTX_TYPE
+    assert (body["text_truncated"], body["no_text"]) == (True, False)
+    extract.assert_called_once()
+    storage.put_extracted_text.assert_awaited_once_with(storage.stored["key"], "Slide text")
+
+
+def test_a_document_without_text_is_flagged(storage: MagicMock) -> None:
+    storage.put_extracted_text = AsyncMock()
+
+    with patch("flow44.api.uploads.extract_text", return_value=ExtractedText(text="", truncated=False)):
+        body = _post(b"scan", "scan.pdf", "application/pdf").json()
+
+    assert body["no_text"] is True
+
+
+def test_an_unreadable_document_is_rejected_and_not_stored(storage: MagicMock) -> None:
+    with patch("flow44.api.uploads.extract_text", side_effect=DocumentExtractionError("password protected")):
+        response = _post(b"locked", "locked.pdf", "application/pdf")
+
+    assert response.status_code == 422
+    assert "password protected" in response.json()["detail"]
+    storage.put_upload.assert_not_awaited()
+
+
+def test_plain_text_uploads_are_not_flagged(storage: MagicMock) -> None:
+    body = _post(b"hi", "notes.txt", "text/plain").json()
+
+    assert (body["text_truncated"], body["no_text"]) == (False, False)

@@ -41,7 +41,7 @@ vi.mock('../../services/websocket', () => ({
 }));
 
 const LIMITS = { upload_max_attachment_bytes: 20_000_000, upload_max_image_bytes: 3_000_000, max_attachments_per_message: 10, max_attachment_text_chars: 5,
-  attachment_image_types: ['image/png'], attachment_text_extensions: ['csv', 'ts'] };
+  attachment_image_types: ['image/png'], attachment_text_extensions: ['csv', 'ts'], attachment_document_extensions: ['pdf'] };
 const SHOT: ChatAttachment = { id: 'up-1', name: 'shot.png', content_type: 'image/png', width: 800, height: 600 };
 
 function deferred<T>() {
@@ -138,6 +138,31 @@ describe('chat attachments', () => {
     expect(long).toMatchObject({ name: 'long.csv', status: 'ready', truncatedAt: 5 });
     expect(short).toMatchObject({ name: 'short.csv', status: 'ready' });
     expect(short.truncatedAt).toBeUndefined();
+  });
+
+  it('treats a PDF as a document and takes its truncation and no-text flags from the upload', async () => {
+    uploadAttachment.mockResolvedValueOnce({ ...SHOT, id: 'up-4', name: 'long.pdf', content_type: 'application/pdf', text_truncated: true });
+    uploadAttachment.mockResolvedValueOnce({ ...SHOT, id: 'up-5', name: 'scan.pdf', content_type: 'application/pdf', no_text: true });
+
+    useChatStore.getState().addAttachments([
+      new File(['%PDF'], 'long.pdf', { type: 'application/pdf' }),
+      new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' }),
+    ], LIMITS);
+    await flush();
+
+    const [long, scan] = useChatStore.getState().pendingAttachments;
+    expect(long).toMatchObject({ kind: 'text', isDocument: true, status: 'ready', truncatedAt: 5, noText: false });
+    expect(scan).toMatchObject({ isDocument: true, status: 'ready', noText: true });
+    expect(scan.truncatedAt).toBeUndefined();
+  });
+
+  it('does not treat plain text files as documents', async () => {
+    uploadAttachment.mockResolvedValue({ ...SHOT, id: 'up-6', name: 'a.csv', content_type: 'text/csv' });
+
+    useChatStore.getState().addAttachments([new File(['a,b'], 'a.csv', { type: 'text/csv' })], LIMITS);
+    await flush();
+
+    expect(useChatStore.getState().pendingAttachments[0].isDocument).toBe(false);
   });
 
   it('treats code files as text by their extension, whatever type the browser reports', async () => {
