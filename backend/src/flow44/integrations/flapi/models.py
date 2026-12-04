@@ -88,7 +88,7 @@ class _DateRangeValue(BaseModel):
 
 class _TimebackValue(BaseModel):
     TimeBackValue: int | float
-    TimeBackUnit: Literal["second", "minute", "hour", "day", "week", "month", "year"]
+    TimeBackUnit: Literal["second", "minute", "hour", "day", "week", "month", "year", "no_time"]
 
 
 class _TimestampRelative(BaseModel):
