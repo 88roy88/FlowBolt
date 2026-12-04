@@ -1,8 +1,10 @@
 import asyncio
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
@@ -23,7 +25,8 @@ from flow44.db.project import Project, list_published_projects
 from flow44.sandbox.base import workspace_path
 from flow44.services.maintenance.platform_update import run_as_platform_update
 from flow44.services.maintenance.pnpm_migration import configure_project_npmrc, reinstall_dependencies
-from flow44.services.maintenance.runner import ProjectMaintenanceResult, run_over_projects
+from flow44.services.maintenance.restamp_vite_config import restamp_vite_config
+from flow44.services.maintenance.runner import DEFAULT_CONCURRENCY, ProjectMaintenanceResult, run_over_projects
 from flow44.services.maintenance.sandbox_file_permissions import fix_file_permissions
 from flow44.services.maintenance.template_sync import sync_protected_template_files
 
@@ -37,6 +40,47 @@ async def require_admin(user_id: UserDep) -> str:
 
 
 AdminDep = Annotated[str, Depends(require_admin)]
+
+
+@dataclass
+class MaintenanceOptions:
+    concurrency: int
+    created_from: datetime | None
+    created_to: datetime | None
+
+
+def get_maintenance_options(
+    concurrency: Annotated[int, Query(ge=1, description="How many projects to process at once.")] = DEFAULT_CONCURRENCY,
+    created_from: Annotated[
+        datetime | None,
+        Query(
+            description="Only projects created at or after this time (default: no lower bound).",
+            examples=["2026-01-31", "2026-01-31T14:30:00Z"],
+        ),
+    ] = None,
+    created_to: Annotated[
+        datetime | None,
+        Query(
+            description="Only projects created at or before this time (default: no upper bound).",
+            examples=["2026-02-28", "2026-02-28T23:59:59Z"],
+        ),
+    ] = None,
+) -> MaintenanceOptions:
+    return MaintenanceOptions(concurrency=concurrency, created_from=created_from, created_to=created_to)
+
+
+MaintenanceDep = Annotated[MaintenanceOptions, Depends(get_maintenance_options)]
+
+
+def _run_maintenance(
+    operation: Callable[[Project], Awaitable[str]], options: MaintenanceOptions
+) -> Awaitable[list[ProjectMaintenanceResult]]:
+    return run_over_projects(
+        operation,
+        concurrency=options.concurrency,
+        created_from=options.created_from,
+        created_to=options.created_to,
+    )
 
 
 class InviteUserRequest(BaseModel):
@@ -173,18 +217,18 @@ async def revoke_group(user_id: AdminDep, group_id: str) -> None:
 
 
 @router.post("/maintenance/fix-file-permissions", tags=["maintenance"])
-async def fix_workspace_file_permissions(user_id: AdminDep) -> list[ProjectMaintenanceResult]:
+async def fix_workspace_file_permissions(user_id: AdminDep, options: MaintenanceDep) -> list[ProjectMaintenanceResult]:
     """Make all workspace files world-writable. (new files will be world-writable already after os.umask(0))"""
 
     async def fix_permissions(project: Project) -> str:
         workspace_dir = workspace_path(project.id)
         return await asyncio.to_thread(fix_file_permissions, workspace_dir)
 
-    return await run_over_projects(fix_permissions)
+    return await _run_maintenance(fix_permissions, options)
 
 
 @router.post("/maintenance/sync-protected-files", tags=["maintenance"])
-async def sync_protected_files(user_id: AdminDep) -> list[ProjectMaintenanceResult]:
+async def sync_protected_files(user_id: AdminDep, options: MaintenanceDep) -> list[ProjectMaintenanceResult]:
     """Overwrite each project's template files with the up-to-date template if they differ."""
 
     async def sync_files(project: Project) -> str:
@@ -194,22 +238,36 @@ async def sync_protected_files(user_id: AdminDep) -> list[ProjectMaintenanceResu
             lambda: asyncio.to_thread(sync_protected_template_files, workspace_dir, settings.TEMPLATE_DIR),
         )
 
-    return await run_over_projects(sync_files)
+    return await _run_maintenance(sync_files, options)
 
 
 @router.post("/maintenance/configure-npmrc", tags=["maintenance"])
-async def configure_projects_npmrc(user_id: AdminDep) -> list[ProjectMaintenanceResult]:
+async def configure_projects_npmrc(user_id: AdminDep, options: MaintenanceDep) -> list[ProjectMaintenanceResult]:
     """Rewrite each project's .npmrc from the current npm/pnpm settings."""
-    return await run_over_projects(
-        lambda project: run_as_platform_update(project.id, lambda: configure_project_npmrc(project.id))
+    return await _run_maintenance(
+        lambda project: run_as_platform_update(project.id, lambda: configure_project_npmrc(project.id)), options
     )
 
 
 @router.post("/maintenance/reinstall-dependencies", tags=["maintenance"])
-async def reinstall_project_dependencies(user_id: AdminDep) -> list[ProjectMaintenanceResult]:
+async def reinstall_project_dependencies(user_id: AdminDep, options: MaintenanceDep) -> list[ProjectMaintenanceResult]:
     """Refresh .npmrc, delete node_modules and reinstall so dependencies are hard-linked from the shared pnpm store."""
 
     async def reinstall(project: Project) -> str:
         return await run_as_platform_update(project.id, lambda: reinstall_dependencies(project.id))
 
-    return await run_over_projects(reinstall)
+    return await _run_maintenance(reinstall, options)
+
+
+@router.post("/maintenance/restamp-vite-config", tags=["maintenance"])
+async def restamp_projects_vite_config(user_id: AdminDep, options: MaintenanceDep) -> list[ProjectMaintenanceResult]:
+    """Re-render each project's vite.config.ts from the template with the current auth settings."""
+
+    async def restamp(project: Project) -> str:
+        workspace_dir = workspace_path(project.id)
+        return await run_as_platform_update(
+            project.id,
+            lambda: asyncio.to_thread(restamp_vite_config, workspace_dir, settings.TEMPLATE_DIR, project.id),
+        )
+
+    return await _run_maintenance(restamp, options)
