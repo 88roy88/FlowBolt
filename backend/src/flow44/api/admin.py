@@ -24,6 +24,7 @@ from flow44.db.project import Project, list_published_projects
 from flow44.sandbox.base import workspace_path
 from flow44.services.maintenance.platform_update import run_as_platform_update
 from flow44.services.maintenance.pnpm_migration import configure_project_npmrc, reinstall_dependencies
+from flow44.services.maintenance.restamp_vite_config import restamp_vite_config
 from flow44.services.maintenance.runner import DEFAULT_CONCURRENCY, ProjectMaintenanceResult, run_over_projects
 from flow44.services.maintenance.sandbox_file_permissions import fix_file_permissions
 from flow44.services.maintenance.template_sync import sync_protected_template_files
@@ -253,3 +254,17 @@ async def reinstall_project_dependencies(user_id: AdminDep, options: Maintenance
         return await run_as_platform_update(project.id, lambda: reinstall_dependencies(project.id))
 
     return await _run_maintenance(reinstall, options)
+
+
+@router.post("/maintenance/restamp-vite-config", tags=["maintenance"])
+async def restamp_projects_vite_config(user_id: AdminDep, options: MaintenanceDep) -> list[ProjectMaintenanceResult]:
+    """Re-render each project's vite.config.ts from the template with the current auth settings."""
+
+    async def restamp(project: Project) -> str:
+        workspace_dir = workspace_path(project.id)
+        return await run_as_platform_update(
+            project.id,
+            lambda: asyncio.to_thread(restamp_vite_config, workspace_dir, settings.TEMPLATE_DIR, project.id),
+        )
+
+    return await _run_maintenance(restamp, options)
