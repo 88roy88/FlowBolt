@@ -205,6 +205,8 @@ export interface ClientConfig {
   chat_message_max_chars: number;
   app_description_max_chars: number;
   publish_form: PublishFormConfig;
+  data_source_package_url: string | null;
+  data_source_trace_url: string | null;
 }
 
 export async function fetchClientConfig(): Promise<ClientConfig> {

@@ -153,7 +153,7 @@
           var read = response.ok
             ? copy.json().then(function (responseBody) {
                 var rows = summarizeQueries(responseBody);
-                if (rows) report('details', { rows: rows });
+                if (rows) report('details', { rows: rows, traceId: responseBody.trace_id });
               })
             : copy.text().then(reportError);
           read.catch(function () {});
