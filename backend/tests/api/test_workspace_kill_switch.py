@@ -32,7 +32,7 @@ def as_admin():
 async def test_switch_blocks_workspaces_until_turned_off(async_client, test_db):
     assert (await async_client.get("/api/projects/some-project")).status_code == 404
 
-    await async_client.put(BLACKLIST, json={"enabled_for_all": True})
+    await async_client.post(f"{BLACKLIST}/targets", json={"target_type": "everyone"})
 
     for response in (
         await async_client.get("/api/projects/some-project"),
@@ -45,7 +45,7 @@ async def test_switch_blocks_workspaces_until_turned_off(async_client, test_db):
     assert "workspace_blacklist" in (await async_client.get("/api/config")).json()["features"]
     assert (await async_client.get("/api/projects")).status_code == 200
 
-    await async_client.put(BLACKLIST, json={"enabled_for_all": False})
+    await async_client.delete(f"{BLACKLIST}/targets/everyone/")
 
     assert (await async_client.get("/api/projects/some-project")).status_code == 404
 
@@ -61,7 +61,7 @@ async def test_switch_only_blocks_targeted_users(async_client, test_db):
 
 @pytest.mark.usefixtures("real_gate", "as_admin")
 async def test_whitelisted_user_keeps_working_while_switched_on(async_client, test_db):
-    await async_client.put(BLACKLIST, json={"enabled_for_all": True})
+    await async_client.post(f"{BLACKLIST}/targets", json={"target_type": "everyone"})
     await async_client.post(f"{WHITELIST}/targets", json={"target_type": "user", "target_id": "test-user"})
 
     assert (await async_client.get("/api/projects/some-project")).status_code == 404

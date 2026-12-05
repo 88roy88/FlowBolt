@@ -184,6 +184,10 @@ export async function setupMockAPI(page: Page, options: MockAPIOptions = {}) {
   });
 
   // --- Files ---
+  await page.route('**/api/projects/*/model', async (route) => {
+    return route.fulfill({ status: 200, json: {} });
+  });
+
   await page.route(`**/api/files/*/tree`, async (route) => {
     return route.fulfill({ json: fileTree });
   });
