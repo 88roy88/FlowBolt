@@ -14,7 +14,7 @@ from flow44.ai.core.provider import supports_vision
 from flow44.config import settings
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+router = APIRouter(tags=["models"])
 
 # ---------------------------------------------------------------------------
 # Cache
