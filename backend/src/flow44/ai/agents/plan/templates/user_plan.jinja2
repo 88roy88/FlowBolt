@@ -5,6 +5,9 @@ You will receive the user's original request plus two internal design documents 
 Respond with ONLY a JSON object:
 
 {
+{% if suggest_name %}
+  "name": "A 2-4 word project title, no quotes or trailing punctuation, in the same language as the user's request (e.g. 'Recipe Organizer')",
+{% endif %}
   "summary": "A friendly 2-3 sentence description of what you're going to build. Write it as if you're talking to the user: 'I'll build you a...'",
   "features": [
     {
