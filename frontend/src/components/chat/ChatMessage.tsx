@@ -19,6 +19,7 @@ import {
   InterviewAnsweredCard,
   UserEditCard,
 } from './cards';
+import { AutoDirListItem } from './AutoDirListItem';
 import { VersionControl } from './VersionControl';
 import { MessageAttachments } from './MessageAttachments';
 
@@ -142,12 +143,13 @@ export const ChatMessage = memo(function ChatMessage({ message, isStreaming }: C
           <MessageAttachments attachments={message.attachments} />
         )}
         {isUser ? (
-          <p className="whitespace-pre-wrap break-words">{message.content}</p>
+          <p dir="auto" className="whitespace-pre-wrap break-words">{message.content}</p>
         ) : (
           <div className="markdown-content break-words overflow-hidden">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
+                li: AutoDirListItem,
                 table({ children, ...props }) {
                   return (
                     <div className="overflow-x-auto max-w-full">
