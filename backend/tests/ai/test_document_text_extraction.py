@@ -2,6 +2,8 @@ import io
 
 import pytest
 from docx import Document
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls
 from openpyxl import Workbook
 from pptx import Presentation
 from pptx.util import Inches
@@ -47,11 +49,18 @@ def _pdf(*page_texts: str) -> bytes:
 
 def _docx() -> bytes:
     document = Document()
+    document.add_heading("Report", level=0)
+    document.add_heading("Summary", level=2)
     document.add_paragraph("Intro paragraph")
     table = document.add_table(rows=1, cols=2)
     table.rows[0].cells[0].text = "Name"
     table.rows[0].cells[1].text = "Price"
     document.add_paragraph("Closing paragraph")
+    # Word wraps cover pages and template fields in content controls, which python-docx can't create.
+    cover = parse_xml(
+        f"<w:sdt {nsdecls('w')}><w:sdtContent><w:p><w:r><w:t>Cover page</w:t></w:r></w:p></w:sdtContent></w:sdt>"
+    )
+    document.element.body.insert(0, cover)
     out = io.BytesIO()
     document.save(out)
     return out.getvalue()
@@ -91,10 +100,17 @@ def test_pdf_text_is_extracted_page_by_page() -> None:
     assert not result.truncated
 
 
-def test_docx_keeps_paragraphs_and_tables_in_order() -> None:
+def test_docx_keeps_paragraphs_tables_headings_and_content_controls_in_order() -> None:
     result = extract_text(DOCX_TYPE, _docx(), LIMIT)
 
-    assert result.text.splitlines() == ["Intro paragraph", "Name | Price", "Closing paragraph"]
+    assert result.text.splitlines() == [
+        "Cover page",
+        "# Report",
+        "## Summary",
+        "Intro paragraph",
+        "Name | Price",
+        "Closing paragraph",
+    ]
 
 
 def test_pptx_text_is_grouped_by_slide_with_notes() -> None:

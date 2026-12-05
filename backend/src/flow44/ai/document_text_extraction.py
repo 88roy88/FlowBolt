@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from docx import Document
 from docx.document import Document as DocxDocument
+from docx.oxml.xmlchemy import BaseOxmlElement
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 from openpyxl import load_workbook
@@ -106,21 +107,34 @@ def _extract_pdf(body: bytes, out: _TextCollector) -> None:
         out.add(page.extract_text())
 
 
-def _docx_blocks(document: DocxDocument) -> Iterator[Paragraph | Table]:
-    for child in document.element.body.iterchildren():
+def _docx_blocks(parent: BaseOxmlElement, document: DocxDocument) -> Iterator[Paragraph | Table]:
+    for child in parent.iterchildren():
         if child.tag.endswith("}p"):
             yield Paragraph(child, document)  # type: ignore[arg-type]
         elif child.tag.endswith("}tbl"):
             yield Table(child, document)  # type: ignore[arg-type]
+        elif child.tag.endswith("}sdt"):  # content controls: cover pages, tables of contents, template fields
+            for content in child.iterchildren():
+                if content.tag.endswith("}sdtContent"):
+                    yield from _docx_blocks(content, document)
+
+
+def _paragraph_text(paragraph: Paragraph) -> str:
+    style = paragraph.style.name if paragraph.style is not None else None
+    if style == "Title":
+        return f"# {paragraph.text}"
+    if style and style.startswith("Heading ") and style.removeprefix("Heading ").isdigit():
+        return f"{'#' * int(style.removeprefix('Heading '))} {paragraph.text}"
+    return paragraph.text
 
 
 def _extract_docx(body: bytes, out: _TextCollector) -> None:
     document = Document(io.BytesIO(body))
-    for block in _docx_blocks(document):
+    for block in _docx_blocks(document.element.body, document):
         if out.full:
             return
         if isinstance(block, Paragraph):
-            out.add(block.text)
+            out.add(_paragraph_text(block))
         else:
             for row in block.rows:
                 out.add(" | ".join(cell.text.strip() for cell in row.cells))
