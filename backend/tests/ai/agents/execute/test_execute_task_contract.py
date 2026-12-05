@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -18,14 +19,24 @@ from flow44.ai.core.messages import ImageContent, Message, TextContent
 from flow44.ai.file_safety import FileSafetyError
 from flow44.ai.state import BuildState
 
-_ARTIFACT = """<flowArtifact id="a" title="t">
-<flowAction type="file" filePath="src/components/Foo.tsx">
-FOO
-</flowAction>
-<flowAction type="file" filePath="src/components/Bar.tsx">
-BAR
-</flowAction>
-</flowArtifact>"""
+
+def _tool_call(path: str, content: str, name: str = "write_file") -> SimpleNamespace:
+    arguments = json.dumps({"path": path, "content": content})
+    return SimpleNamespace(function=SimpleNamespace(name=name, arguments=arguments))
+
+
+def _response(tool_calls: list[SimpleNamespace] | None, content: str = "") -> SimpleNamespace:
+    message = SimpleNamespace(content=content, tool_calls=tool_calls)
+    return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="tool_calls")])
+
+
+def _fake_tools_chat(response: SimpleNamespace, captured: list[dict[str, Any]] | None = None) -> Any:
+    async def _fake(*args: Any, **kwargs: Any) -> SimpleNamespace:
+        if captured is not None:
+            captured.append({"args": args, "kwargs": kwargs})
+        return response
+
+    return _fake
 
 
 class _RecordingSandbox:
@@ -59,15 +70,9 @@ def _make_state(task: Task, sandbox: _RecordingSandbox) -> ExecutionState:
     )
 
 
-def _stream_artifact(artifact: str) -> Any:
-    async def _fake_stream(*_args: Any, **_kwargs: Any) -> AsyncIterator[str]:
-        yield artifact
-
-    return _fake_stream
-
-
 async def test_execute_task_drops_unexpected_file_but_writes_expected(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(execute_agent, "stream_chat", _stream_artifact(_ARTIFACT))
+    response = _response([_tool_call("src/components/Foo.tsx", "FOO"), _tool_call("src/components/Bar.tsx", "BAR")])
+    monkeypatch.setattr(execute_agent, "complete_chat_with_tools", _fake_tools_chat(response))
 
     sandbox = _RecordingSandbox()
     task = Task(id="t1", title="A", description="", files=["src/components/Foo.tsx"])
@@ -84,12 +89,8 @@ async def test_execute_task_drops_unexpected_file_but_writes_expected(monkeypatc
 
 
 async def test_execute_task_records_note_for_unsafe_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    artifact = """<flowArtifact id="a" title="t">
-<flowAction type="file" filePath="/etc/nowhere/Foo.tsx">
-FOO
-</flowAction>
-</flowArtifact>"""
-    monkeypatch.setattr(execute_agent, "stream_chat", _stream_artifact(artifact))
+    response = _response([_tool_call("/etc/nowhere/Foo.tsx", "FOO")])
+    monkeypatch.setattr(execute_agent, "complete_chat_with_tools", _fake_tools_chat(response))
 
     sandbox = _RecordingSandbox()
     task = Task(id="t1", title="A", description="", files=["src/components/Foo.tsx"])
@@ -102,6 +103,63 @@ FOO
     assert task.status == "completed"
     assert len(state.rejected_files) == 1
     assert "/etc/nowhere/Foo.tsx" in str(state.rejected_files[0])
+
+
+async def test_execute_task_requires_the_write_file_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: list[dict[str, Any]] = []
+    response = _response([_tool_call("src/App.tsx", "APP")])
+    monkeypatch.setattr(execute_agent, "complete_chat_with_tools", _fake_tools_chat(response, captured))
+
+    sandbox = _RecordingSandbox()
+    task = Task(id="t1", title="A", description="", files=["src/App.tsx"])
+    state = _make_state(task, sandbox)
+
+    agent = ExecuteAgent.__new__(ExecuteAgent)
+    await agent._execute_task(task, state)
+
+    assert len(captured) == 1
+    assert captured[0]["kwargs"]["tool_choice"] == "required"
+    assert [t["function"]["name"] for t in captured[0]["args"][2]] == ["write_file"]
+    assert sandbox.written == [("src/App.tsx", "APP")]
+
+
+async def test_execute_task_keeps_file_content_exactly(monkeypatch: pytest.MonkeyPatch) -> None:
+    content = "\nexport const a = 1;\n"
+    monkeypatch.setattr(
+        execute_agent, "complete_chat_with_tools", _fake_tools_chat(_response([_tool_call("src/a.ts", content)]))
+    )
+
+    sandbox = _RecordingSandbox()
+    task = Task(id="t1", title="A", description="", files=["src/a.ts"])
+    state = _make_state(task, sandbox)
+
+    agent = ExecuteAgent.__new__(ExecuteAgent)
+    await agent._execute_task(task, state)
+
+    assert sandbox.written == [("src/a.ts", content)]
+
+
+async def test_execute_task_skips_bad_tool_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    truncated = SimpleNamespace(function=SimpleNamespace(name="write_file", arguments='{"path": "src/b.ts", "cont'))
+    response = _response(
+        [
+            truncated,
+            _tool_call("src/c.ts", "C", name="run_shell"),
+            SimpleNamespace(function=SimpleNamespace(name="write_file", arguments=json.dumps({"path": "src/d.ts"}))),
+            _tool_call("src/a.ts", "A"),
+        ]
+    )
+    monkeypatch.setattr(execute_agent, "complete_chat_with_tools", _fake_tools_chat(response))
+
+    sandbox = _RecordingSandbox()
+    task = Task(id="t1", title="A", description="", files=["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"])
+    state = _make_state(task, sandbox)
+
+    agent = ExecuteAgent.__new__(ExecuteAgent)
+    await agent._execute_task(task, state)
+
+    assert sandbox.written == [("src/a.ts", "A")]
+    assert task.status == "completed"
 
 
 async def test_step_fix_errors_delivers_rejection_notes_as_message(monkeypatch: pytest.MonkeyPatch) -> None:
