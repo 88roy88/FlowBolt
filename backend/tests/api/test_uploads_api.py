@@ -187,7 +187,7 @@ def test_an_unreadable_document_is_rejected_and_not_stored(storage: MagicMock) -
 def test_a_text_file_longer_than_the_model_limit_is_flagged(
     storage: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("flow44.api.uploads.MAX_ATTACHMENT_TEXT_CHARS", 3)
+    monkeypatch.setattr("flow44.ai.attachments.MAX_ATTACHMENT_TEXT_CHARS", 3)
 
     assert _post(b"abcd", "long.txt", "text/plain").json()["text_truncated"] is True
     # Four bytes, but only two characters, so it fits.

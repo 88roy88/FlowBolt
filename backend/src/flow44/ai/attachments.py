@@ -76,12 +76,17 @@ def _shrink_image_if_large(content_type: str, body: bytes) -> tuple[str, bytes]:
         return Image.MIME[image_format], out.getvalue()
 
 
+def text_for_model(body: bytes) -> tuple[str, bool]:
+    text = body.decode("utf-8", errors="replace")
+    return text[:MAX_ATTACHMENT_TEXT_CHARS], len(text) > MAX_ATTACHMENT_TEXT_CHARS
+
+
 def _attachment_as_content_block(upload: Upload, body: bytes | None) -> ContentBlock:
     if body is None:
         return TextContent(text=f"[attachment no longer available: {upload.name}]")
     kind = attachment_kind(upload.content_type)
     if kind == "text":
-        text = body.decode("utf-8", errors="replace")[:MAX_ATTACHMENT_TEXT_CHARS]
+        text, _ = text_for_model(body)
         return TextContent(text=f'<attachment name="{upload.name}">\n{text}\n</attachment>')
     try:
         content_type, body = _shrink_image_if_large(upload.content_type, body)

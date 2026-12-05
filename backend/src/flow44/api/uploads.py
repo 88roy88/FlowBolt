@@ -6,7 +6,13 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from flow44.ai.attachments import MAX_ATTACHMENT_TEXT_CHARS, TEXT_EXTENSIONS, attachment_kind, image_size
+from flow44.ai.attachments import (
+    MAX_ATTACHMENT_TEXT_CHARS,
+    TEXT_EXTENSIONS,
+    attachment_kind,
+    image_size,
+    text_for_model,
+)
 from flow44.ai.document_text_extraction import (
     DOCUMENT_EXTENSION_TYPES,
     DocumentExtractionError,
@@ -68,13 +74,6 @@ async def _extract_document(name: str, content_type: str, body: bytes) -> Extrac
         raise HTTPException(status_code=422, detail=f"Couldn't read text from {name}: {exc}") from exc
 
 
-def _text_is_truncated(body: bytes) -> bool:
-    # A UTF-8 character takes at least one byte, so a short body can't be over the limit.
-    if len(body) <= MAX_ATTACHMENT_TEXT_CHARS:
-        return False
-    return len(body.decode("utf-8", errors="replace")) > MAX_ATTACHMENT_TEXT_CHARS
-
-
 @router.post("/attachments")
 async def post_attachment(
     project: ProjectDep,
@@ -121,7 +120,7 @@ async def post_attachment(
         response.text_truncated = extracted.truncated
         response.no_text = not extracted.text
     elif kind == "text":
-        response.text_truncated = _text_is_truncated(body)
+        _, response.text_truncated = text_for_model(body)
     return response
 
 
