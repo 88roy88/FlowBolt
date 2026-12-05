@@ -24,9 +24,9 @@ from flow44.db.platform_user_group import (
 )
 from flow44.db.project import Project, list_published_projects
 from flow44.sandbox.base import workspace_path
+from flow44.services import feature_flag_service as flags
 from flow44.services.maintenance.platform_update import run_as_platform_update
 from flow44.services.maintenance.pnpm_migration import configure_project_npmrc, reinstall_dependencies
-from flow44.services import feature_flag_service as flags
 from flow44.services.maintenance.restamp_vite_config import restamp_vite_config
 from flow44.services.maintenance.runner import DEFAULT_CONCURRENCY, ProjectMaintenanceResult, run_over_projects
 from flow44.services.maintenance.sandbox_file_permissions import fix_file_permissions
