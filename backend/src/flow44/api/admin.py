@@ -3,11 +3,12 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import IntegrityError
 
 from flow44.api.deps import UserDep, is_admin
 from flow44.config import settings
+from flow44.db.feature_flag import FlagTargetType
 from flow44.db.page_view import ProjectViewCount, list_page_view_counts
 from flow44.db.platform_user import (
     add_platform_user,
@@ -23,6 +24,7 @@ from flow44.db.project import Project, list_published_projects
 from flow44.sandbox.base import workspace_path
 from flow44.services.maintenance.platform_update import run_as_platform_update
 from flow44.services.maintenance.pnpm_migration import configure_project_npmrc, reinstall_dependencies
+from flow44.services import feature_flag_service as flags
 from flow44.services.maintenance.runner import ProjectMaintenanceResult, run_over_projects
 from flow44.services.maintenance.sandbox_file_permissions import fix_file_permissions
 from flow44.services.maintenance.template_sync import sync_protected_template_files
@@ -170,6 +172,64 @@ async def revoke_group(user_id: AdminDep, group_id: str) -> None:
     removed = await remove_platform_group(group_id)
     if not removed:
         raise HTTPException(status_code=404, detail="Group not found")
+
+
+class FlagTargetResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    target_type: FlagTargetType
+    target_id: str
+    display_name: str
+    email: str
+    added_by: str
+    created_at: datetime | None
+
+
+class FeatureFlagResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    description: str
+    enabled_for_all: bool
+    enabled_for_admins: bool
+    targets: list[FlagTargetResponse]
+
+
+class AddFlagTargetRequest(BaseModel):
+    target_type: FlagTargetType
+    target_id: str = ""
+    display_name: str = ""
+    email: str = ""
+
+
+@router.get("/flags")
+async def list_flags(user_id: AdminDep) -> list[FeatureFlagResponse]:
+    return [FeatureFlagResponse.model_validate(flag) for flag in await flags.list_flags()]
+
+
+@router.post("/flags/{key}/targets", status_code=201)
+async def add_target(user_id: AdminDep, key: str, body: AddFlagTargetRequest) -> FlagTargetResponse:
+    try:
+        target = await flags.add_target(
+            key, body.target_type, body.target_id, user_id, display_name=body.display_name, email=body.email
+        )
+    except flags.UnknownFlagError as exc:
+        raise HTTPException(status_code=404, detail="Unknown feature flag") from exc
+    except flags.InvalidTargetError as exc:
+        raise HTTPException(status_code=422, detail="A user or group target needs an id") from exc
+    except flags.TargetAlreadyAddedError as exc:
+        raise HTTPException(status_code=409, detail="Already on this flag") from exc
+    return FlagTargetResponse.model_validate(target)
+
+
+@router.delete("/flags/{key}/targets/{target_type}/{target_id:path}", status_code=204)
+async def remove_target(user_id: AdminDep, key: str, target_type: FlagTargetType, target_id: str) -> None:
+    try:
+        await flags.remove_target(key, target_type, target_id)
+    except flags.UnknownFlagError as exc:
+        raise HTTPException(status_code=404, detail="Unknown feature flag") from exc
+    except (flags.TargetNotFoundError, flags.InvalidTargetError) as exc:
+        raise HTTPException(status_code=404, detail="Target not found") from exc
 
 
 @router.post("/maintenance/fix-file-permissions", tags=["maintenance"])

@@ -7,6 +7,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { LoadingDots } from '../ui/loading-dots';
 import { DirectorySearch } from './DirectorySearch';
+import { FlagsTab } from './FlagsTab';
 import { cn } from '@/lib/utils';
 import type { PlatformGroup, PlatformUser } from '../../types';
 import * as api from '../../services/api';
@@ -20,7 +21,7 @@ function rankHit(hits: Set<string>, a: string, b: string): number {
   return aHit === bHit ? 0 : aHit ? -1 : 1;
 }
 
-type Tab = 'users' | 'published';
+type Tab = 'users' | 'published' | 'flags';
 
 type ViewsSortKey = 'production_views' | 'preview_views';
 type SortKey = 'name' | 'owner_id' | 'project_url' | 'app_type' | 'created_at' | 'published_at' | ViewsSortKey;
@@ -203,7 +204,7 @@ export function AdminPanel({ onClose }: { onClose: () => void }) {
       <DialogContent
         className={cn(
           'max-h-[85vh] flex flex-col overflow-hidden',
-          tab === 'published' ? 'w-[1000px] max-w-[min(1000px,calc(100vw-2rem))]' : 'w-[440px]',
+          tab === 'published' || tab === 'flags' ? 'w-[1100px] max-w-[min(1100px,calc(100vw-2rem))] h-[85vh]' : 'w-[440px]',
         )}
       >
         <DialogClose onClose={onClose} />
@@ -215,6 +216,7 @@ export function AdminPanel({ onClose }: { onClose: () => void }) {
           <div className="flex gap-4 mb-3 border-b border-border">
             {tabButton('published', t('admin.publishedTab', 'Published Apps'))}
             {tabButton('users', t('admin.usersTab', 'Platform Users'))}
+            {tabButton('flags', t('admin.flagsTab', 'Flags'))}
           </div>
 
           {tab === 'users' && (
@@ -260,8 +262,10 @@ export function AdminPanel({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* min-h-0 lets this scroll within the dialog's max-height instead of overflowing. */}
-        <div className="border-t border-border mt-3 pt-3 flex-auto min-h-0 overflow-auto space-y-1">
-          {tab === 'users' ? (
+        <div className={cn('flex-auto min-h-0 overflow-auto space-y-1', tab !== 'flags' && 'border-t border-border mt-3 pt-3')}>
+          {tab === 'flags' ? (
+            <FlagsTab />
+          ) : tab === 'users' ? (
             loading ? (
               <p className="text-muted-foreground text-xs text-center py-4"><LoadingDots /></p>
             ) : isEmpty ? (
