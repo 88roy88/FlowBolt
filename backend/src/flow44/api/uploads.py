@@ -36,7 +36,6 @@ class UploadResponse(BaseModel):
     size_bytes: int
     width: int | None
     height: int | None
-    # Whether the model gets only part of the file's text, and, for documents, whether it had any text at all.
     text_truncated: bool = False
     no_text: bool = False
 
