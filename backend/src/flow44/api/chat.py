@@ -27,6 +27,7 @@ from flow44.db.chat import ChatRole, count_user_messages, get_messages, save_mes
 from flow44.db.events import emit_event, get_events, subscribe, unsubscribe
 from flow44.db.heartbeat import clear_heartbeat, touch_heartbeat
 from flow44.db.paused_turn import clear_paused_turn, get_paused_turn
+from flow44.feature_flags import FeatureFlag, is_feature_enabled
 from flow44.logic import data_source as ds_logic
 from flow44.sandbox.manager import sandbox_manager
 from flow44.services.logging import log_bi_event
@@ -227,6 +228,7 @@ async def chat_ws(  # noqa: C901, PLR0915
         return turn.state_json
 
     router = AgentRouter(project.id, sandbox, user_id=user_id, data_source_authorization=data_source_authorization)
+    can_choose_model = await is_feature_enabled(user_id, FeatureFlag.model_selector)
 
     async def _receive_actions() -> None:  # noqa: C901, PLR0912, PLR0915
         while True:
@@ -236,6 +238,7 @@ async def chat_ws(  # noqa: C901, PLR0915
                 return
             data = json.loads(raw)
             msg_type = data.get("type")
+            selected_model: str | None = data.get("model") if can_choose_model else None
 
             try:
                 if msg_type == "message":
@@ -243,7 +246,6 @@ async def chat_ws(  # noqa: C901, PLR0915
                     if error := _message_too_long(user_content):
                         await websocket.send_json(error)
                         continue
-                    selected_model: str | None = data.get("model")
                     ds_ids: list[int] = data.get("dataSourceIds") or []
                     mode: str = data.get("mode", "build")
                     elements = parse_selected_elements(data.get("selectedElements"))
@@ -282,7 +284,6 @@ async def chat_ws(  # noqa: C901, PLR0915
                 elif msg_type == "plan_response":
                     action = data.get("action")
                     feedback = data.get("feedback")
-                    selected_model = data.get("model")
                     if error := _message_too_long(feedback):
                         await websocket.send_json(error)
                         continue
@@ -342,7 +343,6 @@ async def chat_ws(  # noqa: C901, PLR0915
                     error_file = data.get("error_file")
                     error_line = data.get("error_line")
                     error_stack = data.get("error_stack")
-                    selected_model = data.get("model")
 
                     error_desc = f"Fix error: {error_message}"
                     if error_file:

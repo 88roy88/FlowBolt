@@ -8,37 +8,12 @@ import { FlowBrand } from '../ui/flow-logo';
 import { useClientConfigQuery } from '../../hooks/useClientConfig';
 import * as api from '../../services/api';
 
-const LAST_ANSWER_KEY = 'workspaces-disabled';
-
-function readLastAnswer(): boolean | null {
-  try {
-    const stored = localStorage.getItem(LAST_ANSWER_KEY);
-    return stored === null ? null : stored === 'true';
-  } catch {
-    return null;
-  }
-}
-
-function saveLastAnswer(disabled: boolean) {
-  try {
-    localStorage.setItem(LAST_ANSWER_KEY, String(disabled));
-  } catch {
-    try { localStorage.removeItem(LAST_ANSWER_KEY); } catch {}
-  }
-}
-
 export function WorkspaceGate({ children }: { children: ReactNode }) {
   const { data, isFetched } = useClientConfigQuery();
-  const [lastAnswer] = useState(readLastAnswer);
-  const answer =
-    data && data.features.includes('workspace_blacklist') && !data.features.includes('workspace_whitelist');
-  const disabled = answer ?? lastAnswer ?? false;
-  const waiting = !isFetched && lastAnswer === null;
+  const disabled =
+    !!data && data.features.includes('workspace_blacklist') && !data.features.includes('workspace_whitelist');
+  const waiting = !data && !isFetched;
   const [appStarted, setAppStarted] = useState(false);
-
-  useEffect(() => {
-    if (answer !== undefined) saveLastAnswer(answer);
-  }, [answer]);
 
   useEffect(() => {
     if (waiting) return;

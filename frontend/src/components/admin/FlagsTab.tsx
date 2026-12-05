@@ -57,7 +57,6 @@ export function FlagsTab() {
       confirmTurningOn={flag.key === BLACKLIST_KEY}
       adding={addingTo === flag.key}
       onToggleAdding={() => setAddingTo((prev) => (prev === flag.key ? null : flag.key))}
-      onUpdate={(changes) => run(() => api.updateFeatureFlag(flag.key, changes), 'Failed to update flag')}
       onAddTarget={(target) => run(() => api.addFlagTarget(flag.key, target), 'Failed to add to flag')}
       onRemoveTarget={(type, id) => run(() => api.removeFlagTarget(flag.key, type, id), 'Failed to remove from flag')}
     />
@@ -82,12 +81,11 @@ interface FlagRowProps {
   confirmTurningOn: boolean;
   adding: boolean;
   onToggleAdding: () => void;
-  onUpdate: (changes: { enabled_for_all?: boolean; enabled_for_admins?: boolean }) => Promise<void>;
-  onAddTarget: (target: { target_type: FlagTargetType; target_id: string; display_name: string; email?: string }) => Promise<void>;
+  onAddTarget: (target: { target_type: FlagTargetType; target_id?: string; display_name?: string; email?: string }) => Promise<void>;
   onRemoveTarget: (type: FlagTargetType, id: string) => Promise<void>;
 }
 
-function FlagRow({ flag, confirmTurningOn, adding, onToggleAdding, onUpdate, onAddTarget, onRemoveTarget }: FlagRowProps) {
+function FlagRow({ flag, confirmTurningOn, adding, onToggleAdding, onAddTarget, onRemoveTarget }: FlagRowProps) {
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
 
@@ -113,7 +111,7 @@ function FlagRow({ flag, confirmTurningOn, adding, onToggleAdding, onUpdate, onA
   const confirmTurnOn = (label: string) =>
     window.confirm(t('admin.workspaceBlacklistConfirm', 'Blacklist from workspaces: {{audience}}?', { audience: label }));
 
-  const switchBox = (checked: boolean, label: string, changes: { enabled_for_all?: boolean; enabled_for_admins?: boolean }) => (
+  const switchBox = (checked: boolean, label: string, type: 'everyone' | 'admins') => (
     <label className={cn('flex items-center gap-1.5 text-xs cursor-pointer select-none', pending && 'opacity-60')}>
       <input
         type="checkbox"
@@ -121,7 +119,7 @@ function FlagRow({ flag, confirmTurningOn, adding, onToggleAdding, onUpdate, onA
         disabled={pending}
         onChange={() => {
           if (confirmTurningOn && !checked && !confirmTurnOn(label)) return;
-          void withPending(() => onUpdate(changes));
+          void withPending(() => (checked ? onRemoveTarget(type, '') : onAddTarget({ target_type: type })));
         }}
         className="cursor-pointer accent-primary"
       />
@@ -130,15 +128,15 @@ function FlagRow({ flag, confirmTurningOn, adding, onToggleAdding, onUpdate, onA
   );
 
   return (
-    <div className="rounded-md border border-border bg-surface px-3 py-2.5">
+    <div className="rounded-md border border-border px-3 py-2.5">
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <code className="text-[13px] font-semibold break-all">{flag.key}</code>
           {flag.description && <p className="text-xs text-muted-foreground mt-0.5">{flag.description}</p>}
         </div>
         <div className="flex items-center gap-3 shrink-0 pt-0.5">
-          {switchBox(flag.enabled_for_all, t('admin.flagEveryone', 'Everyone'), { enabled_for_all: !flag.enabled_for_all })}
-          {switchBox(flag.enabled_for_admins, t('admin.flagAdmins', 'Admins'), { enabled_for_admins: !flag.enabled_for_admins })}
+          {switchBox(flag.enabled_for_all, t('admin.flagEveryone', 'Everyone'), 'everyone')}
+          {switchBox(flag.enabled_for_admins, t('admin.flagAdmins', 'Admins'), 'admins')}
         </div>
       </div>
 

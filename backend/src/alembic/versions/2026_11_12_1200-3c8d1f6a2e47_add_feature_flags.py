@@ -21,23 +21,14 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    op.create_table('feature_flags',
-    sa.Column('key', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
-    sa.Column('enabled_for_all', sa.Boolean(), nullable=False),
-    sa.Column('enabled_for_admins', sa.Boolean(), nullable=False),
-    sa.Column('updated_by', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-    sa.PrimaryKeyConstraint('key')
-    )
     op.create_table('feature_flag_targets',
-    sa.Column('flag_key', sa.String(), nullable=False),
+    sa.Column('flag_key', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
     sa.Column('target_type', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
     sa.Column('target_id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
     sa.Column('display_name', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
     sa.Column('email', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
     sa.Column('added_by', sqlmodel.sql.sqltypes.AutoString(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-    sa.ForeignKeyConstraint(['flag_key'], ['feature_flags.key'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('flag_key', 'target_type', 'target_id')
     )
 
@@ -45,4 +36,3 @@ def upgrade() -> None:
 def downgrade() -> None:
     """Downgrade schema."""
     op.drop_table('feature_flag_targets')
-    op.drop_table('feature_flags')

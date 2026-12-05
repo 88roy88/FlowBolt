@@ -39,6 +39,7 @@ def _send(messages: list[dict[str, Any]], phase: str = "awaiting_interview") -> 
         patch("flow44.api.deps.get_user_id", new_callable=AsyncMock, return_value="user-a"),
         patch("flow44.api.chat.sandbox_manager") as mgr,
         patch("flow44.api.chat.versioning.broadcast_current_version", new_callable=AsyncMock),
+        patch("flow44.api.chat.is_feature_enabled", new_callable=AsyncMock, return_value=False),
         patch("flow44.api.chat.subscribe", return_value=asyncio.Queue()),
         patch("flow44.api.chat.unsubscribe"),
         patch("flow44.api.chat.get_paused_turn", new_callable=AsyncMock, return_value=turn),

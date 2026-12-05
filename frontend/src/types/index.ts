@@ -126,11 +126,11 @@ export interface PlatformGroup {
   created_at: string;
 }
 
-export type FlagTargetType = 'user' | 'group';
+export type FlagTargetType = 'everyone' | 'admins' | 'user' | 'group';
 
 export interface FlagTarget {
   target_type: FlagTargetType;
-  target_id: string; // user UniqueID (lowercase) or group DN
+  target_id: string;
   display_name: string;
   email: string;
   added_by: string;
