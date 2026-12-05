@@ -54,7 +54,6 @@ WRITE_FILE_TOOL = ToolSchema(
 
 
 def _files_from_tool_calls(response: Any, task_id: str) -> list[tuple[str, str]]:
-    """Collect the (path, content) pairs of the write_file calls in a codegen response."""
     choice = response.choices[0]
     tool_calls = choice.message.tool_calls or []
     if not tool_calls:
