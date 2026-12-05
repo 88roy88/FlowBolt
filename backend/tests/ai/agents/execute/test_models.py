@@ -1,12 +1,10 @@
-"""Tests for WorkPlan dependency analysis and dependency-driven task scheduling."""
-
 from __future__ import annotations
 
 import asyncio
 
 import pytest
 
-from flow44.ai.agents.execute.models import Task, WorkPlan, run_tasks_by_dependency
+from flow44.ai.agents.execute.models import Task, WorkPlan, run_tasks_by_dependencies
 from flow44.ai.agents.plan.models import ArchitectureDesign, UXDesign
 
 
@@ -81,8 +79,7 @@ def _task(task_id: str, *depends_on: str) -> Task:
 
 
 @pytest.mark.asyncio
-async def test_task_starts_when_its_own_dependencies_finish_not_when_the_layer_does() -> None:
-    """t3 depends only on the fast t1, so it must not wait for the slow t2 in the same layer."""
+async def test_task_does_not_wait_for_unrelated_slow_task() -> None:
     events: list[str] = []
     t2_gate = asyncio.Event()
 
@@ -94,9 +91,9 @@ async def test_task_starts_when_its_own_dependencies_finish_not_when_the_layer_d
             t2_gate.set()
         events.append(f"end:{task.id}")
 
-    # Would deadlock under layer-by-layer execution: t3 would never start while t2 waits for it.
+    # t3 only depends on t1, so it must start while t2 is still blocked. t2 waits for t3 to finish.
     await asyncio.wait_for(
-        run_tasks_by_dependency([_task("t1"), _task("t2"), _task("t3", "t1")], run),
+        run_tasks_by_dependencies([_task("t1"), _task("t2"), _task("t3", "t1")], run),
         timeout=2,
     )
 
@@ -112,7 +109,7 @@ async def test_dependent_runs_only_after_dependency_finishes() -> None:
         await asyncio.sleep(0.01)
         order.append(f"end:{task.id}")
 
-    await run_tasks_by_dependency([_task("b", "a"), _task("a")], run)
+    await run_tasks_by_dependencies([_task("b", "a"), _task("a")], run)
 
     assert order == ["start:a", "end:a", "start:b", "end:b"]
 
@@ -124,7 +121,7 @@ async def test_cycle_runs_remaining_tasks_instead_of_hanging() -> None:
     async def run(task: Task) -> None:
         ran.append(task.id)
 
-    await asyncio.wait_for(run_tasks_by_dependency([_task("a", "b"), _task("b", "a")], run), timeout=2)
+    await asyncio.wait_for(run_tasks_by_dependencies([_task("a", "b"), _task("b", "a")], run), timeout=2)
 
     assert sorted(ran) == ["a", "b"]
 
@@ -143,6 +140,6 @@ async def test_error_cancels_running_tasks_and_propagates() -> None:
             raise
 
     with pytest.raises(RuntimeError, match="boom"):
-        await run_tasks_by_dependency([_task("slow"), _task("bad")], run)
+        await run_tasks_by_dependencies([_task("slow"), _task("bad")], run)
 
     assert cancelled.is_set()

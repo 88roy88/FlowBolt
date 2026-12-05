@@ -33,11 +33,7 @@ class WorkPlan(BaseModel):
     tasks: list[Task]
 
     def critical_path_length(self) -> int:
-        """Number of tasks in the longest dependency chain.
-
-        Tasks on that chain must run one after another, so it bounds how much parallelism can help.
-        A dependency cycle is cut at the edge that closes it, so this always terminates.
-        """
+        """Number of tasks in the longest dependency chain."""
         by_id = {t.id: t for t in self.tasks}
         depth: dict[str, int] = {}
         in_progress: set[str] = set()
@@ -57,14 +53,7 @@ class WorkPlan(BaseModel):
         return max((chain_ending_at(task_id) for task_id in by_id), default=0)
 
 
-async def run_tasks_by_dependency(tasks: list[Task], run: Callable[[Task], Awaitable[None]]) -> None:
-    """Run tasks concurrently, starting each one as soon as its own dependencies have finished.
-
-    Unlike layer-by-layer execution, a slow task only delays the tasks that depend on it.
-    A task counts as finished once ``run`` returns, whatever it did. If the remaining tasks
-    can never become ready (a dependency cycle), they all start together.
-    If ``run`` raises, the tasks still running are cancelled and the error propagates.
-    """
+async def run_tasks_by_dependencies(tasks: list[Task], run: Callable[[Task], Awaitable[None]]) -> None:
     pending = {task.id: task for task in tasks}
     finished_ids: set[str] = set()
     running: dict[asyncio.Task[None], Task] = {}

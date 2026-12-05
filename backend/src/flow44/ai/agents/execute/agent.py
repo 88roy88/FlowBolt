@@ -8,7 +8,7 @@ from opik import opik_context, track
 
 from flow44.ai.agents._base import BaseAgent
 from flow44.ai.agents.execute.execution_state import ExecutionState
-from flow44.ai.agents.execute.models import Task, WorkPlan, run_tasks_by_dependency
+from flow44.ai.agents.execute.models import Task, WorkPlan, run_tasks_by_dependencies
 from flow44.ai.agents.execute.prompts import (
     SUMMARY_PROMPT,
     render_codegen,
@@ -161,7 +161,7 @@ class ExecuteAgent(BaseAgent):
             state.build_state.completed_files = dict(state.build_state.generated_data_source_files)
             state.build_state.task_files = {}
 
-            await run_tasks_by_dependency(
+            await run_tasks_by_dependencies(
                 state.build_state.work_plan.tasks,
                 lambda task: self._execute_task(task, state),
             )
