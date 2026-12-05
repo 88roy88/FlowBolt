@@ -110,9 +110,9 @@ def _extract_pdf(body: bytes, out: _TextCollector) -> None:
 def _docx_blocks(parent: BaseOxmlElement, document: DocxDocument) -> Iterator[Paragraph | Table]:
     for child in parent.iterchildren():
         if child.tag.endswith("}p"):
-            yield Paragraph(child, document)  # type: ignore[arg-type]
+            yield Paragraph(child, document)
         elif child.tag.endswith("}tbl"):
-            yield Table(child, document)  # type: ignore[arg-type]
+            yield Table(child, document)
         elif child.tag.endswith("}sdt"):  # content controls: cover pages, tables of contents, template fields
             for content in child.iterchildren():
                 if content.tag.endswith("}sdtContent"):
@@ -168,8 +168,6 @@ def _extract_xlsx(body: bytes, out: _TextCollector) -> None:
     workbook = load_workbook(io.BytesIO(body), read_only=True, data_only=True)
     try:
         for sheet in workbook.worksheets:
-            if out.full:
-                return
             out.add(f"--- Sheet: {sheet.title} ---")
             for row in sheet.iter_rows(values_only=True):
                 if out.full:
