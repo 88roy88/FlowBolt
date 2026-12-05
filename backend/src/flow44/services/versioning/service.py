@@ -157,6 +157,11 @@ async def require_writable(project_id: str) -> None:
         pass
 
 
+async def require_clean(project_id: str) -> None:
+    async with _locked_workspace(project_id, [_not_busy, _not_detached, _not_dirty]):
+        pass
+
+
 async def begin_turn(project_id: str) -> datetime | None:
     async with _locked_workspace(project_id, [_not_busy, _not_detached, _not_dirty]):
         return await try_claim_run(project_id)
