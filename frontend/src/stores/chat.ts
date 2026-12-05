@@ -5,7 +5,7 @@ import { getChatSocket } from '../services/websocket';
 import { useSessionStore } from './session';
 import { fetchModels, fetchDefaultModel, fetchAgentEvents, updateProjectModel } from '../services/api';
 import { AttachmentTooLarge, dropAttachments, uploadPendingAttachment, type PendingAttachment } from '../services/attachmentUpload';
-import { attachmentKind, type AttachmentConfig } from '../utils/attachments';
+import { attachmentKind, isDocument, type AttachmentConfig } from '../utils/attachments';
 import i18n from 'i18next';
 import { createFixErrorHandler, createSendMessageHandler, finalizeHistoryReplayState, setReplayMode } from './chatHandlers';
 import { armTurn, handleVersionMessage, useVersionStore } from './version';
@@ -571,6 +571,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         localId: generateId(),
         name: file.name,
         kind,
+        isDocument: isDocument(file.name, config),
         previewUrl: kind === 'image' ? URL.createObjectURL(file) : null,
         status: 'uploading',
         progress: 0,
