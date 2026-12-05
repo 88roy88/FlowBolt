@@ -19,7 +19,13 @@ async def test_lists_a_source_only_while_its_module_exists(
     (workspace / DS_MODULE).unlink()
 
     assert listed == [
-        {"data_source_id": "12", "name": "Sales", "module_path": DS_MODULE, "package_updated_date": None, "params": []}
+        {
+            "data_source_id": "12",
+            "name": "Sales",
+            "module_path": DS_MODULE,
+            "package_updated_date": None,
+            "params": [],
+        }
     ]
     assert (await data_sources_client.get(data_sources_url)).json() == []
 

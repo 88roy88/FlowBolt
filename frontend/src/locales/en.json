@@ -126,8 +126,21 @@
     "ran": "Ran {{count}}×",
     "showCalls": "Show its recent runs",
     "noCalls": "No runs since the preview loaded",
+    "tabs": {
+      "label": "Data source details",
+      "package": "Info",
+      "runs": "Recent runs"
+    },
+    "info": {
+      "lastSynced": "Last synced",
+      "packageUpdated": "Package updated",
+      "unknown": "Unknown",
+      "updateAvailable": "Update available",
+      "params": "Quick parameters",
+      "noParams": "This data source takes no parameters",
+      "required": "Required"
+    },
     "selectForRuns": "Select a data source to see its recent runs",
-    "recentRuns": "Recent runs",
     "copy": "Copy parameters",
     "copyCut": "These params are too large to copy: they arrived cut short",
     "copyError": "Copy error",

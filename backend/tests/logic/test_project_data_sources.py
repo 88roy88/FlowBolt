@@ -135,7 +135,9 @@ def test_param_labels_fall_back_like_the_module_comments(quick_name: str | None,
     }
     ds = DataSourceContext(params_info={"parameters": [param]})
 
-    assert ds_logic.param_labels(ds) == [ds_logic.ParamLabel(cube_id="cube", name="raw_name", label=label)]
+    assert ds_logic.param_labels(ds) == [
+        ds_logic.ParamLabel(cube_id="cube", name="raw_name", label=label, type="string")
+    ]
 
 
 def test_param_labels_are_empty_for_unreadable_params_info() -> None:

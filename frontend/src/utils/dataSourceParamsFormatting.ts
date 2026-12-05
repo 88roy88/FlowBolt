@@ -15,7 +15,7 @@ interface ParamEntry {
 }
 
 /** Expects a body shaped `{ cube: { param: value } }`; any other, including a cut-off one, comes back raw. */
-export function describeParams(body: string | null, labels: ParamLabel[]): { entries: ParamEntry[] } | { raw: string } {
+export function describeParams(body: string | null, labels: Pick<ParamLabel, 'cube_id' | 'name' | 'label'>[]): { entries: ParamEntry[] } | { raw: string } {
   if (!body) return { entries: [] };
   let parsed: unknown;
   try {

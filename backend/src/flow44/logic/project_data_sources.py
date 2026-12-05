@@ -35,6 +35,9 @@ class ParamLabel(BaseModel):
     cube_id: str
     name: str
     label: str
+    type: str = ""
+    required: bool = False
+    description: str | None = None
 
 
 class DataSourceInUse(RuntimeError):
@@ -57,6 +60,9 @@ def param_labels(ds: DataSourceContext) -> list[ParamLabel]:
             cube_id=p.cube_id,
             name=p.name,
             label=(p.quick_info and p.quick_info.display_name) or p.display_name or p.name,
+            type=p.type,
+            required=p.is_required,
+            description=(p.quick_info and p.quick_info.description) or p.description,
         )
         for p in params
     ]
