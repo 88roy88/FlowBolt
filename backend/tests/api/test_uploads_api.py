@@ -188,3 +188,13 @@ def test_plain_text_uploads_are_not_flagged(storage: MagicMock) -> None:
     body = _post(b"hi", "notes.txt", "text/plain").json()
 
     assert (body["text_truncated"], body["no_text"]) == (False, False)
+
+
+def test_a_text_file_longer_than_the_model_limit_is_flagged(
+    storage: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("flow44.api.uploads.MAX_ATTACHMENT_TEXT_CHARS", 3)
+
+    assert _post(b"abcd", "long.txt", "text/plain").json()["text_truncated"] is True
+    # Four bytes, but only two characters, so it fits.
+    assert _post("éé".encode(), "short.txt", "text/plain").json()["text_truncated"] is False

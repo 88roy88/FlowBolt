@@ -34,10 +34,6 @@ export async function uploadPendingAttachment(
   update: (patch: Partial<PendingAttachment>) => void,
 ): Promise<void> {
   try {
-    // Documents are cut after extraction, so the server says whether they were.
-    if (pending.kind === 'text' && !pending.isDocument && (await file.text()).length > config.max_attachment_text_chars) {
-      update({ truncatedAt: config.max_attachment_text_chars });
-    }
     const limit = pending.kind === 'image' ? config.upload_max_image_bytes : config.upload_max_attachment_bytes;
     if (file.size > limit) {
       throw new AttachmentTooLarge(file.name, limit);

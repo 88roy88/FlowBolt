@@ -30,7 +30,7 @@ class UploadResponse(BaseModel):
     size_bytes: int
     width: int | None
     height: int | None
-    # Only documents have these: whether the extracted text was cut short, and whether there was any at all.
+    # Whether the model gets only part of the file's text, and, for documents, whether it had any text at all.
     text_truncated: bool = False
     no_text: bool = False
 
@@ -66,6 +66,13 @@ async def _extract_document(name: str, content_type: str, body: bytes) -> Extrac
         return await asyncio.to_thread(extract_text, content_type, body, MAX_ATTACHMENT_TEXT_CHARS)
     except DocumentExtractionError as exc:
         raise HTTPException(status_code=422, detail=f"Couldn't read text from {name}: {exc}") from exc
+
+
+def _text_is_truncated(body: bytes) -> bool:
+    # A UTF-8 character takes at least one byte, so a short body can't be over the limit.
+    if len(body) <= MAX_ATTACHMENT_TEXT_CHARS:
+        return False
+    return len(body.decode("utf-8", errors="replace")) > MAX_ATTACHMENT_TEXT_CHARS
 
 
 @router.post("/attachments")
@@ -113,6 +120,8 @@ async def post_attachment(
     if extracted is not None:
         response.text_truncated = extracted.truncated
         response.no_text = not extracted.text
+    elif kind == "text":
+        response.text_truncated = _text_is_truncated(body)
     return response
 
 

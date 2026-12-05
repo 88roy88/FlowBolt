@@ -125,8 +125,9 @@ describe('chat attachments', () => {
     expect(uploadAttachment).not.toHaveBeenCalled();
   });
 
-  it('flags a text file longer than the limit, and not a short one', async () => {
-    uploadAttachment.mockResolvedValue({ ...SHOT, id: 'up-2', name: 'notes.txt', content_type: 'text/plain' });
+  it('flags a text file the server says was cut, and not a short one', async () => {
+    uploadAttachment.mockImplementation((_projectId: string, _file: File, { name }: { name: string }) =>
+      Promise.resolve({ ...SHOT, id: name, name, content_type: 'text/csv', text_truncated: name === 'long.csv' }));
 
     useChatStore.getState().addAttachments([
       new File(['a,b,c,d,e,f'], 'long.csv', { type: 'text/csv' }),
