@@ -192,11 +192,11 @@ class S3Storage:
             Bucket=settings.S3_UPLOADS_BUCKET_NAME, Key=key, Body=body, ContentType=content_type
         )
 
-    async def put_extracted_text(self, key: str, text: str) -> None:
-        await self.put_upload(extracted_text_key(key), text.encode("utf-8"), "text/plain; charset=utf-8")
+    async def put_extracted_text_file(self, key: str, text: str) -> None:
+        await self.put_upload(extract_text_file_key(key), text.encode("utf-8"), "text/plain; charset=utf-8")
 
-    async def read_extracted_text(self, key: str) -> bytes | None:
-        return await self.read_upload(extracted_text_key(key))
+    async def read_extracted_text_file(self, key: str) -> bytes | None:
+        return await self.read_upload(extract_text_file_key(key))
 
     async def read_upload(self, key: str) -> bytes | None:
         try:
@@ -209,8 +209,7 @@ class S3Storage:
         return body
 
 
-def extracted_text_key(upload_key: str) -> str:
-    """Where the text extracted from a document upload lives; under the uploads prefix, so it's deleted with it."""
+def extract_text_file_key(upload_key: str) -> str:
     return f"{upload_key}.txt"
 
 

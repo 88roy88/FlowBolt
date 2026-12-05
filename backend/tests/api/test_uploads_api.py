@@ -152,7 +152,7 @@ def test_content_is_served_with_its_type_and_no_sniffing() -> None:
 
 
 def test_a_document_is_stored_with_its_extracted_text(storage: MagicMock) -> None:
-    storage.put_extracted_text = AsyncMock()
+    storage.put_extracted_text_file = AsyncMock()
     extracted = ExtractedText(text="Slide text", truncated=True)
 
     with patch("flow44.api.uploads.extract_text", return_value=extracted) as extract:
@@ -163,11 +163,11 @@ def test_a_document_is_stored_with_its_extracted_text(storage: MagicMock) -> Non
     assert body["content_type"] == PPTX_TYPE
     assert (body["text_truncated"], body["no_text"]) == (True, False)
     extract.assert_called_once()
-    storage.put_extracted_text.assert_awaited_once_with(storage.stored["key"], "Slide text")
+    storage.put_extracted_text_file.assert_awaited_once_with(storage.stored["key"], "Slide text")
 
 
 def test_a_document_without_text_is_flagged(storage: MagicMock) -> None:
-    storage.put_extracted_text = AsyncMock()
+    storage.put_extracted_text_file = AsyncMock()
 
     with patch("flow44.api.uploads.extract_text", return_value=ExtractedText(text="", truncated=False)):
         body = _post(b"scan", "scan.pdf", "application/pdf").json()

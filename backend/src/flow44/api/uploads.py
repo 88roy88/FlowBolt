@@ -112,7 +112,7 @@ async def post_attachment(
     upload.s3_key = upload_key(project.id, upload.id)
     await s3_storage.put_upload(upload.s3_key, body, content_type)
     if extracted is not None:
-        await s3_storage.put_extracted_text(upload.s3_key, extracted.text)
+        await s3_storage.put_extracted_text_file(upload.s3_key, extracted.text)
     upload = await save_upload(upload)
 
     log_bi_event("attachment_uploaded", content_type=content_type, size_bytes=upload.size_bytes)

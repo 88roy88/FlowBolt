@@ -92,7 +92,7 @@ def _attachment_as_content_block(upload: Upload, body: bytes | None) -> ContentB
 
 async def _read_for_model(upload: Upload) -> bytes | None:
     if is_document(upload.content_type):
-        return await s3_storage.read_extracted_text(upload.s3_key)
+        return await s3_storage.read_extracted_text_file(upload.s3_key)
     return await s3_storage.read_upload(upload.s3_key)
 
 
