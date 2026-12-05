@@ -6,7 +6,7 @@ import { MOCK_CLIENT_CONFIG, PROJECT_ID } from './mocks/data';
 const SALES = {
   data_source_id: '12', name: 'Sales', module_path: 'src/dataSources/Sales.ts',
   package_updated_date: '2024-02-11T00:00:00.000',
-  params: [{ cube_id: 'cube', name: 'region', label: 'Sales region' }],
+  params: [{ cube_id: 'cube', name: 'region', label: 'Sales region', type: 'string', required: true, description: 'Where to look' }],
 };
 const USERS = { data_source_id: '7', name: 'Users', module_path: 'src/dataSources/Users.ts', package_updated_date: null, params: [] };
 
@@ -35,9 +35,15 @@ test.use({
 
 async function openPanel(
   page: Page,
-  { usages = [] as { file: string; line: number }[], updates = [] as { data_source_id: string; updated_date: string }[] } = {},
+  {
+    usages = [] as { file: string; line: number }[],
+    updates = [] as { data_source_id: string; updated_date: string }[],
+    mockLogs = true,
+  } = {},
 ) {
   let sources = [SALES, USERS];
+  // Unmocked, the 401 on a log flush drops the app to the sign-in page.
+  if (mockLogs) await page.route('**/api/bi/events', (route) => route.fulfill({ json: { status: 'ok' } }));
   await page.route('**/api/preview/*/proxy/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: PREVIEW_HTML }),
   );
@@ -79,16 +85,40 @@ test.describe('Data Sources panel', () => {
     await expect(runs).toHaveCount(2);
     await expect(runs.first()).toContainText('Sales region"north"');
     await expect(runs.first()).toContainText('Succeeded');
+    await history.getByRole('tab', { name: 'Info' }).click();
+    await expect(runs).toHaveCount(0);
+    const param = history.getByTestId('data-source-param');
+    await expect(param).toContainText('Sales region');
+    await expect(param).toContainText('Required');
+    await expect(param).toContainText('Where to look');
+    await history.getByRole('tab', { name: /^Recent runs/ }).click();
     expect((await history.boundingBox())!.x).toBeGreaterThan((await rows.first().boundingBox())!.x);
 
     await rows.last().click();
-    await expect(history).toContainText('Users');
+    await expect(history.getByRole('tab', { name: 'Info' })).toHaveAttribute('aria-selected', 'true');
+    await expect(history.getByTestId('data-source-package-info')).toContainText('Last synced');
+    await expect(history.getByTestId('data-source-package-info')).toContainText('Unknown');
+    await expect(history.getByTestId('data-source-package-info')).toContainText('This data source takes no parameters');
+    await history.getByRole('tab', { name: /^Recent runs/ }).click();
     await expect(history).toContainText('No runs since the preview loaded');
     await rows.first().getByRole('button', { name: /Sales/ }).click();
     await expect(runs).toHaveCount(2);
 
     const tabs = page.getByRole('button', { name: /^(Data Sources|Server|Console)$/ });
     await expect(tabs.first()).toHaveText('Data Sources');
+  });
+
+  test('switches to the runs when the data source runs, even from the info tab', async ({ page }) => {
+    const { rows, preview } = await openPanel(page);
+    await rows.first().getByRole('button', { name: /Sales/ }).click();
+    const history = page.getByTestId('data-source-history');
+    await history.getByRole('tab', { name: 'Info' }).click();
+    await expect(history.getByTestId('data-source-package-info')).toBeVisible();
+
+    await preview.locator('#again').click();
+
+    await expect(history.getByTestId('data-source-run')).toHaveCount(2);
+    await expect(history.getByRole('tab', { name: /^Recent runs/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   test('links to the trace of a successful or failed run, only when it has a trace ID', async ({ page }) => {
@@ -411,6 +441,7 @@ test.describe('Data Sources panel', () => {
     const { rows } = await openPanel(page, {
       usages: [{ file: 'src/App.tsx', line: 3 }],
       updates: [{ data_source_id: '12', updated_date: '2024-03-01T00:00:00.000' }],
+      mockLogs: false,
     });
     await expect(rows.first().getByTestId('data-source-update-dot')).toBeVisible();
 
