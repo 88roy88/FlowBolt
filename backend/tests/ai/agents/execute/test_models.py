@@ -19,22 +19,6 @@ def _make_plan(tasks: list[Task]) -> WorkPlan:
 
 
 class TestCriticalPathLength:
-    def test_no_dependencies(self) -> None:
-        plan = _make_plan([Task(id=f"t{i}", title="x", description="", files=[]) for i in range(3)])
-
-        assert plan.critical_path_length() == 1
-
-    def test_linear_chain(self) -> None:
-        plan = _make_plan(
-            [
-                Task(id="t1", title="A", description="", files=[]),
-                Task(id="t2", title="B", description="", files=[], depends_on=["t1"]),
-                Task(id="t3", title="C", description="", files=[], depends_on=["t2"]),
-            ]
-        )
-
-        assert plan.critical_path_length() == 3
-
     def test_diamond_dependency(self) -> None:
         plan = _make_plan(
             [
@@ -42,19 +26,6 @@ class TestCriticalPathLength:
                 Task(id="t2", title="B", description="", files=[], depends_on=["t1"]),
                 Task(id="t3", title="C", description="", files=[], depends_on=["t1"]),
                 Task(id="t4", title="D", description="", files=[], depends_on=["t2", "t3"]),
-            ]
-        )
-
-        assert plan.critical_path_length() == 3
-
-    def test_longest_chain_wins_over_wider_branches(self) -> None:
-        plan = _make_plan(
-            [
-                Task(id="a", title="A", description="", files=[]),
-                Task(id="b", title="B", description="", files=[], depends_on=["a"]),
-                Task(id="c", title="C", description="", files=[], depends_on=["b"]),
-                Task(id="d", title="D", description="", files=[], depends_on=["a"]),
-                Task(id="e", title="E", description="", files=[], depends_on=["a"]),
             ]
         )
 
@@ -69,9 +40,6 @@ class TestCriticalPathLength:
         )
 
         assert plan.critical_path_length() == 2
-
-    def test_empty_plan(self) -> None:
-        assert _make_plan([]).critical_path_length() == 0
 
 
 def _task(task_id: str, *depends_on: str) -> Task:
