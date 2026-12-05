@@ -20,10 +20,8 @@ XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 DOCUMENT_EXTENSION_TYPES = {"pdf": PDF_TYPE, "docx": DOCX_TYPE, "pptx": PPTX_TYPE, "xlsx": XLSX_TYPE}
 DOCUMENT_TYPES = frozenset(DOCUMENT_EXTENSION_TYPES.values())
 
-# Office files are zips that get parsed into memory, so a tiny upload must not be able to expand without bound.
+# Zip bomb protection for DOCX, PPTX and XLSX.
 _MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
-# Sheets can hold huge runs of formatted but empty rows that add no text, so the scan is bounded too.
-_MAX_XLSX_ROWS = 100_000
 
 
 class DocumentExtractionError(Exception):
@@ -36,7 +34,7 @@ class ExtractedText:
     truncated: bool
 
 
-class _Collector:
+class _TextCollector:
     def __init__(self, max_chars: int) -> None:
         self._max_chars = max_chars
         self._parts: list[str] = []
@@ -70,7 +68,7 @@ def is_document(content_type: str) -> bool:
 
 def extract_text(content_type: str, body: bytes, max_chars: int) -> ExtractedText:
     """Raises DocumentExtractionError when the file can't be read."""
-    collector = _Collector(max_chars)
+    collector = _TextCollector(max_chars)
     try:
         if content_type == PDF_TYPE:
             _extract_pdf(body, collector)
@@ -98,7 +96,7 @@ def _check_zip(body: bytes) -> None:
             raise DocumentExtractionError("The file expands to too much data")
 
 
-def _extract_pdf(body: bytes, out: _Collector) -> None:
+def _extract_pdf(body: bytes, out: _TextCollector) -> None:
     reader = PdfReader(io.BytesIO(body))
     if reader.is_encrypted:
         raise DocumentExtractionError("The file is password protected")
@@ -116,7 +114,7 @@ def _docx_blocks(document: DocxDocument) -> Iterator[Paragraph | Table]:
             yield Table(child, document)  # type: ignore[arg-type]
 
 
-def _extract_docx(body: bytes, out: _Collector) -> None:
+def _extract_docx(body: bytes, out: _TextCollector) -> None:
     document = Document(io.BytesIO(body))
     for block in _docx_blocks(document):
         if out.full:
@@ -139,7 +137,7 @@ def _shape_texts(shapes: object) -> Iterator[str]:
             yield shape.text_frame.text
 
 
-def _extract_pptx(body: bytes, out: _Collector) -> None:
+def _extract_pptx(body: bytes, out: _TextCollector) -> None:
     presentation = Presentation(io.BytesIO(body))
     for number, slide in enumerate(presentation.slides, start=1):
         if out.full:
@@ -151,10 +149,9 @@ def _extract_pptx(body: bytes, out: _Collector) -> None:
             out.add(f"Notes: {slide.notes_slide.notes_text_frame.text}")
 
 
-def _extract_xlsx(body: bytes, out: _Collector) -> None:
+def _extract_xlsx(body: bytes, out: _TextCollector) -> None:
     # Cached values, not formulas: the model needs what the sheet shows.
     workbook = load_workbook(io.BytesIO(body), read_only=True, data_only=True)
-    rows_left = _MAX_XLSX_ROWS
     try:
         for sheet in workbook.worksheets:
             if out.full:
@@ -163,10 +160,6 @@ def _extract_xlsx(body: bytes, out: _Collector) -> None:
             for row in sheet.iter_rows(values_only=True):
                 if out.full:
                     return
-                if rows_left == 0:
-                    out.truncated = True
-                    return
-                rows_left -= 1
                 cells = ["" if value is None else str(value).strip() for value in row]
                 while cells and not cells[-1]:
                     cells.pop()

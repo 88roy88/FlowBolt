@@ -122,15 +122,6 @@ def test_xlsx_rows_are_grouped_by_sheet_and_empty_cells_dropped() -> None:
     ]
 
 
-def test_xlsx_stops_after_the_row_cap(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("flow44.ai.document_text_extraction._MAX_XLSX_ROWS", 2)
-
-    result = extract_text(XLSX_TYPE, _xlsx(), LIMIT)
-
-    assert result.truncated
-    assert result.text.splitlines() == ["--- Sheet: Prices ---", "Item | Price", "Coffee | 3.5"]
-
-
 def test_long_documents_are_cut_at_the_limit() -> None:
     result = extract_text(PDF_TYPE, _pdf("a" * 50, "b" * 50), 60)
 

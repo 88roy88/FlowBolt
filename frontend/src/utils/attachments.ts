@@ -22,7 +22,6 @@ function extensionOf(name: string): string {
   return name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
 }
 
-/** PDFs, DOCX and PPTX: the model gets their extracted text, not their design. */
 export function isDocument(name: string, config: Pick<AttachmentConfig, 'attachment_document_extensions'>): boolean {
   return config.attachment_document_extensions.includes(extensionOf(name));
 }

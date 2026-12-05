@@ -17,7 +17,6 @@ export interface ChatAttachment {
   content_type: string;
   width?: number | null;
   height?: number | null;
-  // Set on documents (PDF, DOCX, PPTX) by the upload response.
   text_truncated?: boolean;
   no_text?: boolean;
 }
