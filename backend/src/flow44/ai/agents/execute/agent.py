@@ -19,7 +19,7 @@ from flow44.ai.core.flow import Flow
 from flow44.ai.core.messages import Message
 from flow44.ai.core.opik_utils import create_span, error_info, record_span_error
 from flow44.ai.core.provider import complete_chat, complete_chat_with_tools, stream_chat
-from flow44.ai.core.tools import ToolSchema
+from flow44.ai.core.tools import tool
 from flow44.ai.file_safety import (
     FileSafetyError,
     format_rejection_feedback,
@@ -38,19 +38,15 @@ MAX_FIX_ATTEMPTS = 10
 
 APP_ENTRY_PATH = "src/App.tsx"
 
-WRITE_FILE_TOOL_NAME = "write_file"
-WRITE_FILE_TOOL = ToolSchema(
-    name=WRITE_FILE_TOOL_NAME,
-    description="Write one file of the task to the project. Call it once for each file, with its complete content.",
-    input_schema={
-        "type": "object",
-        "properties": {
-            "path": {"type": "string", "description": "File path relative to the project root, e.g. src/App.tsx"},
-            "content": {"type": "string", "description": "The complete file content"},
-        },
-        "required": ["path", "content"],
-    },
-).to_litellm_dict()
+
+@tool
+async def write_file(path: str, content: str) -> None:
+    """Write one file of the task to the project. Call it once for each file, with its complete content."""
+
+
+# Codegen only sends this schema: the files are read from the calls' arguments, the tool itself never runs.
+WRITE_FILE_TOOL_NAME = write_file.schema.name
+WRITE_FILE_TOOL = write_file.schema.to_litellm_dict()
 
 
 def _files_from_tool_calls(response: Any, task_id: str) -> list[tuple[str, str]]:
