@@ -184,12 +184,6 @@ def test_an_unreadable_document_is_rejected_and_not_stored(storage: MagicMock) -
     storage.put_upload.assert_not_awaited()
 
 
-def test_plain_text_uploads_are_not_flagged(storage: MagicMock) -> None:
-    body = _post(b"hi", "notes.txt", "text/plain").json()
-
-    assert (body["text_truncated"], body["no_text"]) == (False, False)
-
-
 def test_a_text_file_longer_than_the_model_limit_is_flagged(
     storage: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

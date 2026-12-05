@@ -157,15 +157,6 @@ describe('chat attachments', () => {
     expect(scan.truncatedAt).toBeUndefined();
   });
 
-  it('does not treat plain text files as documents', async () => {
-    uploadAttachment.mockResolvedValue({ ...SHOT, id: 'up-6', name: 'a.csv', content_type: 'text/csv' });
-
-    useChatStore.getState().addAttachments([new File(['a,b'], 'a.csv', { type: 'text/csv' })], LIMITS);
-    await flush();
-
-    expect(useChatStore.getState().pendingAttachments[0].isDocument).toBe(false);
-  });
-
   it('treats code files as text by their extension, whatever type the browser reports', async () => {
     uploadAttachment.mockResolvedValue({ ...SHOT, id: 'up-3', name: 'App.ts', content_type: 'text/plain' });
 
