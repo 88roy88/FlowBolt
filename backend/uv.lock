@@ -609,7 +609,7 @@ requires-dist = [
     { name = "greenlet", specifier = ">=3.3.2" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "jinja2", specifier = ">=3.1.0" },
-    { name = "litellm", specifier = ">=1.55.10" },
+    { name = "litellm", specifier = ">=1.94.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "opik", specifier = ">=2.1.32" },
     { name = "pillow", specifier = ">=13.0.0" },
