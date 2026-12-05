@@ -169,6 +169,9 @@ export interface ParamLabel {
   cube_id: string;
   name: string;
   label: string;
+  type: string;
+  required: boolean;
+  description: string | null;
 }
 
 export interface DataSourceUpdate {
