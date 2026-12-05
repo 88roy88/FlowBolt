@@ -46,7 +46,7 @@ def _resolve_content_type(header: str | None, name: str) -> str:
     if not content_type or content_type == "application/octet-stream":
         content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
     extension = name.rsplit(".", maxsplit=1)[-1].lower() if "." in name else ""
-    if extension in DOCUMENT_EXTENSION_TYPES and not is_document(content_type):
+    if extension in DOCUMENT_EXTENSION_TYPES:
         return DOCUMENT_EXTENSION_TYPES[extension]
     if extension in TEXT_EXTENSIONS and attachment_kind(content_type) != "text":
         return "text/plain"
