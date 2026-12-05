@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from flow44.api.deps import UserDep
 from flow44.ai.attachments import IMAGE_TYPES, MAX_ATTACHMENT_TEXT_CHARS, MAX_ATTACHMENTS_PER_MESSAGE, TEXT_EXTENSIONS
+from flow44.ai.document_text_extraction import DOCUMENT_EXTENSION_TYPES
 from flow44.config import settings
 from flow44.feature_flags import get_enabled_flags
 from flow44.logic.publish_form import PublishFormConfig, get_publish_form_config
@@ -21,6 +22,7 @@ class ClientConfig(BaseModel):
     max_attachment_text_chars: int
     attachment_image_types: list[str]
     attachment_text_extensions: list[str]
+    attachment_document_extensions: list[str]
     publish_form: PublishFormConfig
     features: list[str]
 
@@ -36,6 +38,7 @@ async def client_config(user_id: UserDep) -> ClientConfig:
         max_attachment_text_chars=MAX_ATTACHMENT_TEXT_CHARS,
         attachment_image_types=sorted(IMAGE_TYPES),
         attachment_text_extensions=sorted(TEXT_EXTENSIONS),
+        attachment_document_extensions=sorted(DOCUMENT_EXTENSION_TYPES),
         publish_form=get_publish_form_config(),
         features=sorted(await get_enabled_flags(user_id)),
     )

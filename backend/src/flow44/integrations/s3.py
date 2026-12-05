@@ -192,6 +192,12 @@ class S3Storage:
             Bucket=settings.S3_UPLOADS_BUCKET_NAME, Key=key, Body=body, ContentType=content_type
         )
 
+    async def put_extracted_text_file(self, key: str, text: str) -> None:
+        await self.put_upload(extract_text_file_key(key), text.encode("utf-8"), "text/plain; charset=utf-8")
+
+    async def read_extracted_text_file(self, key: str) -> bytes | None:
+        return await self.read_upload(extract_text_file_key(key))
+
     async def read_upload(self, key: str) -> bytes | None:
         try:
             response = await self.client.get_object(Bucket=settings.S3_UPLOADS_BUCKET_NAME, Key=key)
@@ -201,6 +207,10 @@ class S3Storage:
             raise
         body: bytes = await response["Body"].read()
         return body
+
+
+def extract_text_file_key(upload_key: str) -> str:
+    return f"{upload_key}.txt"
 
 
 def uploads_prefix(project_id: str) -> str:
