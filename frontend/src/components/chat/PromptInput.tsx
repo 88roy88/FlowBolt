@@ -1,19 +1,21 @@
 import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useChatStore } from '../../stores/chat';
+import { getCurrentModel, useChatStore } from '../../stores/chat';
 import { isAwaitingPlanApproval, isAwaitingInterview } from '../../stores/chatAgentState';
 import { useSessionStore } from '../../stores/session';
 import { LOCK_MESSAGES, useWorkspaceLock } from '../../stores/workspaceLock';
-import { ArrowUp, CirclePlus, Loader2, Square, SquareDashedMousePointer, X } from 'lucide-react';
+import { ArrowUp, CirclePlus, Loader2, Paperclip, Square, SquareDashedMousePointer, X } from 'lucide-react';
 import { DataSourceSelector } from './DataSourceSelector';
 import { QueuedMessages } from './QueuedMessages';
 import { ModelSelector } from './ModelSelector';
+import { PendingAttachments } from './PendingAttachments';
 import { ModeSelector } from './ModeSelector';
 import { MessageLengthHint } from './MessageLengthHint';
 import { useClientConfig, useFeatureFlag } from '../../hooks/useClientConfig';
 import { Badge } from '../ui/badge';
-import { startProjectFromPrompt } from '../../utils/newProject';
+import { openNewProject, startProjectFromPrompt } from '../../utils/newProject';
 import { elementLabel, elementTooltip } from '../../utils/selectedElement';
+import { attachmentAccept } from '../../utils/attachments';
 import type { AgentPhase } from '../../types';
 
 const PHASE_LABEL_KEYS: Partial<Record<AgentPhase, string>> = {
@@ -30,7 +32,9 @@ export function PromptInput() {
   const { t } = useTranslation();
   const [focused, setFocused] = useState(false);
   const [showDsSelector, setShowDsSelector] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const sendMessage = useChatStore((s) => s.sendMessage);
   const queueMessage = useChatStore((s) => s.queueMessage);
   const abortTurn = useChatStore((s) => s.abortTurn);
@@ -44,11 +48,15 @@ export function PromptInput() {
   const removeDataSource = useChatStore((s) => s.removeDataSource);
   const selectedElements = useChatStore((s) => s.selectedElements);
   const removeSelectedElement = useChatStore((s) => s.removeSelectedElement);
+  const addAttachments = useChatStore((s) => s.addAttachments);
+  const attachmentsSettled = useChatStore((s) => s.pendingAttachments.every((a) => a.status === 'ready'));
+  const modelReadsImages = useChatStore((s) => getCurrentModel(s)?.supports_vision !== false);
   const projectId = useSessionStore((s) => s.projectId);
   const isCreating = useSessionStore((s) => s.isCreating);
   const canCreate = useSessionStore((s) => !!(s.userStatus?.is_platform_user || s.userStatus?.is_admin));
   const { lock, agentBusy } = useWorkspaceLock();
-  const maxChars = useClientConfig()?.chat_message_max_chars ?? null;
+  const clientConfig = useClientConfig();
+  const maxChars = clientConfig?.chat_message_max_chars ?? null;
   const showModelSelector = useFeatureFlag('model_selector');
   const length = value.trim().length;
   const tooLong = maxChars !== null && length > maxChars;
@@ -65,7 +73,7 @@ export function PromptInput() {
 
   const handleSubmit = () => {
     const trimmed = value.trim();
-    if (!trimmed || inputBlocked || tooLong) return;
+    if (!trimmed || inputBlocked || tooLong || !attachmentsSettled) return;
     if (projectId && agentBusy) queueMessage(trimmed);
     else if (projectId) sendMessage(trimmed);
     else if (startsProject) void startProjectFromPrompt(trimmed);
@@ -80,7 +88,36 @@ export function PromptInput() {
 
   const disabled = inputBlocked || (!projectId && !startsProject);
   const canStop = agentBusy && !awaitingPlan && !awaitingInterview && !!projectId;
-  const canSend = length > 0 && !disabled && !tooLong;
+  const canSend = length > 0 && !disabled && !tooLong && attachmentsSettled;
+  const canAttach = !disabled && !!clientConfig;
+
+  const attach = async (files: FileList | File[] | null | undefined) => {
+    const list = Array.from(files ?? []);
+    if (list.length === 0 || !canAttach) return;
+    // Uploads belong to a project, so attaching on the home page creates one first.
+    if (!projectId && !(await openNewProject())) return;
+    addAttachments(list, clientConfig);
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    if (e.clipboardData.files.length === 0 || !canAttach) return;
+    e.preventDefault();
+    void attach(e.clipboardData.files);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    if (!canAttach || !e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    setDragging(true);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    setDragging(false);
+    if (!canAttach || e.dataTransfer.files.length === 0) return;
+    e.preventDefault();
+    void attach(e.dataTransfer.files);
+  };
   const dsOpen = showDsSelector && !disabled;
 
   // Global keyboard shortcut: Cmd+K to focus chat
@@ -132,12 +169,26 @@ export function PromptInput() {
       <QueuedMessages />
 
       <div
-        className={`flex flex-col gap-2 bg-surface rounded-2xl p-2.5 transition-all duration-200 ${
-          focused && !disabled
+        onDragOver={handleDragOver}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+        onDrop={handleDrop}
+        data-testid="prompt-box"
+        className={`relative flex flex-col gap-2 bg-surface rounded-2xl p-2.5 transition-all duration-200 ${
+          dragging
+            ? 'border border-dashed border-primary bg-primary/5'
+            : focused && !disabled
             ? 'border border-primary/60 shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_8%,transparent),0_2px_8px_color-mix(in_srgb,var(--primary)_6%,transparent)]'
             : 'border border-border shadow-[var(--shadow-md)]'
         }`}
       >
+        {dragging && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl text-sm text-primary">
+            {t('chat.attachment.dropHere')}
+          </div>
+        )}
+
+        <PendingAttachments />
+
         {/* Selected element and data source badges */}
         {((!dsOpen && selectedDataSources.length > 0) || selectedElements.length > 0) && (
           <div className="flex flex-wrap gap-1.5 px-1">
@@ -174,6 +225,7 @@ export function PromptInput() {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           placeholder={placeholder}
@@ -203,6 +255,32 @@ export function PromptInput() {
                 </span>
               )}
             </button>
+          )}
+
+          {(projectId || startsProject) && (
+            <>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={!canAttach}
+                className="w-7 h-7 flex items-center justify-center rounded-full shrink-0 text-muted-foreground transition-colors enabled:hover:bg-muted/50 disabled:opacity-40 disabled:cursor-default"
+                title={modelReadsImages ? t('chat.attachment.attach') : t('chat.attachment.attachNoVision')}
+                data-testid="attach-button"
+              >
+                <Paperclip size={17} />
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={clientConfig ? attachmentAccept(clientConfig) : undefined}
+                className="hidden"
+                data-testid="attachment-input"
+                onChange={(e) => {
+                  void attach(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+            </>
           )}
 
           <div className="flex items-center gap-1 ms-auto min-w-0">
