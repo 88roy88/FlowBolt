@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from flow44.ai.document_extraction import PPTX_TYPE, DocumentExtractionError, ExtractedText
+from flow44.ai.document_text_extraction import PPTX_TYPE, DocumentExtractionError, ExtractedText
 from flow44.api.deps import get_project
 from flow44.config import settings
 from flow44.db.uploads import Upload, UploadKind

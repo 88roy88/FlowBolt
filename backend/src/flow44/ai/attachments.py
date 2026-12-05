@@ -9,7 +9,7 @@ from PIL import ExifTags, Image, ImageOps
 
 from flow44.ai.core.messages import ContentBlock, ImageContent, TextContent
 from flow44.ai.core.provider import supports_vision
-from flow44.ai.document_extraction import DOCUMENT_TYPES, is_document
+from flow44.ai.document_text_extraction import DOCUMENT_TYPES, is_document
 from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole
 from flow44.db.uploads import Upload, get_uploads
@@ -38,7 +38,6 @@ AttachmentKind = Literal["image", "text"]
 def attachment_kind(content_type: str) -> AttachmentKind | None:
     if content_type in IMAGE_TYPES:
         return "image"
-    # Documents reach the model as the text extracted at upload time, so they count as text.
     if content_type in _TEXT_TYPES or content_type in DOCUMENT_TYPES:
         return "text"
     return None

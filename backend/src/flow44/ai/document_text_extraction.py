@@ -1,8 +1,3 @@
-"""Text extraction for PDF, DOCX, PPTX and XLSX attachments.
-
-Extraction is CPU-heavy, so it runs once at upload time; the text is stored next to the original file.
-"""
-
 import io
 import zipfile
 from collections.abc import Iterator

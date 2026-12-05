@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from flow44.ai.attachments import IMAGE_TYPES, MAX_ATTACHMENT_TEXT_CHARS, MAX_ATTACHMENTS_PER_MESSAGE, TEXT_EXTENSIONS
-from flow44.ai.document_extraction import DOCUMENT_EXTENSION_TYPES
+from flow44.ai.document_text_extraction import DOCUMENT_EXTENSION_TYPES
 from flow44.config import settings
 from flow44.logic.publish_form import PublishFormConfig, get_publish_form_config
 

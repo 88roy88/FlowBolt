@@ -6,7 +6,7 @@ from openpyxl import Workbook
 from pptx import Presentation
 from pptx.util import Inches
 
-from flow44.ai.document_extraction import (
+from flow44.ai.document_text_extraction import (
     DOCX_TYPE,
     PDF_TYPE,
     PPTX_TYPE,
@@ -123,7 +123,7 @@ def test_xlsx_rows_are_grouped_by_sheet_and_empty_cells_dropped() -> None:
 
 
 def test_xlsx_stops_after_the_row_cap(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("flow44.ai.document_extraction._MAX_XLSX_ROWS", 2)
+    monkeypatch.setattr("flow44.ai.document_text_extraction._MAX_XLSX_ROWS", 2)
 
     result = extract_text(XLSX_TYPE, _xlsx(), LIMIT)
 

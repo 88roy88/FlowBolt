@@ -7,7 +7,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from flow44.ai.attachments import MAX_ATTACHMENT_TEXT_CHARS, TEXT_EXTENSIONS, attachment_kind, image_size
-from flow44.ai.document_extraction import (
+from flow44.ai.document_text_extraction import (
     DOCUMENT_EXTENSION_TYPES,
     DocumentExtractionError,
     ExtractedText,
