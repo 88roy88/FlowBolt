@@ -1,4 +1,4 @@
-"""Tests for WorkPlan dependency resolution."""
+"""Tests for WorkPlan dependency analysis."""
 
 from __future__ import annotations
 
@@ -16,23 +16,13 @@ def _make_plan(tasks: list[Task]) -> WorkPlan:
     )
 
 
-class TestExecutionLayers:
+class TestCriticalPathLength:
     def test_no_dependencies(self) -> None:
-        """All tasks with no deps should run in a single layer."""
-        plan = _make_plan(
-            [
-                Task(id="t1", title="A", description="", files=[]),
-                Task(id="t2", title="B", description="", files=[]),
-                Task(id="t3", title="C", description="", files=[]),
-            ]
-        )
+        plan = _make_plan([Task(id=f"t{i}", title="x", description="", files=[]) for i in range(3)])
 
-        layers = plan.execution_layers()
-        assert len(layers) == 1
-        assert len(layers[0]) == 3
+        assert plan.critical_path_length() == 1
 
     def test_linear_chain(self) -> None:
-        """A → B → C should produce 3 layers of 1 task each."""
         plan = _make_plan(
             [
                 Task(id="t1", title="A", description="", files=[]),
@@ -41,14 +31,9 @@ class TestExecutionLayers:
             ]
         )
 
-        layers = plan.execution_layers()
-        assert len(layers) == 3
-        assert layers[0][0].id == "t1"
-        assert layers[1][0].id == "t2"
-        assert layers[2][0].id == "t3"
+        assert plan.critical_path_length() == 3
 
     def test_diamond_dependency(self) -> None:
-        """Diamond: A → (B, C) → D. B and C should be in the same layer."""
         plan = _make_plan(
             [
                 Task(id="t1", title="A", description="", files=[]),
@@ -58,15 +43,22 @@ class TestExecutionLayers:
             ]
         )
 
-        layers = plan.execution_layers()
-        assert len(layers) == 3
-        assert layers[0][0].id == "t1"
-        layer2_ids = {t.id for t in layers[1]}
-        assert layer2_ids == {"t2", "t3"}
-        assert layers[2][0].id == "t4"
+        assert plan.critical_path_length() == 3
 
-    def test_circular_dependency_fallback(self) -> None:
-        """Circular deps should not infinite loop — remaining tasks dumped in last layer."""
+    def test_longest_chain_wins_over_wider_branches(self) -> None:
+        plan = _make_plan(
+            [
+                Task(id="a", title="A", description="", files=[]),
+                Task(id="b", title="B", description="", files=[], depends_on=["a"]),
+                Task(id="c", title="C", description="", files=[], depends_on=["b"]),
+                Task(id="d", title="D", description="", files=[], depends_on=["a"]),
+                Task(id="e", title="E", description="", files=[], depends_on=["a"]),
+            ]
+        )
+
+        assert plan.critical_path_length() == 3
+
+    def test_circular_dependency_terminates(self) -> None:
         plan = _make_plan(
             [
                 Task(id="t1", title="A", description="", files=[], depends_on=["t2"]),
@@ -74,48 +66,7 @@ class TestExecutionLayers:
             ]
         )
 
-        layers = plan.execution_layers()
-        # Both tasks end up in a single fallback layer
-        assert len(layers) == 1
-        assert len(layers[0]) == 2
+        assert plan.critical_path_length() == 2
 
     def test_empty_plan(self) -> None:
-        plan = _make_plan([])
-        layers = plan.execution_layers()
-        assert layers == []
-
-    def test_single_task(self) -> None:
-        plan = _make_plan(
-            [
-                Task(id="t1", title="A", description="", files=["src/App.tsx"]),
-            ]
-        )
-
-        layers = plan.execution_layers()
-        assert len(layers) == 1
-        assert layers[0][0].files == ["src/App.tsx"]
-
-    def test_typical_project_structure(self) -> None:
-        """Realistic: types → hooks + components → App integration."""
-        plan = _make_plan(
-            [
-                Task(id="types", title="Types", description="", files=["src/types.ts"]),
-                Task(id="hooks", title="Hooks", description="", files=["src/hooks.ts"], depends_on=["types"]),
-                Task(id="header", title="Header", description="", files=["src/Header.tsx"], depends_on=["types"]),
-                Task(id="sidebar", title="Sidebar", description="", files=["src/Sidebar.tsx"], depends_on=["types"]),
-                Task(
-                    id="app",
-                    title="App",
-                    description="",
-                    files=["src/App.tsx"],
-                    depends_on=["hooks", "header", "sidebar"],
-                ),
-            ]
-        )
-
-        layers = plan.execution_layers()
-        assert len(layers) == 3
-        assert layers[0][0].id == "types"
-        layer2_ids = {t.id for t in layers[1]}
-        assert layer2_ids == {"hooks", "header", "sidebar"}
-        assert layers[2][0].id == "app"
+        assert _make_plan([]).critical_path_length() == 0

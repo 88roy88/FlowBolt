@@ -8,7 +8,7 @@ from opik import opik_context, track
 
 from flow44.ai.agents._base import BaseAgent
 from flow44.ai.agents.execute.execution_state import ExecutionState
-from flow44.ai.agents.execute.models import Task, WorkPlan
+from flow44.ai.agents.execute.models import Task, WorkPlan, run_tasks_by_dependency
 from flow44.ai.agents.execute.prompts import (
     SUMMARY_PROMPT,
     render_codegen,
@@ -151,7 +151,7 @@ class ExecuteAgent(BaseAgent):
             input={"tasks": [t.title for t in state.build_state.work_plan.tasks]},
             metadata={
                 "total_tasks": len(state.build_state.work_plan.tasks),
-                "execution_layers": len(state.build_state.work_plan.execution_layers()),
+                "critical_path_length": state.build_state.work_plan.critical_path_length(),
             },
         )
 
@@ -161,8 +161,10 @@ class ExecuteAgent(BaseAgent):
             state.build_state.completed_files = dict(state.build_state.generated_data_source_files)
             state.build_state.task_files = {}
 
-            for layer in state.build_state.work_plan.execution_layers():
-                await asyncio.gather(*[self._execute_task(t, state) for t in layer])
+            await run_tasks_by_dependency(
+                state.build_state.work_plan.tasks,
+                lambda task: self._execute_task(task, state),
+            )
         except Exception as exc:
             record_span_error(exc)
             raise
