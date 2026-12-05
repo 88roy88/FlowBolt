@@ -98,6 +98,23 @@
     }
   }
 
+  function isQueryError(value) {
+    return (
+      !!value && typeof value === 'object' && !Array.isArray(value) &&
+      ('errorType' in value || 'errorEnrichment' in value)
+    );
+  }
+
+  function summarizeQueries(body) {
+    var data = body && body.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    return Object.keys(data).map(function (query) {
+      var rows = data[query];
+      if (isQueryError(rows)) return { query: query, rows: 0, error: JSON.stringify(rows) };
+      return { query: query, rows: Array.isArray(rows) ? rows.length : rows == null ? 0 : 1 };
+    });
+  }
+
   function trackDataSourceCalls() {
     if (window.parent === window || typeof window.fetch !== 'function') return;
     var originalFetch = window.fetch;
@@ -120,16 +137,40 @@
         params: typeof body === 'string' ? clip(body, MAX_PARAMS_CHARS) : null,
         paramsCut: typeof body === 'string' && body.length > MAX_PARAMS_CHARS,
       });
-      function end(result) {
-        send({ type: 'data-source-call', phase: 'end', callId: callId, dataSourceId: dataSourceId, result: result });
+      function report(phase, details) {
+        details.type = 'data-source-call';
+        details.phase = phase;
+        details.callId = callId;
+        details.dataSourceId = dataSourceId;
+        send(details);
+      }
+      function reportError(text) {
+        report('details', { error: text });
+      }
+      function reportDetails(response) {
+        try {
+          var copy = response.clone();
+          var read = response.ok
+            ? copy.json().then(function (responseBody) {
+                var rows = summarizeQueries(responseBody);
+                if (rows) report('details', { rows: rows });
+              })
+            : copy.text().then(reportError);
+          read.catch(function () {});
+        } catch (e) {
+          /* reporting must never affect the request */
+        }
       }
       return request.then(
         function (response) {
-          end(response.ok ? 'ok' : 'error');
+          report('end', { result: response.ok ? 'ok' : 'error', status: response.status });
+          reportDetails(response);
           return response;
         },
         function (error) {
-          end(error && error.name === 'AbortError' ? 'aborted' : 'error');
+          var aborted = !!error && error.name === 'AbortError';
+          report('end', { result: aborted ? 'aborted' : 'error' });
+          if (!aborted) reportError(String((error && error.message) || error));
           throw error;
         },
       );
