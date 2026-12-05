@@ -19,6 +19,8 @@ export interface DataSourceCall {
   status: number | null;
   rows: QueryRows[] | null;
   error: string | null;
+  /** Of a successful run; a failed one has it in its error. */
+  traceId: string | null;
 }
 
 interface DataSourceActivity {
@@ -34,7 +36,7 @@ interface DataSourceActivityState {
   byId: Record<string, DataSourceActivity>;
   startCall: (dataSourceId: string, callId: string, params: string | null, paramsCut?: boolean) => void;
   endCall: (dataSourceId: string, callId: string, result: CallResult, status?: number | null) => void;
-  addDetails: (dataSourceId: string, callId: string, details: Partial<Pick<DataSourceCall, 'rows' | 'error'>>) => void;
+  addDetails: (dataSourceId: string, callId: string, details: Partial<Pick<DataSourceCall, 'rows' | 'error' | 'traceId'>>) => void;
   clearRunning: () => void;
   reset: () => void;
 }
@@ -51,6 +53,7 @@ export const useDataSourceActivityStore = create<DataSourceActivityState>((set) 
       const activity = state.byId[dataSourceId] ?? IDLE;
       const call: DataSourceCall = {
         id: callId, startedAt: Date.now(), params, paramsCut, result: 'running', status: null, rows: null, error: null,
+        traceId: null,
       };
       return {
         byId: {
@@ -132,7 +135,7 @@ export function handleDataSourceMessage(data: Record<string, unknown>): boolean 
     return true;
   }
   if (data.type !== 'data-source-call') return false;
-  const { dataSourceId, callId, phase, params, paramsCut, result, status, rows, error } = data;
+  const { dataSourceId, callId, phase, params, paramsCut, result, status, rows, error, traceId } = data;
   if (typeof dataSourceId !== 'string' || typeof callId !== 'string') return true;
   if (phase === 'start') {
     store.startCall(dataSourceId, callId, typeof params === 'string' ? params : null, paramsCut === true);
@@ -140,6 +143,7 @@ export function handleDataSourceMessage(data: Record<string, unknown>): boolean 
     store.endCall(dataSourceId, callId, result as CallResult, typeof status === 'number' ? status : null);
   } else if (phase === 'details' && Array.isArray(rows) && rows.every(isQueryRows)) {
     store.addDetails(dataSourceId, callId, {
+      traceId: typeof traceId === 'string' ? traceId : null,
       rows: rows.map(({ query, rows: count, error: queryError }) => ({
         query,
         rows: count,

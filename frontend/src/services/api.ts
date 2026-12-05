@@ -261,6 +261,8 @@ export interface ClientConfig {
   attachment_document_extensions: string[];
   publish_form: PublishFormConfig;
   features: string[];
+  data_source_package_url: string | null;
+  data_source_trace_url: string | null;
 }
 
 export async function fetchClientConfig(): Promise<ClientConfig> {

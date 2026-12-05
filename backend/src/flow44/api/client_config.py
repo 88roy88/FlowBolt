@@ -25,6 +25,8 @@ class ClientConfig(BaseModel):
     attachment_document_extensions: list[str]
     publish_form: PublishFormConfig
     features: list[str]
+    data_source_package_url: str | None
+    data_source_trace_url: str | None
 
 
 @router.get("")
@@ -41,4 +43,6 @@ async def client_config(user_id: UserDep) -> ClientConfig:
         attachment_document_extensions=sorted(DOCUMENT_EXTENSION_TYPES),
         publish_form=get_publish_form_config(),
         features=sorted(await get_enabled_flags(user_id)),
+        data_source_package_url=settings.DATA_SOURCE_PACKAGE_URL,
+        data_source_trace_url=settings.DATA_SOURCE_TRACE_URL,
     )
