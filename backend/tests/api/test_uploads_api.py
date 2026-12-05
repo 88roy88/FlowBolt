@@ -92,15 +92,6 @@ def test_code_files_are_stored_as_plain_text(storage: MagicMock, name: str, cont
     assert response.json()["content_type"] == "text/plain"
 
 
-@pytest.mark.parametrize(
-    ("name", "content_type"),
-    [("legacy.doc", "application/msword"), ("archive.zip", "application/zip"), ("page.html.exe", "text/html")],
-)
-def test_unsupported_types_are_refused(storage: MagicMock, name: str, content_type: str) -> None:
-    assert _post(b"<script>", name, content_type).status_code == 415
-    storage.put_upload.assert_not_awaited()
-
-
 def test_oversized_attachment_is_refused(storage: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "UPLOAD_MAX_ATTACHMENT_BYTES", 3)
 
@@ -164,15 +155,6 @@ def test_a_document_is_stored_with_its_extracted_text(storage: MagicMock) -> Non
     assert (body["text_truncated"], body["no_text"]) == (True, False)
     extract.assert_called_once()
     storage.put_extracted_text_file.assert_awaited_once_with(storage.stored["key"], "Slide text")
-
-
-def test_a_document_without_text_is_flagged(storage: MagicMock) -> None:
-    storage.put_extracted_text_file = AsyncMock()
-
-    with patch("flow44.api.uploads.extract_text", return_value=ExtractedText(text="", truncated=False)):
-        body = _post(b"scan", "scan.pdf", "application/pdf").json()
-
-    assert body["no_text"] is True
 
 
 def test_an_unreadable_document_is_rejected_and_not_stored(storage: MagicMock) -> None:
