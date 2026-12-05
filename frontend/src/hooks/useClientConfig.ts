@@ -27,8 +27,12 @@ const clientConfigQuery = queryOptions({
   staleTime: Infinity,
 });
 
+export function useClientConfigQuery() {
+  return useQuery(clientConfigQuery);
+}
+
 export function useClientConfig() {
-  return useQuery(clientConfigQuery).data;
+  return useClientConfigQuery().data;
 }
 
 export function useFeatureFlag(key: string): boolean {
