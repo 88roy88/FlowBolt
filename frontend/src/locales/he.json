@@ -155,6 +155,8 @@
     "yesterday": "אתמול",
     "messageTooLong": "ההודעה ארוכה מדי ({{length}} / {{max}} תווים)",
     "model": "מודל",
+    "modelSearch": "חיפוש מודלים",
+    "modelSearchEmpty": "אין מודלים תואמים.",
     "placeholder": {
       "selectProject": "בחר פרויקט תחילה",
       "creatingProject": "יוצר פרויקט...",
@@ -217,6 +219,21 @@
     },
     "selectedElement": {
       "remove": "הסר רכיב"
+    },
+    "attachment": {
+      "attach": "צרף תמונות או קבצים",
+      "attachNoVision": "צרף קבצים (המודל שנבחר לא קורא תמונות)",
+      "remove": "הסר קובץ מצורף",
+      "uploading": "מעלה…",
+      "failedShort": "ההעלאה נכשלה",
+      "failed": "לא ניתן להעלות את {{name}}.",
+      "tooLarge": "{{name}} גדול מ-{{mb}} MB.",
+      "truncated": "{{name}} ארוך: רק {{max}} התווים הראשונים שלו יישלחו למודל.",
+      "unsupported": "לא ניתן לצרף את {{name}}. השתמש בתמונה, בקובץ טקסט או בקובץ קוד.",
+      "tooMany": "אפשר לצרף עד {{max}} קבצים להודעה.",
+      "noVision": "המודל שנבחר לא קורא תמונות. בחר מודל שתומך בראייה.",
+      "dropHere": "שחרר קבצים כדי לצרף",
+      "open": "פתח את {{name}}"
     }
   },
   "sharing": {
