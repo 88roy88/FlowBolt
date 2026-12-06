@@ -129,17 +129,3 @@ async def test_files_the_model_cannot_read_become_placeholders_and_are_not_read(
     assert cost == len(placeholder.text)
     assert text == TextContent(text='<attachment name="notes.txt">\nhello\n</attachment>')
     s3.read_upload.assert_awaited_once_with("key-notes.txt")
-
-
-@pytest.mark.asyncio
-async def test_a_document_reaches_the_model_as_its_extracted_text() -> None:
-    report = _upload("report.pdf", "application/pdf")
-    s3 = MagicMock()
-    s3.read_extracted_text_file = AsyncMock(return_value=b"Quarterly numbers")
-    s3.read_upload = AsyncMock(side_effect=AssertionError("the original file must not be read"))
-
-    with patch("flow44.ai.attachments.s3_storage", s3):
-        [block] = (await history_attachment_blocks({"m1": [report]}, "text-only"))["m1"]
-
-    assert block == TextContent(text='<attachment name="report.pdf">\nQuarterly numbers\n</attachment>')
-    s3.read_extracted_text_file.assert_awaited_once_with("key-report.pdf")

@@ -87,7 +87,6 @@ export const MOCK_CLIENT_CONFIG = {
   max_attachment_text_chars: 100_000,
   attachment_image_types: ['image/gif', 'image/jpeg', 'image/png', 'image/webp'],
   attachment_text_extensions: ['csv', 'json', 'md', 'ts', 'tsx', 'txt'],
-  attachment_document_extensions: ['docx', 'pdf', 'pptx', 'xlsx'],
   publish_form: {
     app_types: [
       { id: 'game', name: 'Game', examples: ['Trivia quiz'], icon: MOCK_ICON },

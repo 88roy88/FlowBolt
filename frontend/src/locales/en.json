@@ -367,13 +367,11 @@
       "failed": "Couldn't upload {{name}}.",
       "tooLarge": "{{name}} is larger than {{mb}} MB.",
       "truncated": "{{name}} is long: only its first {{max}} characters will be sent to the model.",
-      "unsupported": "{{name}} can't be attached. Use an image, a text file, a code file, a PDF, a Word document, a PowerPoint or an Excel file.",
+      "unsupported": "{{name}} can't be attached. Use an image, a text file or a code file.",
       "tooMany": "You can attach up to {{max}} files per message.",
       "noVision": "The selected model can't read images. Pick a model with vision support.",
       "dropHere": "Drop files to attach",
-      "open": "Open {{name}}",
-      "documentTextOnly": "The model can only read this file's text, not its design or images.",
-      "documentNoText": "No text was found in this file, so the model won't be able to read it."
+      "open": "Open {{name}}"
     }
   },
   "sharing": {

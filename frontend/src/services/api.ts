@@ -258,7 +258,6 @@ export interface ClientConfig {
   max_attachment_text_chars: number;
   attachment_image_types: string[];
   attachment_text_extensions: string[];
-  attachment_document_extensions: string[];
   publish_form: PublishFormConfig;
   features: string[];
   data_source_package_url: string | null;
