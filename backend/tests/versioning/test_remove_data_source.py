@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 import pytest
 from httpx import AsyncClient
 
-from flow44.api import project_data_sources_api
+from flow44.api import project_data_sources
 from flow44.config import settings
 from flow44.db.chat import get_messages
 from flow44.db.events import get_versions
@@ -25,7 +25,7 @@ async def test_delete_commits_the_removal_as_a_user_version(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     log = MagicMock()
-    monkeypatch.setattr(project_data_sources_api, "log_bi_event", log)
+    monkeypatch.setattr(project_data_sources, "log_bi_event", log)
     listed = (await data_sources_client.get(data_sources_url)).json()
 
     response = await data_sources_client.delete(f"{data_sources_url}/12")
