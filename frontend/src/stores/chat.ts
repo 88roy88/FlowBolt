@@ -1,12 +1,9 @@
 import { create } from 'zustand';
-import type { ChatAttachment, Message, SelectedElement, Action, WSMessage, AIModel, AgentPhase, PlanOverview, ExecutionTask, ProjectSummary, FixStep, FollowUpStep, FileDiff, InterviewQuestion, InterviewAnswer, InterviewMode } from '../types';
+import type { Message, SelectedElement, Action, WSMessage, AIModel, AgentPhase, PlanOverview, ExecutionTask, ProjectSummary, FixStep, FollowUpStep, FileDiff, InterviewQuestion, InterviewAnswer, InterviewMode } from '../types';
 import { WRITE_ROLES } from '../types';
 import { getChatSocket } from '../services/websocket';
 import { useSessionStore } from './session';
 import { fetchModels, fetchDefaultModel, fetchAgentEvents, updateProjectModel } from '../services/api';
-import { AttachmentTooLarge, dropAttachments, uploadPendingAttachment, type PendingAttachment } from '../services/attachmentUpload';
-import { attachmentKind, type AttachmentConfig } from '../utils/attachments';
-import i18n from 'i18next';
 import { createFixErrorHandler, createSendMessageHandler, finalizeHistoryReplayState, setReplayMode } from './chatHandlers';
 import { armTurn, handleVersionMessage, useVersionStore } from './version';
 import { requestPermissionIfNeeded } from '../utils/notifications';
@@ -19,7 +16,6 @@ export interface QueuedMessage {
   content: string;
   dataSources: { id: number; name: string }[];
   selectedElements: SelectedElement[];
-  attachments: PendingAttachment[];
 }
 
 export interface ChatState {
@@ -44,7 +40,6 @@ export interface ChatState {
   projectSummary: ProjectSummary | null;
   selectedDataSources: { id: number; name: string }[];
   selectedElements: SelectedElement[];
-  pendingAttachments: PendingAttachment[];
   /** True after the project has completed at least one AI action cycle. */
   buildCompleted: boolean;
   /** Server-reported agent activity from GET /api/iaagent/{id}/alive */
@@ -83,13 +78,7 @@ export interface ChatState {
   addSelectedElement: (element: SelectedElement) => boolean;
   removeSelectedElement: (id: string) => void;
   clearSelectedElements: () => void;
-  addAttachments: (files: File[], config: AttachmentConfig) => void;
-  removeAttachment: (localId: string) => void;
   loadModels: () => Promise<void>;
-}
-
-export function getCurrentModel(state: Pick<ChatState, 'models' | 'selectedModel'>): AIModel | undefined {
-  return state.models.find((m) => m.id === state.selectedModel) ?? state.models[0];
 }
 
 export const MAX_SELECTED_ELEMENTS = 5;
@@ -162,14 +151,13 @@ function rememberProjectModel(model: string | null) {
 function sendTurn(
   projectId: string,
   content: string,
-  { dataSources, selectedElements, attachments: pending }: Pick<QueuedMessage, 'dataSources' | 'selectedElements' | 'attachments'>,
+  { dataSources, selectedElements }: Pick<QueuedMessage, 'dataSources' | 'selectedElements'>,
   keepDraft?: boolean,
 ): string {
   const { setState: set, getState: get } = useChatStore;
   void requestPermissionIfNeeded();
 
   const { selectedModel } = get();
-  const attachments: ChatAttachment[] = pending.flatMap((a) => (a.upload ? [a.upload] : []));
 
   const userMessage: Message = {
     id: generateId(),
@@ -178,7 +166,6 @@ function sendTurn(
     timestamp: Date.now(),
     dataSources: dataSources.length > 0 ? [...dataSources] : undefined,
     selectedElements: selectedElements.length > 0 ? [...selectedElements] : undefined,
-    attachments: attachments.length > 0 ? attachments : undefined,
   };
 
   set((state) => ({
@@ -203,7 +190,6 @@ function sendTurn(
     ...(selectedModel && { model: selectedModel }),
     ...(dataSources.length > 0 && { dataSourceIds: dataSources.map((c) => c.id) }),
     ...(selectedElements.length > 0 && { selectedElements: selectedElements.map(({ id: _id, ...e }) => e) }),
-    ...(attachments.length > 0 && { attachmentIds: attachments.map((a) => a.id) }),
   });
 
   rememberProjectModel(selectedModel);
@@ -233,7 +219,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
   projectSummary: null,
   selectedDataSources: [],
   selectedElements: [],
-  pendingAttachments: [],
   buildCompleted: false,
   agentAlive: null,
   agentAlivePollId: 0,
@@ -301,24 +286,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const projectId = useSessionStore.getState().projectId;
     if (!projectId) return;
 
-    const { selectedDataSources, selectedElements, pendingAttachments } = get();
-    const messageId = sendTurn(
-      projectId,
-      content,
-      { dataSources: selectedDataSources, selectedElements, attachments: pendingAttachments },
-      opts?.keepDraft,
-    );
+    const { selectedDataSources, selectedElements } = get();
+    const messageId = sendTurn(projectId, content, { dataSources: selectedDataSources, selectedElements }, opts?.keepDraft);
 
-    set({ selectedDataSources: [], selectedElements: [], pendingAttachments: [] });
+    set({ selectedDataSources: [], selectedElements: [] });
     armTurn({
       run: () => get().sendMessage(content, opts),
       undo: () => {
         get().rollbackTurn(messageId);
-        set({
-          selectedElements,
-          pendingAttachments,
-          ...((!opts?.keepDraft || !get().draft) && { draft: content }),
-        });
+        set({ selectedElements, ...((!opts?.keepDraft || !get().draft) && { draft: content }) });
       },
     });
   },
@@ -330,12 +306,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
         content,
         dataSources: state.selectedDataSources,
         selectedElements: state.selectedElements,
-        attachments: state.pendingAttachments,
       }],
       draft: '',
       selectedDataSources: [],
       selectedElements: [],
-      pendingAttachments: [],
     }));
   },
 
@@ -379,10 +353,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   reloadAfterAbort(projectId: string) {
-    const { draft, queuedMessages, selectedDataSources, selectedElements, pendingAttachments } = get();
+    const { draft, queuedMessages, selectedDataSources, selectedElements } = get();
     const dataSources = [...queuedMessages.flatMap((m) => m.dataSources), ...selectedDataSources];
     set({
-      pendingAttachments: [...queuedMessages.flatMap((m) => m.attachments), ...pendingAttachments],
       draft: [...queuedMessages.map((m) => m.content), draft].filter(Boolean).join('\n\n'),
       selectedDataSources: dataSources.filter((c, i) => dataSources.findIndex((o) => o.id === c.id) === i),
       selectedElements: [...queuedMessages.flatMap((m) => m.selectedElements), ...selectedElements].slice(0, MAX_SELECTED_ELEMENTS),
@@ -448,11 +421,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         historyLoaded: false,
         buildCompleted: false,
         agentAlive: null,
-        ...(!opts?.keepInput && {
-          draft: '',
-          selectedElements: [],
-          pendingAttachments: dropAttachments(get().pendingAttachments),
-        }),
+        ...(!opts?.keepInput && { draft: '', selectedElements: [] }),
         ...RESET_STATE,
       });
       useVersionStore.getState().reset();
@@ -502,10 +471,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
       agentAlive: null,
       interviewMode: 'interview',
       selectedElements: [],
-      pendingAttachments: dropAttachments([
-        ...get().pendingAttachments,
-        ...get().queuedMessages.flatMap((m) => m.attachments),
-      ]),
       queuedMessages: [],
       queueHeld: false,
       ...RESET_STATE,
@@ -558,53 +523,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   clearSelectedElements() {
     set({ selectedElements: [] });
-  },
-
-  addAttachments(files: File[], config: AttachmentConfig) {
-    const projectId = useSessionStore.getState().projectId;
-    if (!projectId) return;
-    const max = config.max_attachments_per_message;
-    const room = max - get().pendingAttachments.length;
-    if (files.length > room) set({ error: i18n.t('chat.attachment.tooMany', { max }) });
-    const imagesAllowed = getCurrentModel(get())?.supports_vision !== false;
-
-    for (const file of files.slice(0, Math.max(room, 0))) {
-      const kind = attachmentKind(file, config);
-      if (!kind) {
-        set({ error: i18n.t('chat.attachment.unsupported', { name: file.name }) });
-        continue;
-      }
-      if (kind === 'image' && !imagesAllowed) {
-        set({ error: i18n.t('chat.attachment.noVision') });
-        continue;
-      }
-      const pending: PendingAttachment = {
-        localId: generateId(),
-        name: file.name,
-        kind,
-        previewUrl: kind === 'image' ? URL.createObjectURL(file) : null,
-        status: 'uploading',
-        progress: 0,
-      };
-      set((state) => ({ pendingAttachments: [...state.pendingAttachments, pending] }));
-      void uploadPendingAttachment(projectId, file, pending, config, (patch) => {
-        set((state) => ({
-          pendingAttachments: state.pendingAttachments.map((a) => (a.localId === pending.localId ? { ...a, ...patch } : a)),
-        }));
-      }).catch((err: unknown) => {
-        set({
-          error: err instanceof AttachmentTooLarge
-            ? i18n.t('chat.attachment.tooLarge', { name: err.fileName, mb: err.limitBytes / (1024 * 1024) })
-            : i18n.t('chat.attachment.failed', { name: file.name }),
-        });
-      });
-    }
-  },
-
-  removeAttachment(localId: string) {
-    const removed = get().pendingAttachments.filter((a) => a.localId === localId);
-    dropAttachments(removed);
-    set((state) => ({ pendingAttachments: state.pendingAttachments.filter((a) => a.localId !== localId) }));
   },
 
   async loadModels() {

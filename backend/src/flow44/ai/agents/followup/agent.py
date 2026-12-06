@@ -11,8 +11,7 @@ from flow44.ai.agents._chat_agent import ChatAgent
 from flow44.ai.agents.analyze_data_source import fetch_and_analyze_data_source, generate_data_source_files
 from flow44.ai.agents.file_diffs import DiffTracker
 from flow44.ai.agents.followup.prompts import render_followup
-from flow44.ai.attachments import chars_estimate_of_upload, history_attachment_blocks, history_uploads
-from flow44.ai.core.messages import ContentBlock, Message
+from flow44.ai.core.messages import Message
 from flow44.ai.core.react_flow import ReActFlow, looks_like_leaked_tool_call
 from flow44.ai.core.tools import ToolExecutor, ToolResult, tool
 from flow44.ai.file_safety import FileSafetyError, normalized_path_or_reject
@@ -28,18 +27,12 @@ from flow44.services.logging.helpers import bi_logger
 MAX_READ_LINES = 1000
 
 
-def _chars_estimate_of_message(m: ChatMessage, attachment_chars: int) -> int:
-    if m.raw_message:
-        return len(json.dumps(m.raw_message))
-    return len(m.content) + attachment_chars
-
-
-def _trim_start(history: list[ChatMessage], attachment_chars: dict[str, int]) -> int:
+def _trim_start(history: list[ChatMessage]) -> int:
     run_starts = [i for i, m in enumerate(history) if m.role == ChatRole.user]
     if not run_starts:
         return 0
     budget = settings.AI_HISTORY_CHAR_BUDGET
-    sizes = [_chars_estimate_of_message(m, attachment_chars.get(m.id, 0)) for m in history]
+    sizes = [len(json.dumps(m.raw_message)) if m.raw_message else len(m.content) for m in history]
     suffix_sizes = list(accumulate(reversed(sizes)))[::-1]
     if suffix_sizes[0] <= budget:
         return 0
@@ -214,15 +207,7 @@ class FollowUpAgent(ChatAgent):
             self._build_context(),
             get_messages(self.project_id),
         )
-        uploads = await history_uploads(self.project_id, history)
-        attachment_chars = {
-            mid: sum(chars_estimate_of_upload(u, self.model) for u in rows) for mid, rows in uploads.items()
-        }
-        # Trim first, so files of dropped runs are never downloaded.
-        history = history[_trim_start(history, attachment_chars) :]
-        kept = {m.id: uploads[m.id] for m in history if m.id in uploads}
-        blocks = await history_attachment_blocks(kept, self.model)
-        messages = self._history_to_messages(history, blocks, attachment_chars)
+        messages = self._history_to_messages(history)
 
         system_prompt = render_followup(
             project_summary=context["summary"],
@@ -290,18 +275,12 @@ class FollowUpAgent(ChatAgent):
         for path, content in files.items():
             await self._write_file_and_emit_diff(self._diffs, path, content)
 
-    def _history_to_messages(
-        self,
-        history: list[ChatMessage],
-        attachments: dict[str, list[ContentBlock]] | None = None,
-        attachment_chars: dict[str, int] | None = None,
-    ) -> list[dict[str, Any] | Message]:
+    def _history_to_messages(self, history: list[ChatMessage]) -> list[dict[str, Any] | Message]:
         messages: list[dict[str, Any] | Message] = []
-        attachments = attachments or {}
 
-        for m in history[_trim_start(history, attachment_chars or {}) :]:
+        for m in history[_trim_start(history) :]:
             if m.role == ChatRole.user:
-                messages.append(Message.user(m.content, attachments.get(m.id, [])))
+                messages.append(Message.user(m.content))
             elif m.raw_message is not None:
                 messages.append(m.raw_message)
             elif m.role == ChatRole.assistant and m.content.strip() and not looks_like_leaked_tool_call(m.content):

@@ -10,7 +10,6 @@ import aioboto3
 import httpx
 from fastapi import APIRouter
 
-from flow44.ai.core.provider import supports_vision
 from flow44.config import settings
 
 logger = logging.getLogger(__name__)
@@ -176,17 +175,16 @@ def _get_openrouter_models() -> list[dict[str, str]]:
 # ---------------------------------------------------------------------------
 
 
-async def _refresh_models() -> list[dict[str, Any]]:
+async def _refresh_models() -> list[dict[str, str]]:
     """Fetch models from all providers and update the cache."""
-    discovered: list[dict[str, str]] = []
+    all_models: list[dict[str, str]] = []
 
     # If using Bedrock, fetch Bedrock models; otherwise fetch from AI_BASE_URL
     if settings.AI_MODEL.startswith("bedrock"):
-        discovered.extend(await _fetch_bedrock_models())
+        all_models.extend(await _fetch_bedrock_models())
     else:
-        discovered.extend(_fetch_models_from_base_url())
+        all_models.extend(_fetch_models_from_base_url())
 
-    all_models = [{**m, "supports_vision": supports_vision(m["id"])} for m in discovered]
     _cache["models"] = all_models
     _cache["ts"] = time.monotonic()
     return all_models
@@ -198,10 +196,10 @@ async def _refresh_models() -> list[dict[str, Any]]:
 
 
 @router.get("/api/models")
-async def list_models() -> list[dict[str, Any]]:
+async def list_models() -> list[dict[str, str]]:
     """Return the list of available AI models (cached for 60 s)."""
     if _cache_valid():
-        return cast(list[dict[str, Any]], _cache["models"])
+        return cast(list[dict[str, str]], _cache["models"])
     return await _refresh_models()
 
 

@@ -54,7 +54,7 @@ def _router() -> AgentRouter:
 async def test_build_mode_runs_plan_without_interview(agents: SimpleNamespace) -> None:
     await _router().handle_message("hi", ["s"], model=None, interview=False)
 
-    agents.plan_run.assert_awaited_once_with("hi", ["s"], attachment_ids=None)
+    agents.plan_run.assert_awaited_once_with("hi", ["s"])
     agents.interview_cls.assert_not_called()
 
 
@@ -63,7 +63,7 @@ async def test_interview_mode_pauses_when_there_are_questions(agents: SimpleName
 
     await _router().handle_message("hi", ["s"], model=None, interview=True)
 
-    agents.interviewer.ask.assert_awaited_once_with("hi", ["s"], None)
+    agents.interviewer.ask.assert_awaited_once_with("hi", ["s"])
     agents.plan_run.assert_not_awaited()
 
 
@@ -72,7 +72,7 @@ async def test_interview_without_questions_runs_plan_with_its_contexts(agents: S
 
     await _router().handle_message("hi", ["s"], model=None, interview=True)
 
-    agents.plan_run.assert_awaited_once_with("hi", ["s"], data_source_contexts=[CTX], attachment_ids=[])
+    agents.plan_run.assert_awaited_once_with("hi", ["s"], data_source_contexts=[CTX])
     agents.is_new.assert_awaited_once()
 
 
@@ -92,9 +92,7 @@ async def test_resume_runs_plan_with_clarified_content_and_contexts(agents: Simp
     await _router().resume_interview(session, answers, model=None)
 
     agents.interviewer.apply_answers.assert_awaited_once_with(session, answers)
-    agents.plan_run.assert_awaited_once_with(
-        "hi\n\nClarifications", ["s"], data_source_contexts=[CTX], attachment_ids=[]
-    )
+    agents.plan_run.assert_awaited_once_with("hi\n\nClarifications", ["s"], data_source_contexts=[CTX])
 
 
 async def test_resume_routes_to_followup_when_project_is_no_longer_new(agents: SimpleNamespace) -> None:
@@ -104,14 +102,3 @@ async def test_resume_routes_to_followup_when_project_is_no_longer_new(agents: S
 
     agents.followup_run.assert_awaited_once_with("hi\n\nClarifications", ["s"])
     agents.plan_run.assert_not_awaited()
-
-
-async def test_attachments_survive_the_interview(agents: SimpleNamespace) -> None:
-    session = _session(QUESTION)
-    session.attachment_ids = ["a"]
-
-    await _router().resume_interview(session, [], model=None)
-
-    agents.plan_run.assert_awaited_once_with(
-        "hi\n\nClarifications", ["s"], data_source_contexts=[CTX], attachment_ids=["a"]
-    )

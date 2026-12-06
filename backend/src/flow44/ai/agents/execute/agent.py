@@ -136,7 +136,6 @@ class ExecuteAgent(BaseAgent):
             trace_id=self._trace_id,
             root_span_id=current_span.id if current_span else None,
             llm_metadata_fn=self._llm_metadata,
-            codegen_message=await self._user_message("Generate the code.", self._build_state.attachment_ids),
         )
 
         final_state = await self._flow.run(exec_state, start="build_plan")
@@ -428,7 +427,7 @@ class ExecuteAgent(BaseAgent):
             )
 
             response = await complete_chat_with_tools(
-                [state.codegen_message],
+                [Message.user("Generate the code.")],
                 prompt,
                 [WRITE_FILE_TOOL],
                 model=state.model,

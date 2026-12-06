@@ -32,7 +32,6 @@ backend/data/
 
 # Logs
 *.log
-app.log.*
 npm-debug.log*
 
 # Docker

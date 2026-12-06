@@ -7,10 +7,6 @@ import { pollFileTree } from './pollFileTree';
 
 /** Home-page entry point: create an untitled project, open it, and send the first prompt into it. */
 export async function startProjectFromPrompt(message: string): Promise<void> {
-  if (await openNewProject()) useChatStore.getState().sendMessage(message);
-}
-
-export async function openNewProject(): Promise<boolean> {
   try {
     await useSessionStore.getState().createProject(i18n.t('sidebar.untitledProject'));
   } catch (err) {
@@ -19,16 +15,16 @@ export async function openNewProject(): Promise<boolean> {
       source: 'connection',
       message: i18n.t('sidebar.createProjectError'),
     });
-    return false;
+    return;
   }
 
   try { localStorage.setItem('has-projects', 'true'); } catch {}
   const project = useSessionStore.getState().currentProject;
-  if (!project) return false;
+  if (!project) return;
 
   window.location.hash = `#/project/${project.id}`;
   useFilesStore.getState().reset();
-  await useChatStore.getState().loadHistory(project.id, { keepInput: true });
+  await useChatStore.getState().loadHistory(project.id);
   pollFileTree();
-  return true;
+  useChatStore.getState().sendMessage(message);
 }

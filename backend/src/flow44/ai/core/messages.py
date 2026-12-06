@@ -15,15 +15,6 @@ class TextContent(ContentBlock):
     text: str
 
 
-class ImageContent(ContentBlock):
-    type: Literal["image_url"] = "image_url"
-    image_url: dict[str, str]
-
-    @classmethod
-    def from_data_uri(cls, data_uri: str) -> ImageContent:
-        return cls(image_url={"url": data_uri})
-
-
 class ToolUseContent(ContentBlock):
     type: Literal["tool_use"] = "tool_use"
     id: str
@@ -44,10 +35,8 @@ class Message(BaseModel):
     tool_call_id: str | None = None
 
     @classmethod
-    def user(cls, text: str, attachments: Sequence[ContentBlock] = ()) -> Message:
-        if not attachments:
-            return cls(role="user", content=text)
-        return cls(role="user", content=[*attachments, TextContent(text=text)])
+    def user(cls, text: str) -> Message:
+        return cls(role="user", content=text)
 
     @classmethod
     def assistant(cls, text: str) -> Message:

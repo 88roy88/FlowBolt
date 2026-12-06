@@ -17,16 +17,6 @@ class ContextWindowExceeded(Exception):
     pass
 
 
-def supports_vision(model: str | None) -> bool:
-    model = model or settings.AI_MODEL
-    if model in settings.AI_VISION_MODELS:
-        return True
-    try:
-        return bool(litellm.supports_vision(model))
-    except Exception:
-        return False
-
-
 # TODO: when will messages be dicts?
 def _to_dicts(messages: list[dict[str, Any] | Message]) -> list[dict[str, Any]]:
     return [m.to_dict() if isinstance(m, Message) else m for m in messages]

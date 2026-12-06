@@ -4,7 +4,6 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from flow44.ai.core.messages import Message
 from flow44.ai.file_safety import FileSafetyError
 from flow44.ai.state import BuildState
 
@@ -17,7 +16,6 @@ class ExecutionState(BaseModel):
     # Input
     build_state: BuildState
     project_id: str
-    codegen_message: Message
     sandbox_ref: Any = None  # Can't serialize sandbox, just hold reference
     emit_fn: Any = None  # Can't serialize function
     model: str | None = None

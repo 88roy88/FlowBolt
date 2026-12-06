@@ -25,7 +25,6 @@ class InterviewSession(BaseModel):
     content: str
     data_source_ids: list[str] = Field(default_factory=list)
     data_source_contexts: list[DataSourceContext] = Field(default_factory=list)
-    attachment_ids: list[str] = Field(default_factory=list)
     questions: list[InterviewQuestion] = Field(default_factory=list)
     model: str | None = None
 

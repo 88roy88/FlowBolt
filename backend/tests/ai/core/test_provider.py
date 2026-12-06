@@ -14,7 +14,6 @@ from flow44.ai.core.provider import (
     _handle_litellm_errors,
     _prompt_cache_kwargs,
     stream_chat,
-    supports_vision,
 )
 from flow44.config import settings
 
@@ -54,12 +53,6 @@ async def test_unprefixed_context_length_error_becomes_context_window_exceeded()
     with pytest.raises(ContextWindowExceeded):
         async with _handle_litellm_errors("m"):
             raise error
-
-
-def test_supports_vision_trusts_configured_models(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "AI_VISION_MODELS", ["google/gemma-4-31b-it:free"])
-    assert supports_vision("google/gemma-4-31b-it:free") is True
-    assert supports_vision("minimax/minimax-m2.7") is False
 
 
 @pytest.mark.parametrize(("enabled", "expected"), [(True, {"prompt_cache_key": "p1"}), (False, {})])

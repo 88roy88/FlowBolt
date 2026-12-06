@@ -81,12 +81,6 @@ const MOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><c
 export const MOCK_CLIENT_CONFIG = {
   chat_message_max_chars: 100_000,
   app_description_max_chars: 500,
-  upload_max_attachment_bytes: 20 * 1024 * 1024,
-  upload_max_image_bytes: 20 * 1024 * 1024,
-  max_attachments_per_message: 10,
-  max_attachment_text_chars: 100_000,
-  attachment_image_types: ['image/gif', 'image/jpeg', 'image/png', 'image/webp'],
-  attachment_text_extensions: ['csv', 'json', 'md', 'ts', 'tsx', 'txt'],
   publish_form: {
     app_types: [
       { id: 'game', name: 'Game', examples: ['Trivia quiz'], icon: MOCK_ICON },

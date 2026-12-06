@@ -20,25 +20,15 @@ class AgentRouter:
         self._data_source_authorization = data_source_authorization
 
     async def handle_message(
-        self,
-        content: str,
-        data_source_ids: list[str] | None,
-        *,
-        model: str | None,
-        interview: bool,
-        attachment_ids: list[str] | None = None,
+        self, content: str, data_source_ids: list[str] | None, *, model: str | None, interview: bool
     ) -> None:
         new_project = await is_new_project(self._project_id)
         if interview and new_project:
-            session = await self._interviewer(model).ask(content, data_source_ids, attachment_ids)
+            session = await self._interviewer(model).ask(content, data_source_ids)
             if not session.questions:
                 await self._continue(self._agent(model, new_project), content, session)
             return
-        agent = self._agent(model, new_project)
-        if isinstance(agent, PlanAgent):
-            await agent.run(content, data_source_ids, attachment_ids=attachment_ids)
-            return
-        await agent.run(content, data_source_ids)
+        await self._agent(model, new_project).run(content, data_source_ids)
 
     async def resume_interview(
         self, session: InterviewSession, answers: list[InterviewAnswer], *, model: str | None
@@ -67,11 +57,6 @@ class AgentRouter:
 
     async def _continue(self, agent: PlanAgent | FollowUpAgent, content: str, session: InterviewSession) -> None:
         if isinstance(agent, PlanAgent):
-            await agent.run(
-                content,
-                session.data_source_ids,
-                data_source_contexts=session.data_source_contexts,
-                attachment_ids=session.attachment_ids,
-            )
+            await agent.run(content, session.data_source_ids, data_source_contexts=session.data_source_contexts)
             return
         await agent.run(content, session.data_source_ids)

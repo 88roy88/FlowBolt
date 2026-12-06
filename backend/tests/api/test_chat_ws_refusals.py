@@ -124,7 +124,6 @@ def test_text_over_the_length_limit_is_refused(payload: dict[str, Any], monkeypa
 def test_refused_plan_accept_keeps_the_paused_turn() -> None:
     state = MagicMock()
     state.model = "claude-opus-5"
-    state.attachment_ids = []
     turn = MagicMock(phase="awaiting_approval", state_json="{}")
     with (
         patch("flow44.api.chat.get_paused_turn", new_callable=AsyncMock, return_value=turn),
@@ -178,7 +177,6 @@ def test_aborted_resume_pauses_the_turn_again(payload: dict[str, Any], phase: st
     state_json = '{"plan": "build a todo app"}'
     state = MagicMock()
     state.model = "claude-opus-5"
-    state.attachment_ids = []
 
     async def hang(*_args: Any, **_kwargs: Any) -> None:
         await emit_transient(PROJECT_ID, {"type": "agent_started"})

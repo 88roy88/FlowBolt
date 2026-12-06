@@ -44,7 +44,6 @@ class PlanAgent(BaseAgent):
         super().__init__(project_id, sandbox, user_id, model=model, trace_id=trace_id)
         self._state = BuildState(project_id=self.project_id, model=self.model)
         self._data_source_authorization = data_source_authorization
-        self._request: Message
         self._flow = self._build_flow()
 
     def _build_flow(self) -> Flow[PlanState]:
@@ -64,14 +63,11 @@ class PlanAgent(BaseAgent):
         content: str,
         data_source_ids: list[str] | None = None,
         data_source_contexts: list[DataSourceContext] | None = None,
-        attachment_ids: list[str] | None = None,
     ) -> None:
         self._state.user_content = content
         self._state.data_source_ids = data_source_ids or []
         self._state.data_source_contexts = data_source_contexts or []
-        self._state.attachment_ids = attachment_ids or []
         self._setup_trace(["plan-agent"])
-        self._request = await self._user_message(content, self._state.attachment_ids)
 
         # Initialize plan state for Flow
         plan_state = PlanState(
@@ -217,7 +213,7 @@ class PlanAgent(BaseAgent):
         prompt = render_architecture(data_source_contexts=self._state.data_source_contexts or None)
         try:
             raw = await complete_chat(
-                [self._request],
+                [Message.user(self._state.user_content)],
                 prompt,
                 model=self.model,
                 metadata=self._llm_metadata("design_architecture"),
@@ -234,7 +230,7 @@ class PlanAgent(BaseAgent):
     async def _design_ux(self) -> UXDesign:
         try:
             raw = await complete_chat(
-                [self._request],
+                [Message.user(self._state.user_content)],
                 UX_DESIGN_PROMPT,
                 model=self.model,
                 metadata=self._llm_metadata("design_ux"),
