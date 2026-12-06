@@ -88,7 +88,7 @@ class _DateRangeValue(BaseModel):
 
 class _TimebackValue(BaseModel):
     TimeBackValue: int | float
-    TimeBackUnit: Literal["second", "minute", "hour", "day", "week", "month", "year"]
+    TimeBackUnit: Literal["second", "minute", "hour", "day", "week", "month", "year", "no_time"]
 
 
 class _TimestampRelative(BaseModel):
@@ -149,6 +149,7 @@ class QuickParameterInfo(PascalCaseBaseModel):
 class QuickParamDefinition(PascalCaseBaseModel):
     name: str
     display_name: str
+    query_display_name: QueryDisplayName | None = None
     description: str | None = None
     type_: ParamType = Field(alias="Type")
     # ontology_type: OntologyType

@@ -119,6 +119,7 @@ def _to_params_info(info: flapi_models.QuickParamsInfo) -> DataSourceParamsInfo:
                 ParamDefinition(
                     name=p.name,
                     display_name=p.display_name,
+                    query_display_name=p.query_display_name,
                     description=p.description,
                     quick_info=(
                         QuickParamInfo(

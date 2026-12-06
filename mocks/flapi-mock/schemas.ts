@@ -110,6 +110,7 @@ export const QuickParamValueSchema = Type.Union([
 export const QuickParamDefinitionSchema = Type.Object({
   Name: Type.String(),
   DisplayName: Type.String(),
+  QueryDisplayName: Type.String(),
   Description: Type.Union([Type.String(), Type.Null()]),
 
   Type: ParamType,
