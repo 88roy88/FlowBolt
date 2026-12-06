@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { CirclePlus, Loader2 } from 'lucide-react';
@@ -23,33 +23,21 @@ const ISSUE_LOG_VALUES: Record<(typeof AI_ISSUES)[number], string> = {
   wrongParams: 'wrong_params',
 };
 
-interface Listing {
-  projectId: string;
-  /** Null when loading failed. */
-  items: ProjectDataSource[] | null;
-}
-
 /** The project's list, loaded again whenever something may have changed which data source files exist. */
 function useProjectDataSources(projectId: string | null) {
   const isStreaming = useChatStore((s) => s.isStreaming);
   const agentPhase = useChatStore((s) => s.agentPhase);
   const versionCount = useVersionStore((s) => s.versions.length);
   const previewingVersion = useVersionStore((s) => s.previewingVersion);
-  const [listing, setListing] = useState<Listing | null>(null);
-  const [reloads, setReloads] = useState(0);
-  const reload = useCallback(() => setReloads((n) => n + 1), []);
-
-  useEffect(() => {
-    if (!projectId) return;
-    let stale = false;
-    api.fetchProjectDataSources(projectId).then(
-      (items) => { if (!stale) setListing({ projectId, items }); },
-      () => { if (!stale) setListing({ projectId, items: null }); },
-    );
-    return () => { stale = true; };
-  }, [projectId, reloads, isStreaming, agentPhase, versionCount, previewingVersion]);
-
-  return { listing: listing?.projectId === projectId ? listing : null, reload };
+  const query = useQuery({
+    queryKey: ['project-data-sources', projectId, isStreaming, agentPhase, versionCount, previewingVersion],
+    queryFn: () => api.fetchProjectDataSources(projectId!),
+    enabled: !!projectId,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === projectId ? previous : undefined),
+  });
+  /** Undefined while loading, null when loading failed. */
+  const items = query.isError ? null : query.data;
+  return { items, reload: () => void query.refetch() };
 }
 
 function useDataSourceUpdates(projectId: string | null, items: ProjectDataSource[] | null | undefined) {
@@ -72,8 +60,8 @@ export function DataSourcesPanel() {
   const buildCompleted = useChatStore((s) => s.buildCompleted);
   const appendToDraft = useChatStore((s) => s.appendToDraft);
   const { canWrite } = useWorkspaceLock();
-  const { listing, reload } = useProjectDataSources(projectId);
-  const updates = useDataSourceUpdates(projectId, listing?.items);
+  const { items, reload } = useProjectDataSources(projectId);
+  const updates = useDataSourceUpdates(projectId, items);
   const addDataSource = useChatStore((s) => s.addDataSource);
   const [menuTarget, setMenuTarget] = useState<ProjectDataSource | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -116,14 +104,14 @@ export function DataSourcesPanel() {
   };
 
   const body = () => {
-    if (!listing) {
+    if (items === undefined) {
       return (
         <div className="flex h-full items-center justify-center">
           <Loader2 size={16} className="animate-spin text-muted-foreground" aria-label={t('common.loading')} />
         </div>
       );
     }
-    if (!listing.items) {
+    if (!items) {
       return (
         <div className="flex h-full items-center justify-center gap-2 text-[12px] text-muted-foreground">
           {t('dataSources.loadFailed')}
@@ -131,7 +119,7 @@ export function DataSourcesPanel() {
         </div>
       );
     }
-    if (listing.items.length === 0) {
+    if (items.length === 0) {
       return (
         <div className="flex h-full flex-col items-center justify-center gap-1 px-3 text-center text-[12px] text-muted-foreground">
           <p className="font-medium text-foreground">{t('dataSources.empty')}</p>
@@ -146,11 +134,11 @@ export function DataSourcesPanel() {
         </div>
       );
     }
-    const selected = listing.items.find((item) => item.data_source_id === selectedId) ?? null;
+    const selected = items.find((item) => item.data_source_id === selectedId) ?? null;
     return (
       <div className="flex h-full">
         <ul className="flex min-w-0 flex-1 flex-col gap-1.5 overflow-auto p-2">
-          {listing.items.map((dataSource) => (
+          {items.map((dataSource) => (
             <DataSourceRow
               key={dataSource.data_source_id}
               dataSource={dataSource}
