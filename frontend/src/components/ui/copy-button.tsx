@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Copy, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -17,7 +17,6 @@ export function CopyButton({ label, text, blockedReason = null, onCopied }: Copy
   const { t } = useTranslation();
   const [outcome, setOutcome] = useState<'copied' | 'copyFailed' | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
 
   const copy = async () => {
     let next: 'copied' | 'copyFailed' = 'copied';
