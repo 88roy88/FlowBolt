@@ -22,11 +22,14 @@ export function FlowLogo({ size = 20, className }: FlowLogoProps) {
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="currentColor"
+      strokeWidth={1}
+      strokeLinejoin="round"
       className={className}
     >
-      {/* Rounded play triangle pointing right */}
-      <path d="M6.5 3.8C5.3 3.05 3.75 3.92 3.75 5.33v13.34c0 1.41 1.55 2.28 2.75 1.53l11.25-6.67c1.15-.72 1.15-2.34 0-3.06L6.5 3.8z" />
+      {/* Three stacked stripes forming a trapezoid, light to dark */}
+      <path d="M5.38 4.5H18.62L19.66 8H4.34Z" fill="#a8e4e0" stroke="#a8e4e0" />
+      <path d="M3.67 10.25H20.33L21.37 13.75H2.63Z" fill="#5fcdd4" stroke="#5fcdd4" />
+      <path d="M1.96 16H22.04L23.08 19.5H0.92Z" fill="#2a9fdb" stroke="#2a9fdb" />
     </svg>
   );
 }
