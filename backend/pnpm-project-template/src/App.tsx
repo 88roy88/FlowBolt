@@ -27,7 +27,7 @@ export default function App() {
           <svg width="36" height="36" viewBox="0 0 24 24" strokeWidth={1} strokeLinejoin="round">
             <path d="M4.13 5.5H19.87L20.64 8.37H3.36Z" fill="#a8e4e0" stroke="#a8e4e0" />
             <path d="M2.77 10.57H21.23L21.99 13.43H2.01Z" fill="#2bbcc4" stroke="#2bbcc4" />
-            <path d="M1.42 15.63H22.58L23.35 18.5H0.65Z" fill="#2a9fdb" stroke="#2a9fdb" />
+            <path d="M1.42 15.63H22.58L23.35 18.5H0.65Z" fill="#1aa6c8" stroke="#1aa6c8" />
           </svg>
           <span className="text-3xl font-bold tracking-tight">
             <span className="text-[#2bbcc4]">Build</span>
