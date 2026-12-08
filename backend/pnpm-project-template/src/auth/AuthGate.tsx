@@ -89,7 +89,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         {errorMsg && <p style={{ color: '#e55', fontSize: '14px' }}>{errorMsg}</p>}
         <button
           onClick={handleSignIn}
-          style={{ padding: '10px 28px', background: '#2bbcc4', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '16px', fontWeight: 600 }}
+          style={{ padding: '10px 28px', background: '#36bbce', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '16px', fontWeight: 600 }}
         >
           Sign In
         </button>
