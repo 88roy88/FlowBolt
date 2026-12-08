@@ -4,13 +4,12 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager, suppress
 from dataclasses import asdict
-from datetime import datetime
 from typing import Any
 
 from flow44.ai.agents.file_diffs import FileDiff
 from flow44.db.chat import ChatRole, save_message, trim_messages_after
 from flow44.db.events import AgentEvent, count_versions, emit_event, emit_transient, get_versions, trim_events_after
-from flow44.db.heartbeat import clear_heartbeat, is_run_active, try_claim_run
+from flow44.db.heartbeat import is_run_active
 from flow44.db.locks import LockNamespace, LockTimeout, advisory_lock
 from flow44.services.logging import log_bi_event
 from flow44.services.versioning.git import Git
@@ -157,16 +156,9 @@ async def require_writable(project_id: str) -> None:
         pass
 
 
-async def begin_turn(project_id: str) -> datetime | None:
-    claimed_at = await try_claim_run(project_id)
-    if claimed_at is None:
-        return None
-    try:
-        async with _locked_workspace(project_id, [_not_detached, _not_dirty]):
-            return claimed_at
-    except BaseException:
-        await clear_heartbeat(project_id, only_beat=claimed_at)
-        raise
+async def check_turn_allowed(project_id: str) -> None:
+    async with _locked_workspace(project_id, [_not_detached, _not_dirty]):
+        pass
 
 
 def _edit_note(files: list[str]) -> str:

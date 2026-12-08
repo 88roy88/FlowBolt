@@ -25,7 +25,7 @@ from flow44.api.deps import Permission, ProjectDep, TokenDep, WsProjectDep, WsUs
 from flow44.config import settings
 from flow44.db.chat import ChatRole, count_user_messages, get_messages, save_message
 from flow44.db.events import emit_event, emit_transient, get_events, get_last_event_id, subscribe, unsubscribe
-from flow44.db.heartbeat import clear_heartbeat, touch_heartbeat
+from flow44.db.heartbeat import clear_heartbeat, touch_heartbeat, try_claim_run
 from flow44.db.paused_turn import clear_paused_turn, get_paused_turn, pause_turn
 from flow44.logic import data_source as ds_logic
 from flow44.sandbox.manager import sandbox_manager
@@ -177,7 +177,7 @@ async def _run_agent_safe(project_id: str, coro: Any, claimed_at: datetime, roll
 
 
 async def _claim_run(project_id: str) -> datetime:
-    claimed_at = await versioning.begin_turn(project_id)
+    claimed_at = await try_claim_run(project_id)
     if claimed_at is None:
         raise AgentAlreadyRunning
     return claimed_at
@@ -197,6 +197,7 @@ async def _start_turn(
 ) -> None:
     claimed_at = await _claim_run(project_id)
     try:
+        await versioning.check_turn_allowed(project_id)
         if prepare is not None:
             await prepare()
         rollback = partial(
