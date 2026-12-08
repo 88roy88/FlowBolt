@@ -1,14 +1,19 @@
-import type { CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader2, RefreshCw, Trash2, WandSparkles } from 'lucide-react';
+import { ArrowUpRight, Loader2, RefreshCw, Trash2, WandSparkles } from 'lucide-react';
+import { useClientConfig } from '../../hooks/useClientConfig';
+import { logger } from '../../services/logger';
 import { useDataSourceActivityStore } from '../../stores/dataSourceActivity';
 import type { ProjectDataSource } from '../../types';
+import { buildAppContextUrl, onLinkOpen } from '../../utils/links';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { FlowLogo } from '../ui/flow-logo';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const aiMenuAnchorName = (id: string) => `--data-source-ai-${id.replace(/[^\w-]/g, '_')}`;
+
+const NAME_CLASS = 'truncate text-[13px] font-medium text-foreground';
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -40,6 +45,11 @@ export function DataSourceRow({
   const failed = activity?.lastResult === 'error';
   const partial = activity?.lastResult === 'partial';
   const problem = failed ? 'error' : partial ? 'partial' : null;
+  const packageUrl = buildAppContextUrl(useClientConfig()?.data_source_package_url, dataSource.data_source_id);
+  const textId = useId();
+  const packageLinkHandlers = onLinkOpen(() =>
+    logger.info('data_source_package_link_clicked', { data_source_id: dataSource.data_source_id }),
+  );
 
   const syncTooltip = () => {
     if (updatedDate) return t('dataSources.updateTooltip', { date: formatDate(updatedDate) });
@@ -57,11 +67,14 @@ export function DataSourceRow({
     >
       {count > 0 && <div key={count} aria-hidden className="data-source-flash pointer-events-none absolute inset-0" />}
       <div className="relative flex items-center gap-2 px-2.5 py-2">
-        <button
-          aria-pressed={selected}
-          title={t('dataSources.showCalls')}
-          className="flex flex-1 min-w-0 items-center gap-2.5 text-start"
-        >
+        <div className="relative flex flex-1 min-w-0 items-center gap-2.5 text-start">
+          {/* Beside the content rather than around it, since a button can't hold the package link. */}
+          <button
+            aria-pressed={selected}
+            aria-labelledby={textId}
+            title={t('dataSources.showCalls')}
+            className="absolute inset-0 rounded-md"
+          />
           <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
             <FlowLogo size={15} />
             <span className="absolute -bottom-0.5 -end-0.5 flex h-3 w-3 items-center justify-center rounded-full bg-surface">
@@ -79,11 +92,33 @@ export function DataSourceRow({
               )}
             </span>
           </span>
-          <span className="flex min-w-0 flex-col">
+          <span id={textId} className="flex min-w-0 flex-col">
             <span className="flex items-center gap-1">
-              <span className="truncate text-[13px] font-medium text-foreground" dir="auto" title={dataSource.module_path}>
-                {dataSource.name}
-              </span>
+              {packageUrl ? (
+                <a
+                  href={packageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    packageLinkHandlers.onClick();
+                  }}
+                  onAuxClick={packageLinkHandlers.onAuxClick}
+                  title={`${t('dataSources.openPackage')}\n${dataSource.module_path}`}
+                  className="group relative flex min-w-0 items-center gap-0.5 hover:underline"
+                >
+                  <span dir="auto" className={NAME_CLASS}>{dataSource.name}</span>
+                  <ArrowUpRight
+                    size={12}
+                    aria-hidden
+                    className="shrink-0 text-muted-foreground group-hover:text-primary rtl:-scale-x-100"
+                  />
+                </a>
+              ) : (
+                <span dir="auto" className={cn('relative', NAME_CLASS)} title={dataSource.module_path}>
+                  {dataSource.name}
+                </span>
+              )}
               <span className="shrink-0 text-[11px] text-muted-foreground" dir="ltr">
                 ({dataSource.data_source_id})
               </span>
@@ -103,7 +138,7 @@ export function DataSourceRow({
               )}
             </span>
           </span>
-        </button>
+        </div>
         {canWrite && (
           <span title={syncBlockedReason ?? syncTooltip()} className="inline-flex shrink-0">
             <Button
