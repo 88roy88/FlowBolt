@@ -44,9 +44,17 @@ async def get_project(project_id: str) -> Project | None:
         return await session.get(Project, project_id)
 
 
-async def list_all_projects() -> list[Project]:
+def _to_utc_iso(value: datetime) -> str:
+    return (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(UTC).isoformat()
+
+
+async def list_all_projects(created_from: datetime | None = None, created_to: datetime | None = None) -> list[Project]:
     async with database.async_session() as session:
         query = select(Project).order_by(col(Project.created_at).desc())
+        if created_from is not None:
+            query = query.where(col(Project.created_at) >= _to_utc_iso(created_from))
+        if created_to is not None:
+            query = query.where(col(Project.created_at) <= _to_utc_iso(created_to))
         result = await session.execute(query)
         return list(result.scalars().all())
 

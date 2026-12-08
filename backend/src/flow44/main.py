@@ -27,6 +27,7 @@ from flow44.api import (
     publish,
     server_log,
     shared,
+    swagger_ui,
     terminal,
 )
 from flow44.api.deps import validate_token, validate_ws_token
@@ -90,10 +91,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="AI Web App Builder",
+    title="BuildApp Swagger",
     version="0.1.0",
     lifespan=lifespan,
-    swagger_ui_parameters={"persistAuthorization": True},
+    docs_url=None,
+    openapi_tags=[{"name": "maintenance"}],
 )
 
 
@@ -136,6 +138,7 @@ app.include_router(auth_routes)
 public_routes = APIRouter()
 public_routes.include_router(models.router)
 public_routes.include_router(shared.router)
+public_routes.include_router(swagger_ui.router)
 app.include_router(public_routes)
 
 # Authenticated WS routes
