@@ -4,6 +4,7 @@ import { Loader2, CheckCircle2, ChevronRight } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { FollowUpStep, FileDiff } from '../../../types';
+import { AutoDirListItem } from '../AutoDirListItem';
 import { CardWrapper } from './CardWrapper';
 import { FilesChangedSection } from './FilesChangedSection';
 import { getFollowUpToolIcon, getFollowUpToolLabel } from './icons';
@@ -18,10 +19,12 @@ function summarizeSteps(steps: FollowUpStep[]) {
   const reads = uniqueFiles(['read_file']);
   const searches = ofTools(['grep', 'glob']).length;
   const edits = uniqueFiles(['write_file', 'edit_file']);
+  const deletes = uniqueFiles(['delete_file']);
   const parts = [
     reads > 0 && `read ${plural(reads, 'file')}`,
     searches > 0 && `searched ${plural(searches, 'time')}`,
     edits > 0 && `edited ${plural(edits, 'file')}`,
+    deletes > 0 && `deleted ${plural(deletes, 'file')}`,
   ].filter(Boolean);
   const summary = parts.length ? parts.join(' · ') : plural(steps.length, 'step');
   return summary.charAt(0).toUpperCase() + summary.slice(1);
@@ -79,7 +82,7 @@ export function FollowUpProgress({ steps, answer, filesChanged, diffs, isLive, s
               )}
               <div className="flex-1 min-w-0">
                 <span>{getFollowUpToolLabel(step.tool, step.args, step.status === 'running')}</span>
-                {step.status === 'completed' && step.resultPreview && step.tool !== 'write_file' && step.tool !== 'edit_file' && (
+                {step.status === 'completed' && step.resultPreview && !['write_file', 'edit_file', 'delete_file'].includes(step.tool) && (
                   <div className="mt-1 px-1.5 py-1 bg-background rounded text-[11px] font-mono text-muted-foreground whitespace-pre-wrap break-all max-h-[60px] overflow-hidden">
                     {step.resultPreview}
                   </div>
@@ -95,7 +98,7 @@ export function FollowUpProgress({ steps, answer, filesChanged, diffs, isLive, s
       {/* Answer */}
       {answer && (
         <div className="markdown-content mt-2.5 border-t border-border pt-2.5 text-[13px] leading-relaxed break-words">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ li: AutoDirListItem }}>{answer}</ReactMarkdown>
         </div>
       )}
 

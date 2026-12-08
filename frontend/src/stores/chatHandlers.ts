@@ -68,7 +68,6 @@ const _treeRefresh = throttle(() => void useFilesStore.getState().loadFileTree()
 
 function refreshFileTreeAfterAgentWrite() {
   if (_replaying) return;
-  useFilesStore.setState((s) => ({ saveVersion: s.saveVersion + 1 }));
   _treeRefresh();
 }
 

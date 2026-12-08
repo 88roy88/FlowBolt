@@ -110,7 +110,7 @@ export interface QuickParamOptions {
   description?: string;
 }
 
-export function quickParam(opts: QuickParamOptions): QuickParamDefinition {
+export function quickParam(opts: QuickParamOptions, queryDisplayName: string): QuickParamDefinition {
   const name = opts.name;
   const displayName = opts.displayName || name.charAt(0).toUpperCase() + name.slice(1);
   const type = opts.type || 'String';
@@ -121,6 +121,7 @@ export function quickParam(opts: QuickParamOptions): QuickParamDefinition {
   return {
     Name: name,
     DisplayName: displayName,
+    QueryDisplayName: queryDisplayName,
     Description: opts.description || null,
     Type: type,
     OntologyType: ontology,
@@ -139,8 +140,9 @@ export function quickParamsQuery(
   queryId: string,
   params: QuickParamOptions[]
 ): Record<string, QuickParamDefinition[]> {
+  const queryDisplayName = queryId.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   return {
-    [queryId]: params.map((p) => quickParam(p)),
+    [queryId]: params.map((p) => quickParam(p, queryDisplayName)),
   };
 }
 
