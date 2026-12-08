@@ -1,7 +1,11 @@
 import asyncio
 import logging
 import os
+import posixpath
+import re
+from contextlib import suppress
 from datetime import UTC, datetime
+from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
@@ -14,6 +18,12 @@ from flow44.sandbox.main import PnpmSandbox
 logger = logging.getLogger(__name__)
 
 _DIR = "src/dataSources"
+_SOURCE_SUFFIXES = (".ts", ".tsx", ".js", ".jsx")
+
+
+class Usage(BaseModel):
+    file: str
+    line: int
 
 
 class PackageUpdate(BaseModel):
@@ -25,6 +35,12 @@ class ParamLabel(BaseModel):
     cube_id: str
     name: str
     label: str
+
+
+class DataSourceInUse(RuntimeError):
+    def __init__(self, usages: list[Usage]) -> None:
+        super().__init__(f"Data source is used in {len(usages)} place(s)")
+        self.usages = usages
 
 
 def module_path(ds: DataSourceContext) -> str:
@@ -52,6 +68,43 @@ def _exists(sandbox: PnpmSandbox, path: str) -> bool:
 
 async def list_active_data_sources(project_id: str, sandbox: PnpmSandbox) -> list[DataSourceContext]:
     return [ds for ds in await get_project_data_sources(project_id) if _exists(sandbox, module_path(ds))]
+
+
+def _path_points_to_module(path: str, containing_file: str, module_name: str) -> bool:
+    target = re.sub(r"\.[jt]sx?$", "", path)
+    module = f"{_DIR}/{module_name}"
+    if target.startswith("."):
+        return posixpath.normpath(posixpath.join(posixpath.dirname(containing_file), target)) == module
+    target = target.lstrip("/")
+    return target in (module, f"dataSources/{module_name}") or target.endswith(f"/dataSources/{module_name}")
+
+
+def _scan(workspace: Path, ds: DataSourceContext) -> list[Usage]:
+    name = ds.sanitized_name
+    quoted_path = re.compile(rf"""["'`]([^"'`\n]*/{re.escape(name)}(?:\.[jt]sx?)?)["'`]""")
+    run_url = f"data-source/{ds.data_source_id}/"
+    usages: list[Usage] = []
+    for path in (workspace / "src").rglob("*"):
+        file = path.relative_to(workspace).as_posix()
+        if path.suffix not in _SOURCE_SUFFIXES or not path.is_file() or file == module_path(ds):
+            continue
+        content = path.read_text(encoding="utf-8", errors="replace")
+        for number, line in enumerate(content.split("\n"), start=1):
+            if run_url in line or any(_path_points_to_module(m[1], file, name) for m in quoted_path.finditer(line)):
+                usages.append(Usage(file=file, line=number))
+    return sorted(usages, key=lambda u: (u.file, u.line))
+
+
+async def find_usages(sandbox: PnpmSandbox, ds: DataSourceContext) -> list[Usage]:
+    return await asyncio.to_thread(_scan, Path(sandbox.workspace_dir), ds)
+
+
+async def delete_module(sandbox: PnpmSandbox, ds: DataSourceContext) -> None:
+    if usages := await find_usages(sandbox, ds):
+        raise DataSourceInUse(usages)
+    for path in (module_path(ds), f"{_DIR}/{ds.sanitized_name}.docs.md"):
+        with suppress(FileNotFoundError):
+            await sandbox.delete_file(path)
 
 
 async def read_package_updated_date(sandbox: PnpmSandbox, ds: DataSourceContext) -> str:
