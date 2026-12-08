@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-width="1" stroke-linejoin="round">
   <!-- Three stacked stripes forming a trapezoid, light to dark -->
-  <path d="M4.13 5.5H19.87L20.64 8.37H3.36Z" fill="#a8e4e0" stroke="#a8e4e0"/>
-  <path d="M2.77 10.57H21.23L21.99 13.43H2.01Z" fill="#2bbcc4" stroke="#2bbcc4"/>
-  <path d="M1.42 15.63H22.58L23.35 18.5H0.65Z" fill="#1aa6c8" stroke="#1aa6c8"/>
+  <path d="M6.97 6.73H17.03L18.41 9.11H5.59Z" fill="#a9e5ed" stroke="#a9e5ed"/>
+  <path d="M4.77 10.53H19.23L20.68 13.04H3.32Z" fill="#36bbce" stroke="#36bbce"/>
+  <path d="M2.5 14.42H21.5L23.17 17.31H0.83Z" fill="#197b9c" stroke="#197b9c"/>
 </svg>
