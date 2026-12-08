@@ -1,6 +1,5 @@
 import asyncio
 import os
-import shutil
 
 from flow44.sandbox.base import workspace_path
 from flow44.sandbox.manager import sandbox_manager
@@ -30,11 +29,11 @@ async def reinstall_dependencies(project_id: str) -> str:
     sandbox = await sandbox_manager.get_sandbox(project_id)
     try:
         sandbox.configure_npmrc()
-        await asyncio.to_thread(shutil.rmtree, os.path.join(workspace_dir, "node_modules"), True)
-        async for _ in sandbox.exec("pnpm install --frozen-lockfile 2>&1"):
-            pass
-        if not await asyncio.to_thread(os.path.isdir, os.path.join(workspace_dir, "node_modules")):
-            raise RuntimeError("pnpm install did not produce node_modules")
+        # CI=true: purge incompatible node_modules without a prompt (also implies --frozen-lockfile).
+        cmd = "CI=true pnpm install --frozen-lockfile 2>&1 && test -e node_modules/.bin/vite && echo __ok"
+        output = "".join([line async for line in sandbox.exec(cmd)])
+        if "__ok" not in output:
+            raise RuntimeError(f"pnpm install failed:\n{output}")
     finally:
         await sandbox_manager.suspend_sandbox(project_id)
     return "reinstalled"
