@@ -164,7 +164,7 @@ export function DataSourcesPanel() {
           ))}
         </ul>
         <div className="min-w-0 flex-1 border-s border-border">
-          <RunHistory dataSource={selected} />
+          <RunHistory dataSource={selected} updatedDate={selected && (updates.get(selected.data_source_id) ?? null)} />
         </div>
       </div>
     );

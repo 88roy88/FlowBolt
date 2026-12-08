@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CornerDownRight, History } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { logger } from '../../services/logger';
 import { useDataSourceActivityStore, type DataSourceCall } from '../../stores/dataSourceActivity';
 import type { ParamLabel, ProjectDataSource } from '../../types';
 import { describeParams, formatBody } from '../../utils/dataSourceParamsFormatting';
 import { readRunError } from '../../utils/dataSourceRunDetails';
 import { CopyButton } from '../ui/copy-button';
+import { PackageInfo } from './PackageInfo';
 import { ResultsWindow, type OpenedRun } from './runResults/ResultsWindow';
 import { RunError } from './runResults/RunError';
 import { RunResultsSummary } from './runResults/RunResultsSummary';
@@ -22,7 +24,7 @@ const RESULT_TEXT: Record<DataSourceCall['result'] | 'partial', string> = {
 interface RunProps {
   dataSourceId: string;
   call: DataSourceCall;
-  labels: ParamLabel[];
+  labels: Pick<ParamLabel, 'cube_id' | 'name' | 'label'>[];
   onOpen: (run: OpenedRun) => void;
 }
 
@@ -87,10 +89,30 @@ function Run({ dataSourceId, call, labels, onOpen }: RunProps) {
   );
 }
 
-export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | null }) {
+type Tab = 'package' | 'runs';
+
+interface RunHistoryProps {
+  dataSource: ProjectDataSource | null;
+  /** The package's date when it's newer than the data source's module, otherwise null. */
+  updatedDate: string | null;
+}
+
+export function RunHistory({ dataSource, updatedDate }: RunHistoryProps) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState<OpenedRun | null>(null);
   const calls = useDataSourceActivityStore((s) => (dataSource ? s.byId[dataSource.data_source_id]?.recent : undefined));
+  // Until one is picked, show the runs once there are any and what's known about the package before that.
+  const [picked, setPicked] = useState<{ id: string; tab: Tab } | null>(null);
+  // A new run switches to the runs, wherever the tab was left.
+  const latestId = calls?.[0]?.id ?? null;
+  const [seen, setSeen] = useState({ sourceId: dataSource?.data_source_id, latestId });
+  if (seen.sourceId !== dataSource?.data_source_id) {
+    setSeen({ sourceId: dataSource?.data_source_id, latestId });
+  } else if (seen.latestId !== latestId) {
+    setSeen({ sourceId: seen.sourceId, latestId });
+    if (dataSource && latestId !== null) setPicked({ id: dataSource.data_source_id, tab: 'runs' });
+  }
+  const tab: Tab = picked && picked.id === dataSource?.data_source_id ? picked.tab : calls?.length ? 'runs' : 'package';
 
   if (!dataSource) {
     return (
@@ -106,12 +128,27 @@ export function RunHistory({ dataSource }: { dataSource: ProjectDataSource | nul
 
   return (
     <section data-testid="data-source-history" className="flex h-full flex-col">
-      <h3 className="shrink-0 truncate border-b border-border px-3 py-1 text-[11px] text-muted-foreground">
-        <span className="font-medium text-foreground">{t('dataSources.recentRuns')}</span>
-        {' · '}
-        <bdi>{dataSource.name}</bdi>
-      </h3>
-      {calls?.length ? (
+      <div role="tablist" aria-label={t('dataSources.tabs.label')} className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1">
+        {(['package', 'runs'] as const).map((id) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            data-testid={`data-source-tab-${id}`}
+            onClick={() => setPicked({ id: dataSource.data_source_id, tab: id })}
+            className={cn(
+              'rounded-md px-2 py-0.5 text-[11px]',
+              tab === id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/50',
+            )}
+          >
+            {t(`dataSources.tabs.${id}`)}
+            {id === 'runs' && !!calls?.length && <span className="ms-1 text-muted-foreground">{calls.length}</span>}
+          </button>
+        ))}
+      </div>
+      {tab === 'package' ? (
+        <PackageInfo dataSource={dataSource} updatedDate={updatedDate} />
+      ) : calls?.length ? (
         <ul className="min-h-0 flex-1 overflow-auto">
           {calls.map((call) => (
             <Run
