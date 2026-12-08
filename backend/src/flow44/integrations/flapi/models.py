@@ -211,3 +211,4 @@ class PackageMetadata(PascalCaseBaseModel):
     description: str | None = None
     # output_queries_id: list[Any]
     queries: list[Query]
+    updated_date: str | None = None
