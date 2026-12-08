@@ -18,7 +18,7 @@ Every log entry, for every event, must carry these fields. Event-specific fields
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `event` | string | Yes | Fixed name of the event, for example `prompt_submitted`. |
-| `event_version` | integer | Yes | Version of this event's field structure. Starts at 1 and goes up when fields change. |
+| `event_version` | integer | Yes | Version of this event's field structure. Starts at 1 and goes up only if specified. |
 | `timestamp` | string (ISO 8601, UTC) | Yes | Time the action happened, set by the component that saw it. |
 | `user_id` | string | Yes | Enterprise ID of the user who caused the event. |
 | `session_id` | string | No | ID of the session in progress at event time. See Section 3. (Not yet implemented.) |
@@ -86,6 +86,15 @@ Trigger: the user sends an instruction to the model.
 | `prompt_sequence_number` | integer | Yes | Position of this prompt within its project, starting at 1. If a part of another branch, the position in that tree. |
 | `version_id` | string | Yes | The version ID the prompt was sent in. |
 | `selected_element_count` | integer | Yes | Number of preview elements the user attached to the prompt, 0 when none. |
+| `data_source_count` | integer | Yes | Number of data sources attached to the prompt, 0 when none. Includes sources attached by **Sync**. |
+
+#### `response_aborted`
+Trigger: the user presses Stop while the model is working, logged by the client once the outcome is known.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `outcome` | enum: `aborted`, `too_late` | Yes | `aborted` when the run was stopped and its changes discarded; `too_late` when the turn finished before the abort reached it. |
+| `elapsed_ms` | integer | Yes | Time from pressing Stop to the outcome. |
 
 
 #### `response_received` || Not yet implemented
@@ -119,6 +128,14 @@ Trigger: the user rates a response.
 | `rating_value` | enum: `up`, `down` | Yes | The rating the user gave. |
 | `rating_comment_provided` | boolean | Yes | Whether the user also left a comment. |
 
+#### `agent_max_iterations_reached`
+Trigger: an agent uses all its LLM turns for one prompt before it finishes. The agent then stops and tells the user what is left to do.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `agent` | enum: `followup` | Yes | Agent that reached the limit. |
+| `max_iterations` | integer | Yes | Turn limit in effect for the run. Set by `AIB_AI_FOLLOWUP_MAX_ITERATIONS`. |
+
 ### 4.3 Code Events
 
 #### `code_generated`
@@ -139,12 +156,20 @@ Trigger: the code view saves a file that the user edited by hand. The editor sav
 | `file_path` | string | Yes | Path of the file edited, relative to the project root. |
 
 #### `manual_edits_committed`
-Trigger: the user saves their manual edits as a new version.
+Trigger: the user saves their manual edits as a new version. Also emitted when the user removes a data source.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `version_id` | string | Yes | ID of the new version (the git commit SHA). |
+| `version_number` | integer | Yes | Number of the new version, as the user sees it (`v3` is 3). Version 0 is the blank scaffold. |
 | `file_count` | integer | Yes | Number of files changed in the version. |
+
+#### `manual_edits_discarded`
+Trigger: the user throws away their unsaved manual edits.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `file_count` | integer | Yes | Number of files that held unsaved edits. |
 
 #### `file_created`
 Trigger: a new file appears in the project, from the model or the user.
@@ -181,13 +206,59 @@ Trigger: the user adds a data source to the project.
 | `data_source_type` | string | Yes | Type of data source, for now it is only `package`. |
 | `data_source_id` | string | Yes | ID of the underlying data source. |
 
-#### `data_source_removed` || Not yet implemented (no way to manually remove a data source)
-Trigger: the user removes a data source from the project.
+#### `data_source_removed`
+Trigger: a data source is removed from the project, after the user confirms.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `data_source_id` | string | Yes | ID of the data source. |
-| `data_source_type` | string | Yes | Type of data source, for now it is only `package`. |
+| `data_source_type` | string | Yes | Type of data source. |
+
+#### `data_source_sync_clicked`
+Trigger: the user clicks **Sync** on a data source. This puts a message in the chat input and attaches the data source. It sends nothing, so this event does not mean that a sync happened. Each click counts.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `data_source_id` | string | Yes | ID of the data source. |
+| `update_available` | boolean | Yes | True if **Sync** showed that the package has an update. False also when the app could not check, for example when the data source has no recorded package date. |
+
+#### `data_source_adjust_selected`
+Trigger: the user picks an option in the **Adjust** menu of a data source. This puts a message in the chat input. It sends nothing.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `data_source_id` | string | Yes | ID of the data source. |
+| `issue` | enum: `not_running`, `running_when_it_should_not`, `wrong_params` | Yes | The problem the user picked. |
+
+#### `data_source_usage_removal_requested`
+Trigger: removing a data source is blocked because the app's code uses it, and the user clicks **Ask AI to remove usages**. This puts a message in the chat input. It sends nothing.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `data_source_id` | string | Yes | ID of the data source. |
+| `usage_count` | integer | Yes | Number of places in the code that use the data source, as listed to the user. |
+
+#### `data_source_params_copied`
+Trigger: the user copies the parameters of a preview run, and the copy succeeds. The event never carries the parameters.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `data_source_id` | string | Yes | ID of the data source. |
+
+#### `data_source_package_link_clicked`
+Trigger: the user opens the package of a data source from the link in its title. A click or a middle click counts; opening it from the browser's right-click menu does not.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `data_source_id` | string | Yes | ID of the data source. |
+
+#### `data_source_trace_link_clicked`
+Trigger: the user opens **Trace** in the results or error window of a preview run. Counted the same way as `data_source_package_link_clicked`.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `data_source_id` | string | Yes | ID of the data source. |
+| `flow_trace_id` | string | Yes | Trace ID of the run, as in `flapi_call_made`. |
 
 #### `flapi_call_made`
 Trigger: the running app calls flapi.
@@ -197,6 +268,8 @@ Trigger: the running app calls flapi.
 | `data_source_id` | string | Yes | Package this call belongs to. |
 | `endpoint` | string | Yes | flapi endpoint called. |
 | `duration_ms` | integer | Yes | Time from request to response. |
+| `app_source` | enum: `preview`, `published` | No | Whether the call came from the builder preview or a published app. Sent by the app itself, so absent for apps built from an older template. |
+| `flow_trace_id` | string | No | Trace ID returned by flapi next to the results. |
 | `status_code` | integer | Yes | HTTP status code of the response. |
 | `is_error` | boolean | Yes | True if the call failed, false if successful. |
 | `error_message` | string | No | Short, sanitized error text, present only when `is_error` is true. |
@@ -256,5 +329,36 @@ Trigger: a user shares the link to a published app.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `share_method` | enum: `link_copy`, `email`, `other` | No | Method used to share the link. |
+
+### 4.7 App View Events
+
+#### `page_viewed`
+Trigger: the backend serves a page load of a generated app: a published app at `/shared/<handle>/` (including inside an iframe), or a preview opened in its own tab. The builder's preview iframe does not count. A reload counts again; navigation inside the app does not. Published apps are served without sign-in: for their views `user_id` is present only when the viewer's browser sends the builder's sign-in cookie, and absent otherwise (for example on the first load from a link on another site).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `view_source` | enum: `production`, `preview` | Yes | Whether the published app or the preview was viewed. |
+
+### 4.8 Version Events
+
+A version is one git commit. Its number is its position in the project's version list, starting at 0. After a restore, the next new versions reuse the numbers of the removed versions.
+
+#### `version_previewed`
+Trigger: the user opens a version to look at it, without changing the project history. Opening the newest version also logs this event.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `version_id` | string | Yes | ID of the version opened (the git commit SHA). |
+| `version_number` | integer | Yes | Number of the version opened. |
+| `versions_behind` | integer | Yes | Number of newer versions that exist, 0 for the newest version. |
+
+#### `version_restored`
+Trigger: the user restores the project to an earlier version. The newer versions and their chat messages are removed.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `version_id` | string | Yes | ID of the version restored to. |
+| `version_number` | integer | Yes | Number of the version restored to. |
+| `versions_discarded` | integer | Yes | Number of newer versions removed by the restore. |
 
 ---

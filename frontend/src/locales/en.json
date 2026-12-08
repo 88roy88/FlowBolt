@@ -1,5 +1,7 @@
 {
   "common": {
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy",
     "cancel": "Cancel",
     "close": "Close",
     "create": "Create",
@@ -102,6 +104,8 @@
   },
   "terminal": {
     "terminal": "Terminal",
+    "expandPanel": "Open panel",
+    "collapsePanel": "Close panel",
     "adminOnly": "Visible to admins only",
     "console": "Console",
     "server": "Server",
@@ -111,6 +115,138 @@
     "entry": "entry",
     "entries": "entries",
     "noConsoleOutput": "No console output"
+  },
+  "dataSources": {
+    "title": "Data Sources",
+    "empty": "No data sources in this project yet",
+    "addHint": "To add one, click <plus/> in the chat box, pick a data source, then send a message saying how the app should use it.",
+    "loadFailed": "Couldn't load the data sources",
+    "running": "Running",
+    "notRun": "Not run yet",
+    "ran": "Ran {{count}}×",
+    "showCalls": "Show its recent runs",
+    "noCalls": "No runs since the preview loaded",
+    "tabs": {
+      "label": "Data source details",
+      "package": "Info",
+      "runs": "Recent runs"
+    },
+    "info": {
+      "lastSynced": "Last synced",
+      "packageUpdated": "Package updated",
+      "unknown": "Unknown",
+      "updateAvailable": "Update available",
+      "params": "Quick parameters",
+      "noParams": "This data source takes no parameters",
+      "required": "Required"
+    },
+    "selectForRuns": "Select a data source to see its recent runs",
+    "copy": "Copy parameters",
+    "copyCut": "These params are too large to copy: they arrived cut short",
+    "copyError": "Copy error",
+    "openPackage": "Open the package in a new tab",
+    "trace": "Trace",
+    "viewDetails": "View details",
+    "explorer": {
+      "summary": "Summary",
+      "raw": "Raw",
+      "wrap": "Wrap",
+      "copyException": "Copy exception"
+    },
+    "errorKinds": {
+      "blacklisted": "Blacklisted user or package",
+      "unauthorized": "Not authorized",
+      "forbidden": "Access denied",
+      "rateLimited": "Too many requests",
+      "quickParameters": "Invalid quick parameters",
+      "parameters": "Invalid parameters",
+      "load": "The package failed to load",
+      "timeout": "Timed out"
+    },
+    "errorFields": {
+      "type": "Type",
+      "message": "Message",
+      "details": "Details",
+      "status": "Status",
+      "traceId": "Trace ID",
+      "exception": "Exception",
+      "queryErrors": "Query errors ({{count}})",
+      "unnamedQuery": "Query {{number}}"
+    },
+    "errorUnknown": "Unknown error",
+    "results": {
+      "skippedCount_one": "{{count}} skipped",
+      "skippedCount_other": "{{count}} skipped",
+      "skippedOnly": "Skipped {{count}}",
+      "skippedRow": "Skipped",
+      "errorTitle": "Run error · {{time}}",
+      "failedCount_one": "{{count}} failed",
+      "failedCount_other": "{{count}} failed",
+      "failedOnly": "Failed {{count}}",
+      "failedRow": "Failed",
+      "queries_one": "{{count}} query",
+      "queries_other": "{{count}} queries",
+      "emptyCount_one": "{{count}} empty",
+      "emptyCount_other": "{{count}} empty",
+      "allReturned_one": "returned results",
+      "allReturned_other": "all returned results",
+      "none": "No queries in the response",
+      "title": "Results · {{time}}",
+      "search": "Search queries…",
+      "all": "All {{count}}",
+      "emptyOnly": "Empty {{count}}",
+      "query": "Query",
+      "count": "Results",
+      "noMatch": "No queries match"
+    },
+    "noParams": "No parameters",
+    "result": {
+      "partial": "Partially failed",
+      "running": "Running",
+      "ok": "Succeeded",
+      "error": "Failed",
+      "aborted": "Cancelled"
+    },
+    "resyncNoUpdate": "Re-sync with the package (no update detected)",
+    "resyncUnknown": "Re-sync with the package (there's no recorded date to check for updates)",
+    "sync": "Sync",
+    "updateTooltip": "The package was updated on {{date}}. Sync to update your app.",
+    "adjust": "Adjust",
+    "adjustTooltip": "Ask the AI about this data source",
+    "issues": {
+      "notRunning": "This isn't running when it should",
+      "runningWhenItShouldNot": "This is running when it shouldn't",
+      "wrongParams": "The parameters this gets are wrong"
+    },
+    "prompts": {
+      "notRunning": "The \"{{name}}\" data source ({{path}}) isn't running when it should.",
+      "runningWhenItShouldNot": "The \"{{name}}\" data source ({{path}}) is running when it shouldn't.",
+      "wrongParams": "The \"{{name}}\" data source ({{path}}) is getting the wrong parameters.",
+      "sync": "Sync the \"{{name}}\" data source ({{path}}) with the latest version of its package, and adjust the app if anything changed.",
+      "removeUsages": "Remove every use of the \"{{name}}\" data source ({{path}}) from the app. It's used in: {{places}}. Don't edit or delete the files in src/dataSources/; I'll remove the data source afterwards."
+    },
+    "remove": "Remove data source",
+    "dialog": {
+      "title": "Remove \"{{name}}\"?",
+      "checking": "Checking where it's used…",
+      "confirm": "The app's code doesn't use this data source. Its generated files will be deleted and saved as a new version.",
+      "inUse": "The app's code still uses this data source, so it can't be removed yet:",
+      "askAi": "Ask AI to remove usages",
+      "remove": "Remove"
+    },
+    "disabled": {
+      "readOnly": "You have read-only access",
+      "notBuilt": "Available after the app is built"
+    },
+    "errors": {
+      "check": "Couldn't check where it's used",
+      "remove": "Couldn't remove the data source",
+      "dirty_workspace": "Save or discard your unsaved edits first",
+      "run_active": "Wait for the AI to finish",
+      "previewing": "Go back to the latest version first",
+      "busy": "Another change is in progress, try again",
+      "not_built": "Available after the app is built"
+    }
   },
   "preview": {
     "title": "Preview",
@@ -144,7 +280,15 @@
   },
   "chat": {
     "chat": "Chat",
+    "stop": "Stop and discard changes",
+    "queue": {
+      "title": "Queued messages",
+      "add": "Queue message",
+      "send": "Send now",
+      "remove": "Remove from queue"
+    },
     "scrollToBottom": "Scroll to bottom",
+    "stepLimitReached": "I reached the step limit before finishing. Reply \"continue\" and I'll pick up where I left off.",
     "today": "Today",
     "yesterday": "Yesterday",
     "messageTooLong": "Message is too long ({{length}} / {{max}} characters)",
@@ -155,6 +299,7 @@
       "reviewPlan": "Review the plan above, then accept or modify",
       "reviewInterview": "Answer the questions above, or skip",
       "working": "AI is working...",
+      "queue": "Type a message to queue it for when the AI finishes",
       "readOnly": "View-only access",
       "default": "What do you want to build? Click on + to add flow packages."
     },
@@ -239,8 +384,12 @@
     "colName": "Project",
     "colOwner": "Owner",
     "colUrl": "URL",
+    "colType": "Type",
     "colCreated": "Created",
     "colPublished": "Published",
+    "colLiveViews": "Live views",
+    "colPreviewViews": "Preview views",
+    "colPreviewViewsHint": "Only previews opened in their own tab, e.g. from a link. The builder's preview pane isn't counted.",
     "openProject": "Open project",
     "searchApps": "Search by project, owner or URL",
     "noMatches": "No matching apps"
@@ -283,8 +432,8 @@
     "copyLink": "Copy link",
     "openLive": "Open Live",
     "publishing": "Publishing...",
-    "chooseSlugTitle": "Choose a custom URL",
-    "chooseSlugSubtitle": "Pick a short, memorable name for your app's public link",
+    "publishTitle": "Publish your app",
+    "publishSubtitle": "Choose its link and tell us about it",
     "slugLabel": "Custom URL",
     "slugPlaceholder": "my-awesome-app",
     "slugAvailable": "Available",
@@ -293,14 +442,21 @@
     "slugChecking": "Checking...",
     "publishWithSlug": "Publish",
     "skipSlug": "Use default link",
-    "republishTitle": "Republish project",
-    "republishSubtitle": "Your app will be updated at the same URL",
+    "republishTitle": "Republish your app",
+    "republishSubtitle": "Update the live version and review its details",
     "currentUrl": "Current URL",
     "changeUrl": "Change URL",
     "cancelChange": "Cancel",
     "republish": "Republish",
     "republishWithNewSlug": "Republish with new URL",
     "overwriteWarning": "This will replace the currently published version.",
-    "slugChangeWarning": "Changing the URL will permanently disable the old link."
+    "slugChangeWarning": "Changing the URL will permanently disable the old link.",
+    "optional": "optional",
+    "appTypeLabel": "App type",
+    "descriptionLabel": "App description",
+    "descriptionPlaceholder": "What does your app do?",
+    "reasonLabel": "Why did you build this app in BuildApp?",
+    "reasonPlaceholder": "Choose a reason",
+    "formLoadFailed": "Couldn't load the publish form."
   }
 }

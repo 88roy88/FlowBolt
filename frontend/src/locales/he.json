@@ -1,5 +1,7 @@
 {
   "common": {
+    "copied": "הועתק",
+    "copyFailed": "ההעתקה נכשלה",
     "cancel": "ביטול",
     "close": "סגור",
     "create": "צור",
@@ -102,6 +104,8 @@
   },
   "terminal": {
     "terminal": "טרמינל",
+    "expandPanel": "פתח חלונית",
+    "collapsePanel": "סגור חלונית",
     "adminOnly": "גלוי למנהלים בלבד",
     "console": "קונסול",
     "server": "שרת",
@@ -111,6 +115,143 @@
     "entry": "רשומה",
     "entries": "רשומות",
     "noConsoleOutput": "אין פלט קונסול"
+  },
+  "dataSources": {
+    "title": "מקורות נתונים",
+    "empty": "אין עדיין מקורות נתונים בפרויקט",
+    "addHint": "כדי להוסיף, לחץ על <plus/> בתיבת הצ'אט, בחר מקור נתונים, ושלח הודעה שמתארת איך האפליקציה צריכה להשתמש בו.",
+    "loadFailed": "לא ניתן לטעון את מקורות הנתונים",
+    "running": "רץ",
+    "notRun": "טרם רץ",
+    "ran": "רץ {{count}}×",
+    "showCalls": "הצג את ההרצות האחרונות",
+    "tabs": {
+      "label": "פרטי מקור הנתונים",
+      "package": "מידע",
+      "runs": "הרצות אחרונות"
+    },
+    "info": {
+      "lastSynced": "סונכרן לאחרונה",
+      "packageUpdated": "החבילה עודכנה",
+      "unknown": "לא ידוע",
+      "updateAvailable": "יש עדכון זמין",
+      "params": "פרמטרים מהירים",
+      "noParams": "מקור הנתונים הזה לא מקבל פרמטרים",
+      "required": "חובה"
+    },
+    "noCalls": "אין הרצות מאז טעינת התצוגה המקדימה",
+    "selectForRuns": "בחר מקור נתונים כדי לראות את ההרצות האחרונות שלו",
+    "copy": "העתק פרמטרים",
+    "copyCut": "הפרמטרים גדולים מדי להעתקה: הם התקבלו חתוכים",
+    "copyError": "העתק שגיאה",
+    "openPackage": "פתיחת החבילה בלשונית חדשה",
+    "trace": "מעקב",
+    "viewDetails": "הצג פרטים",
+    "explorer": {
+      "summary": "תקציר",
+      "raw": "גולמי",
+      "wrap": "גלישת שורות",
+      "copyException": "העתק חריגה"
+    },
+    "errorKinds": {
+      "blacklisted": "המשתמש או החבילה ברשימה השחורה",
+      "unauthorized": "אין הרשאה",
+      "forbidden": "הגישה נדחתה",
+      "rateLimited": "יותר מדי בקשות",
+      "quickParameters": "פרמטרים מהירים לא תקינים",
+      "parameters": "פרמטרים לא תקינים",
+      "load": "טעינת החבילה נכשלה",
+      "timeout": "תם הזמן המוקצב"
+    },
+    "errorFields": {
+      "type": "סוג",
+      "message": "הודעה",
+      "details": "פרטים",
+      "status": "קוד סטטוס",
+      "traceId": "מזהה מעקב",
+      "exception": "חריגה",
+      "queryErrors": "שגיאות שאילתות ({{count}})",
+      "unnamedQuery": "שאילתה {{number}}"
+    },
+    "errorUnknown": "שגיאה לא ידועה",
+    "results": {
+      "skippedCount_one": "אחת דולגה",
+      "skippedCount_two": "{{count}} דולגו",
+      "skippedCount_other": "{{count}} דולגו",
+      "skippedOnly": "דולגו {{count}}",
+      "skippedRow": "דולגה",
+      "errorTitle": "שגיאת הרצה · {{time}}",
+      "failedCount_one": "אחת נכשלה",
+      "failedCount_two": "{{count}} נכשלו",
+      "failedCount_other": "{{count}} נכשלו",
+      "failedOnly": "נכשלו {{count}}",
+      "failedRow": "נכשלה",
+      "queries_one": "שאילתה אחת",
+      "queries_two": "{{count}} שאילתות",
+      "queries_other": "{{count}} שאילתות",
+      "emptyCount_one": "אחת ריקה",
+      "emptyCount_two": "{{count}} ריקות",
+      "emptyCount_other": "{{count}} ריקות",
+      "allReturned_one": "החזירה תוצאות",
+      "allReturned_two": "כולן החזירו תוצאות",
+      "allReturned_other": "כולן החזירו תוצאות",
+      "none": "אין שאילתות בתגובה",
+      "title": "תוצאות · {{time}}",
+      "search": "חיפוש שאילתות…",
+      "all": "הכל {{count}}",
+      "emptyOnly": "ריקות {{count}}",
+      "query": "שאילתה",
+      "count": "תוצאות",
+      "noMatch": "אין שאילתות תואמות"
+    },
+    "noParams": "ללא פרמטרים",
+    "result": {
+      "partial": "נכשל חלקית",
+      "running": "רץ",
+      "ok": "הצליח",
+      "error": "נכשל",
+      "aborted": "בוטל"
+    },
+    "resyncNoUpdate": "סנכרון מחדש עם החבילה (לא זוהה עדכון)",
+    "resyncUnknown": "סנכרון מחדש עם החבילה (אין תאריך שמור לבדיקת עדכונים)",
+    "sync": "סנכרון",
+    "updateTooltip": "החבילה עודכנה בתאריך {{date}}. סנכרן כדי לעדכן את האפליקציה.",
+    "adjust": "התאמה",
+    "adjustTooltip": "פנה ל-AI לגבי מקור הנתונים",
+    "issues": {
+      "notRunning": "זה לא רץ כשהוא אמור",
+      "runningWhenItShouldNot": "זה רץ כשהוא לא אמור",
+      "wrongParams": "הפרמטרים שזה מקבל שגויים"
+    },
+    "prompts": {
+      "notRunning": "מקור הנתונים \"{{name}}\" ({{path}}) לא רץ כשהוא אמור.",
+      "runningWhenItShouldNot": "מקור הנתונים \"{{name}}\" ({{path}}) רץ כשהוא לא אמור.",
+      "wrongParams": "מקור הנתונים \"{{name}}\" ({{path}}) מקבל פרמטרים שגויים.",
+      "sync": "סנכרן את מקור הנתונים \"{{name}}\" ({{path}}) עם הגרסה האחרונה של החבילה שלו, והתאם את האפליקציה אם משהו השתנה.",
+      "removeUsages": "הסר מהאפליקציה כל שימוש במקור הנתונים \"{{name}}\" ({{path}}). הוא בשימוש ב: {{places}}. אל תערוך ואל תמחק את הקבצים ב-src/dataSources/; אסיר את מקור הנתונים לאחר מכן."
+    },
+    "remove": "הסר מקור נתונים",
+    "dialog": {
+      "title": "להסיר את \"{{name}}\"?",
+      "checking": "בודק היכן הוא בשימוש…",
+      "confirm": "קוד האפליקציה לא משתמש במקור הנתונים הזה. הקבצים שנוצרו עבורו יימחקו ויישמרו כגרסה חדשה.",
+      "inUse": "קוד האפליקציה עדיין משתמש במקור הנתונים הזה, ולכן עוד לא ניתן להסיר אותו:",
+      "askAi": "בקש מה-AI להסיר את השימושים",
+      "remove": "הסר"
+    },
+    "disabled": {
+      "readOnly": "יש לך הרשאת קריאה בלבד",
+      "notBuilt": "זמין לאחר בניית האפליקציה"
+    },
+    "errors": {
+      "check": "לא ניתן לבדוק היכן הוא בשימוש",
+      "remove": "לא ניתן להסיר את מקור הנתונים",
+      "dirty_workspace": "יש לשמור או לבטל קודם את העריכות שלא נשמרו",
+      "run_active": "יש להמתין לסיום העבודה של ה-AI",
+      "previewing": "יש לחזור קודם לגרסה האחרונה",
+      "busy": "שינוי אחר מתבצע, נסה שוב",
+      "not_built": "זמין לאחר בניית האפליקציה"
+    }
   },
   "preview": {
     "title": "תצוגה מקדימה",
@@ -144,7 +285,15 @@
   },
   "chat": {
     "chat": "צ'אט",
+    "stop": "עצור ובטל את השינויים",
+    "queue": {
+      "title": "הודעות בתור",
+      "add": "הוסף לתור",
+      "send": "שלח עכשיו",
+      "remove": "הסר מהתור"
+    },
     "scrollToBottom": "גלול לתחתית",
+    "stepLimitReached": "הגעתי למגבלת הצעדים לפני שסיימתי. כתוב \"המשך\" ואמשיך מאיפה שעצרתי.",
     "today": "היום",
     "yesterday": "אתמול",
     "messageTooLong": "ההודעה ארוכה מדי ({{length}} / {{max}} תווים)",
@@ -155,6 +304,7 @@
       "reviewPlan": "בדוק את התוכנית למעלה, ולאחר מכן אשר או שנה",
       "reviewInterview": "ענה על השאלות למעלה, או דלג",
       "working": "הבינה המלאכותית עובדת...",
+      "queue": "כתוב הודעה כדי להוסיף אותה לתור עד שהבינה המלאכותית תסיים",
       "readOnly": "גישת צפייה בלבד",
       "default": "מה תרצה לבנות? לחץ על + כדי להוסיף מארזי פלואו."
     },
@@ -239,8 +389,12 @@
     "colName": "פרויקט",
     "colOwner": "בעלים",
     "colUrl": "כתובת",
+    "colType": "סוג",
     "colCreated": "נוצר",
     "colPublished": "פורסם",
+    "colLiveViews": "צפיות באתר",
+    "colPreviewViews": "צפיות בתצוגה מקדימה",
+    "colPreviewViewsHint": "רק תצוגות מקדימות שנפתחו בטאב משלהן, למשל מקישור. התצוגה המקדימה בתוך הבונה לא נספרת.",
     "openProject": "פתח פרויקט",
     "searchApps": "חיפוש לפי פרויקט, בעלים או כתובת",
     "noMatches": "אין אפליקציות תואמות"
@@ -284,8 +438,8 @@
     "copyLink": "העתק קישור",
     "openLive": "פתח גרסה חיה",
     "publishing": "מפרסם...",
-    "chooseSlugTitle": "בחר כתובת URL מותאמת אישית",
-    "chooseSlugSubtitle": "בחר שם קצר וקליט לקישור הציבורי של האפליקציה",
+    "publishTitle": "פרסום האפליקציה",
+    "publishSubtitle": "בחר קישור וספר לנו עליה",
     "slugLabel": "כתובת URL מותאמת",
     "slugPlaceholder": "האפליקציה-שלי",
     "slugAvailable": "זמין",
@@ -294,14 +448,21 @@
     "slugChecking": "בודק...",
     "publishWithSlug": "פרסם",
     "skipSlug": "השתמש בקישור ברירת מחדל",
-    "republishTitle": "פרסם מחדש",
-    "republishSubtitle": "האפליקציה תתעדכן באותה כתובת URL",
+    "republishTitle": "פרסום מחדש של האפליקציה",
+    "republishSubtitle": "עדכן את הגרסה החיה ובדוק את הפרטים שלה",
     "currentUrl": "כתובת URL נוכחית",
     "changeUrl": "שנה כתובת URL",
     "cancelChange": "ביטול",
     "republish": "פרסם מחדש",
     "republishWithNewSlug": "פרסם עם כתובת URL חדשה",
     "overwriteWarning": "פעולה זו תחליף את הגרסה המפורסמת הנוכחית.",
-    "slugChangeWarning": "שינוי הכתובת ישבית לצמיתות את הקישור הישן."
+    "slugChangeWarning": "שינוי הכתובת ישבית לצמיתות את הקישור הישן.",
+    "optional": "לא חובה",
+    "appTypeLabel": "סוג האפליקציה",
+    "descriptionLabel": "תיאור האפליקציה",
+    "descriptionPlaceholder": "מה האפליקציה שלך עושה?",
+    "reasonLabel": "למה בנית את האפליקציה הזו ב-BuildApp?",
+    "reasonPlaceholder": "בחר סיבה",
+    "formLoadFailed": "טעינת טופס הפרסום נכשלה."
   }
 }

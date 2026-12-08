@@ -1,5 +1,5 @@
 import { authSession, credentialsStore } from '../auth';
-import type { AssignableRole, FileEntry, Project, AIModel, DataSourceSearchResult, ProjectMember, ProjectGroupGrant, PlatformUser, PlatformGroup, UserStatus, AdUser, AdGroup } from '../types';
+import type { AssignableRole, FileEntry, Project, AIModel, DataSourceSearchResult, ProjectDataSource, DataSourceUpdate, ProjectMember, ProjectGroupGrant, PlatformUser, PlatformGroup, UserStatus, AdUser, AdGroup, PublishDetails, PublishFormConfig, DataSourceUsage } from '../types';
 import type { LogEvent } from './logger';
 
 const BASE = '/api';
@@ -203,6 +203,10 @@ export async function fetchDefaultModel(): Promise<string> {
 
 export interface ClientConfig {
   chat_message_max_chars: number;
+  app_description_max_chars: number;
+  publish_form: PublishFormConfig;
+  data_source_package_url: string | null;
+  data_source_trace_url: string | null;
 }
 
 export async function fetchClientConfig(): Promise<ClientConfig> {
@@ -212,6 +216,22 @@ export async function fetchClientConfig(): Promise<ClientConfig> {
 export async function searchDataSources(queryOrId: string): Promise<DataSourceSearchResult[]> {
   // Backend strips the Bearer prefix before forwarding to FLAPI, so the shared helper is safe here.
   return request<DataSourceSearchResult[]>(`/data-source/search/${encodeURIComponent(queryOrId)}`);
+}
+
+export async function fetchProjectDataSources(projectId: string): Promise<ProjectDataSource[]> {
+  return request<ProjectDataSource[]>(`/projects/${projectId}/data-sources`);
+}
+
+export async function fetchDataSourceUpdates(projectId: string): Promise<DataSourceUpdate[]> {
+  return request<DataSourceUpdate[]>(`/projects/${projectId}/data-sources/updates`);
+}
+
+export async function fetchDataSourceUsages(projectId: string, dataSourceId: string): Promise<DataSourceUsage[]> {
+  return request<DataSourceUsage[]>(`/projects/${projectId}/data-sources/${encodeURIComponent(dataSourceId)}/usages`);
+}
+
+export async function deleteProjectDataSource(projectId: string, dataSourceId: string): Promise<void> {
+  await request(`/projects/${projectId}/data-sources/${encodeURIComponent(dataSourceId)}`, { method: 'DELETE' });
 }
 
 export function downloadZip(projectId: string): void {
@@ -224,10 +244,14 @@ export function downloadSingleHtml(projectId: string): void {
   window.open(`${BASE}/export/${projectId}/html`, '_blank');
 }
 
-export async function publishToS3(projectId: string, slug?: string): Promise<{ url: string; handle: string }> {
+export async function publishToS3(
+  projectId: string,
+  details: PublishDetails,
+  slug?: string,
+): Promise<{ url: string; handle: string }> {
   return request<{ url: string; handle: string }>(`/export/${projectId}/publish`, {
     method: 'POST',
-    body: JSON.stringify({ slug: slug ?? null }),
+    body: JSON.stringify({ ...details, slug: slug ?? null }),
   });
 }
 
@@ -345,6 +369,9 @@ export async function fetchPublishedApps(): Promise<{
   public_path: string;
   created_at: string;
   published_at: string;
+  app_type: string | null;
+  production_views: number;
+  preview_views: number;
 }[]> {
   return request('/admin/published-apps');
 }

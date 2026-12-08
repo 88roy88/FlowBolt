@@ -12,6 +12,7 @@ import { credentialsStore } from '../../auth';
 import { useDebouncedCallback } from '../../hooks/useDebounce';
 import { TOOLBAR_SOURCE } from '../../hooks/usePreviewToolbarBridge';
 import { logger } from '../../services/logger';
+import { useDataSourceActivityStore } from '../../stores/dataSourceActivity';
 import { formatPreviewRoute } from '../../utils/previewRoute';
 
 type PreviewLoadTrigger = 'manual_refresh' | 'auto_on_code_change';
@@ -48,6 +49,8 @@ export function Preview() {
     credentialsStore.ensureCookie();
     setPreviewUrl(`/api/preview/${projectId}/proxy/`);
   }, [projectId]);
+
+  useEffect(() => () => useDataSourceActivityStore.getState().clearRunning(), []);
 
   // Only the iframe's page counts: tabs opened from the preview report theirs here too.
   useEffect(() => {
@@ -103,7 +106,7 @@ export function Preview() {
 
   const handlePublish = useCallback(() => {
     if (projectId) {
-      usePublishStore.getState().open(projectId, currentProject?.published_url);
+      usePublishStore.getState().open(projectId, currentProject?.published_url, currentProject ?? undefined);
     }
   }, [projectId, currentProject]);
 

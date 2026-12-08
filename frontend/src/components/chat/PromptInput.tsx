@@ -4,8 +4,9 @@ import { useChatStore } from '../../stores/chat';
 import { isAwaitingPlanApproval, isAwaitingInterview } from '../../stores/chatAgentState';
 import { useSessionStore } from '../../stores/session';
 import { LOCK_MESSAGES, useWorkspaceLock } from '../../stores/workspaceLock';
-import { ArrowUp, CirclePlus, Loader2, SquareDashedMousePointer, X } from 'lucide-react';
+import { ArrowUp, CirclePlus, Loader2, Square, SquareDashedMousePointer, X } from 'lucide-react';
 import { DataSourceSelector } from './DataSourceSelector';
+import { QueuedMessages } from './QueuedMessages';
 import { ModelSelector } from './ModelSelector';
 import { ModeSelector } from './ModeSelector';
 import { MessageLengthHint } from './MessageLengthHint';
@@ -31,8 +32,13 @@ export function PromptInput() {
   const [showDsSelector, setShowDsSelector] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const sendMessage = useChatStore((s) => s.sendMessage);
+  const queueMessage = useChatStore((s) => s.queueMessage);
+  const abortTurn = useChatStore((s) => s.abortTurn);
+  const aborting = useChatStore((s) => s.aborting);
   const value = useChatStore((s) => s.draft);
   const setValue = useChatStore((s) => s.setDraft);
+  const focusRequest = useChatStore((s) => s.draftFocusRequest);
+  const handledFocusRequest = useRef(focusRequest);
   const agentPhase = useChatStore((s) => s.agentPhase);
   const awaitingPlan = useChatStore(isAwaitingPlanApproval);
   const awaitingInterview = useChatStore(isAwaitingInterview);
@@ -47,7 +53,7 @@ export function PromptInput() {
   const maxChars = useClientConfig()?.chat_message_max_chars ?? null;
   const length = value.trim().length;
   const tooLong = maxChars !== null && length > maxChars;
-  const inputBlocked = lock !== null || awaitingPlan || awaitingInterview || isCreating;
+  const inputBlocked = (lock !== null && lock !== 'run_active') || awaitingPlan || awaitingInterview || isCreating;
   // No project open: submitting starts a new one, if the user may create projects
   const startsProject = !projectId && canCreate;
 
@@ -58,10 +64,19 @@ export function PromptInput() {
     el.style.height = Math.min(el.scrollHeight, 200) + 'px';
   }, [value]);
 
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el || focusRequest === handledFocusRequest.current) return;
+    handledFocusRequest.current = focusRequest;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [focusRequest]);
+
   const handleSubmit = () => {
     const trimmed = value.trim();
     if (!trimmed || inputBlocked || tooLong) return;
-    if (projectId) sendMessage(trimmed);
+    if (projectId && agentBusy) queueMessage(trimmed);
+    else if (projectId) sendMessage(trimmed);
     else if (startsProject) void startProjectFromPrompt(trimmed);
   };
 
@@ -73,6 +88,7 @@ export function PromptInput() {
   };
 
   const disabled = inputBlocked || (!projectId && !startsProject);
+  const canStop = agentBusy && !awaitingPlan && !awaitingInterview && !!projectId;
   const canSend = length > 0 && !disabled && !tooLong;
   const dsOpen = showDsSelector && !disabled;
 
@@ -93,6 +109,7 @@ export function PromptInput() {
     if (!projectId && !startsProject) return t('chat.placeholder.selectProject');
     if (awaitingPlan) return t('chat.placeholder.reviewPlan');
     if (awaitingInterview) return t('chat.placeholder.reviewInterview');
+    if (lock === 'run_active') return t('chat.placeholder.queue');
     if (lock) return t(LOCK_MESSAGES[lock]);
     return t('chat.placeholder.default');
   };
@@ -121,6 +138,8 @@ export function PromptInput() {
         </div>
       ) : null}
 
+      <QueuedMessages />
+
       <div
         className={`flex flex-col gap-2 bg-surface rounded-2xl p-2.5 transition-all duration-200 ${
           focused && !disabled
@@ -145,7 +164,7 @@ export function PromptInput() {
               </Badge>
             ))}
             {!dsOpen && selectedDataSources.map((c) => (
-              <Badge key={c.id} variant="accent" className="gap-1">
+              <Badge key={c.id} variant="accent" className="gap-1" data-testid="data-source-chip">
                 <span className="font-medium">{c.name}</span>
                 <button
                   onClick={() => removeDataSource(c.id)}
@@ -169,6 +188,7 @@ export function PromptInput() {
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
+          dir="auto"
           data-testid="chat-input"
           className="w-full resize-none text-[15px] leading-normal max-h-[200px] px-1.5 pt-1.5 bg-transparent disabled:opacity-50"
         />
@@ -200,19 +220,32 @@ export function PromptInput() {
             <ModelSelector />
           </div>
 
-          <button
-            onClick={handleSubmit}
-            disabled={!canSend}
-            data-testid="send-button"
-            className={`w-8 h-8 ms-2 flex items-center justify-center rounded-full shrink-0 transition-all duration-150 ${
-              canSend
-                ? 'bg-primary text-text-on-accent cursor-pointer hover:scale-105 hover:shadow-[0_0_12px_color-mix(in_srgb,var(--primary)_40%,transparent)] active:scale-95'
-                : 'bg-muted text-muted-foreground opacity-50 cursor-default'
-            }`}
-            title={t('common.sendMessage')}
-          >
-            <ArrowUp size={16} strokeWidth={2.5} />
-          </button>
+          {canStop && (
+            <button
+              onClick={abortTurn}
+              disabled={aborting}
+              data-testid="stop-button"
+              className="w-8 h-8 ms-2 flex items-center justify-center rounded-full shrink-0 transition-all duration-150 bg-primary text-text-on-accent cursor-pointer enabled:hover:scale-105 enabled:active:scale-95 disabled:opacity-50 disabled:cursor-default"
+              title={t('chat.stop')}
+            >
+              {aborting ? <Loader2 size={14} className="animate-spin" /> : <Square size={12} fill="currentColor" />}
+            </button>
+          )}
+          {(!canStop || length > 0) && (
+            <button
+              onClick={handleSubmit}
+              disabled={!canSend}
+              data-testid="send-button"
+              className={`w-8 h-8 ms-2 flex items-center justify-center rounded-full shrink-0 transition-all duration-150 ${
+                canSend
+                  ? 'bg-primary text-text-on-accent cursor-pointer hover:scale-105 hover:shadow-[0_0_12px_color-mix(in_srgb,var(--primary)_40%,transparent)] active:scale-95'
+                  : 'bg-muted text-muted-foreground opacity-50 cursor-default'
+              }`}
+              title={canStop ? t('chat.queue.add') : t('common.sendMessage')}
+            >
+              <ArrowUp size={16} strokeWidth={2.5} />
+            </button>
+          )}
         </div>
       </div>
     </div>

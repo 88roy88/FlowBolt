@@ -88,7 +88,7 @@ class _DateRangeValue(BaseModel):
 
 class _TimebackValue(BaseModel):
     TimeBackValue: int | float
-    TimeBackUnit: Literal["second", "minute", "hour", "day", "week", "month", "year"]
+    TimeBackUnit: Literal["second", "minute", "hour", "day", "week", "month", "year", "no_time"]
 
 
 class _TimestampRelative(BaseModel):
@@ -130,19 +130,26 @@ class QuickParams(RootModel[dict[CubeId, dict[str, QuickParamValue]]]):
 
 class DataSourceRunResult(BaseModel):
     results: dict[QueryDisplayName, Any]
+    trace_id: str | None = Field(default=None, alias="traceId")
 
 
 # -- Quick params info: GET /package/v1/quick/{id} -----------------------
 
 
+class QuickRequiredType(PascalCaseBaseModel):
+    is_required: bool | None = None
+
+
 class QuickParameterInfo(PascalCaseBaseModel):
     display_name: str | None = None
     description: str | None = None
+    required_type: QuickRequiredType | None = None
 
 
 class QuickParamDefinition(PascalCaseBaseModel):
     name: str
     display_name: str
+    query_display_name: QueryDisplayName | None = None
     description: str | None = None
     type_: ParamType = Field(alias="Type")
     # ontology_type: OntologyType
@@ -204,3 +211,4 @@ class PackageMetadata(PascalCaseBaseModel):
     description: str | None = None
     # output_queries_id: list[Any]
     queries: list[Query]
+    updated_date: str | None = None
