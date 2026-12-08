@@ -188,6 +188,7 @@ export function PromptInput() {
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
+          dir="auto"
           data-testid="chat-input"
           className="w-full resize-none text-[15px] leading-normal max-h-[200px] px-1.5 pt-1.5 bg-transparent disabled:opacity-50"
         />
