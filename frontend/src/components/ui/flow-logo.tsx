@@ -41,9 +41,9 @@ interface FlowBrandProps {
 
 export function FlowBrand({ size = 'md', className }: FlowBrandProps) {
   const config = {
-    sm: { icon: 16, text: 'text-[15px]', gap: 'gap-1' },
-    md: { icon: 20, text: 'text-[18px]', gap: 'gap-1.5' },
-    lg: { icon: 28, text: 'text-[28px]', gap: 'gap-2' },
+    sm: { icon: 22, text: 'text-[15px]', gap: 'gap-1' },
+    md: { icon: 28, text: 'text-[18px]', gap: 'gap-1.5' },
+    lg: { icon: 40, text: 'text-[28px]', gap: 'gap-2' },
   }[size];
 
   return (
