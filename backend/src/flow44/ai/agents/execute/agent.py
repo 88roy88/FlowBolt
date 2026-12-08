@@ -18,7 +18,8 @@ from flow44.ai.agents.execute.prompts import (
 from flow44.ai.core.flow import Flow
 from flow44.ai.core.messages import Message
 from flow44.ai.core.opik_utils import create_span, error_info, record_span_error
-from flow44.ai.core.provider import complete_chat, stream_chat
+from flow44.ai.core.provider import complete_chat, complete_chat_with_tools, stream_chat
+from flow44.ai.core.tools import ToolSchema
 from flow44.ai.file_safety import (
     FileSafetyError,
     format_rejection_feedback,
@@ -36,6 +37,48 @@ logger = logging.getLogger(__name__)
 MAX_FIX_ATTEMPTS = 10
 
 APP_ENTRY_PATH = "src/App.tsx"
+
+WRITE_FILE_TOOL_NAME = "write_file"
+WRITE_FILE_TOOL = ToolSchema(
+    name=WRITE_FILE_TOOL_NAME,
+    description="Write one file of the task to the project. Call it once for each file, with its complete content.",
+    input_schema={
+        "type": "object",
+        "properties": {
+            "path": {"type": "string", "description": "File path relative to the project root, e.g. src/App.tsx"},
+            "content": {"type": "string", "description": "The complete file content"},
+        },
+        "required": ["path", "content"],
+    },
+).to_litellm_dict()
+
+
+def _files_from_tool_calls(response: Any, task_id: str) -> list[tuple[str, str]]:
+    choice = response.choices[0]
+    tool_calls = choice.message.tool_calls or []
+    if not tool_calls:
+        logger.warning("[execute] Task %s answer has no tool calls (finish_reason=%s)", task_id, choice.finish_reason)
+
+    files: list[tuple[str, str]] = []
+    for call in tool_calls:
+        if call.function.name != WRITE_FILE_TOOL_NAME:
+            logger.warning("[execute] Task %s called an unknown tool: %s", task_id, call.function.name)
+            continue
+        try:
+            args = json.loads(call.function.arguments or "{}")
+        except json.JSONDecodeError:
+            logger.warning(
+                "[execute] Task %s sent write_file arguments that are not valid JSON (finish_reason=%s)",
+                task_id,
+                choice.finish_reason,
+            )
+            continue
+        path, content = args.get("path"), args.get("content")
+        if not isinstance(path, str) or not isinstance(content, str):
+            logger.warning("[execute] Task %s sent a write_file call without a path or content", task_id)
+            continue
+        files.append((path, content))
+    return files
 
 
 class ExecuteAgent(BaseAgent):
@@ -381,16 +424,15 @@ class ExecuteAgent(BaseAgent):
                 data_source_contexts=state.build_state.data_source_contexts or None,
             )
 
-            generated: list[tuple[str, str]] = []
-            parser = ActionParser(on_file_action=lambda p, c: generated.append((p, c)))
-            async for chunk in stream_chat(
+            response = await complete_chat_with_tools(
                 [Message.user("Generate the code.")],
                 prompt,
+                [WRITE_FILE_TOOL],
                 model=state.model,
                 metadata=state.llm_metadata_fn(f"execute_task_{task.id}", parent_span_id=span.id),
-            ):
-                parser.feed(chunk)
-            parser.flush()
+                tool_choice="required",
+            )
+            generated = _files_from_tool_calls(response, task.id)
 
             expected_paths = set(task.files)
             safe, rejections = screen_generated_files(generated)
