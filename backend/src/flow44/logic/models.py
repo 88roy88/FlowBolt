@@ -32,6 +32,7 @@ class QuickParamInfo(BaseModel):
 class ParamDefinition(BaseModel):
     name: str
     display_name: str
+    query_display_name: QueryDisplayName | None = None
     description: str | None = None
     quick_info: QuickParamInfo | None = None
     type: ParamType
