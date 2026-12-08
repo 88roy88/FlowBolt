@@ -23,6 +23,7 @@ import pkg24 from './mocks/24-people-by-ids.js';
 import pkg25 from './mocks/25-all-param-types.js';
 import pkg26 from './mocks/26-coinflip.js';
 import pkg27 from './mocks/27-sleep.js';
+import pkg28 from './mocks/28-partial-failure.js';
 
 const allPackages: MockPackage[] = [
   pkg01,
@@ -49,6 +50,7 @@ const allPackages: MockPackage[] = [
   pkg25,
   pkg26,
   pkg27,
+  pkg28,
 ];
 
 export const packageById = new Map(allPackages.map((pkg) => [String(pkg.id), pkg]));

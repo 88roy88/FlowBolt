@@ -16,7 +16,8 @@ const PREVIEW_HTML = `<!doctype html><html><head>
 <script type="module">
   const call = async (region = 'north') => {
     const res = await fetch('/api/data-source/12/run', { method: 'POST', body: JSON.stringify({ cube: { region } }) });
-    document.getElementById('out').textContent = (await res.json()).data;
+    const body = await res.json();
+    document.getElementById('out').textContent = typeof body.data === 'string' ? body.data : JSON.stringify(body);
   };
   document.getElementById('again').onclick = () => call();
   document.getElementById('huge').onclick = () => call('x'.repeat(100001));
@@ -239,6 +240,134 @@ test.describe('Data Sources panel', () => {
     await expect(runs.first().getByRole('button', { name: 'Copy parameters' })).toBeDisabled();
     await expect(runs.first().getByTitle(/too large to copy/)).toBeVisible();
     await expect(runs.last().getByRole('button', { name: 'Copy parameters' })).toBeEnabled();
+  });
+
+  test('sums up a run in one line and lists its queries in a window, empty ones first', async ({ page }) => {
+    const { rows, preview } = await openPanel(page);
+    await rows.first().click();
+    const data = Object.fromEntries(
+      Array.from({ length: 40 }, (_, i) => [`Query number ${i + 1}`, i === 29 ? [] : ['secret row', 'secret row']]),
+    );
+    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ json: { data } }));
+
+    await preview.locator('#again').click();
+
+    await expect(preview.locator('#out')).toContainText('secret row');
+    const run = page.getByTestId('data-source-run').first();
+    const summary = run.getByTestId('data-source-results-summary');
+    await expect(summary).toHaveText('40 queries·1 empty');
+    await expect(run).not.toContainText('Query number');
+
+    await summary.click();
+    const results = page.getByTestId('data-source-results-window');
+    const queries = results.locator('tbody tr');
+    await expect(queries).toHaveCount(40);
+    await expect(queries.first()).toHaveText('Query number 300');
+    await expect(queries.nth(1)).toHaveText('Query number 12');
+    await expect(results).not.toContainText('secret row');
+    await expect(results).toBeInViewport({ ratio: 1 });
+    await expect(results.getByRole('button', { name: /Failed/ })).toHaveCount(0);
+
+    await results.getByRole('button', { name: 'Empty 1' }).click();
+    await expect(queries).toHaveCount(1);
+    await results.getByRole('button', { name: 'All 40' }).click();
+    await results.getByRole('textbox', { name: 'Search queries…' }).fill('NUMBER 4');
+    await expect(queries).toHaveText(['Query number 42', 'Query number 402']);
+    await results.getByRole('textbox').fill('nothing like it');
+    await expect(results).toContainText('No queries match');
+
+    await page.keyboard.press('Escape');
+    await expect(results).toHaveCount(0);
+  });
+
+  test("explains a failed package, by the status in its error rather than our backend's", async ({ page }) => {
+    const { rows, preview } = await openPanel(page);
+    await rows.first().click();
+    const body = {
+      traceId: 'trace-123', status: 429, errorType: 'RateLimitError', failureCauser: 'User', message: 'Slow down',
+      errorEnrichment: {
+        error: 'Quota used up',
+        queriesErrors: [{ errorType: 'QueryExecutionError', message: 'Boom', errorEnrichment: { displayName: 'Orders' } }],
+      },
+    };
+    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ status: 502, json: body }));
+
+    await preview.locator('#again').click();
+
+    const run = page.getByTestId('data-source-run').first();
+    await expect(run).toContainText('Failed · 429');
+    await expect(run.getByTestId('data-source-error')).toContainText('Too many requests');
+    await run.getByRole('button', { name: 'View details' }).click();
+    const explorer = page.getByTestId('data-source-results-window');
+    for (const shown of ['RateLimitError', 'Slow down', 'Quota used up', 'trace-123', 'Orders', 'Boom']) {
+      await expect(explorer).toContainText(shown);
+    }
+  });
+
+  test('lets you explore every field of each failed query', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const { rows, preview } = await openPanel(page);
+    await rows.first().click();
+    const stack = Array.from({ length: 3000 }, (_, i) => `    at step${i} (/srv/flapi/query-executor.js:${i}:17)`).join('\n');
+    const forecast = {
+      errorType: 'QueryExecutionError',
+      message: 'Timed out after 30000ms',
+      errorEnrichment: {
+        displayName: 'Forecast',
+        warehouse: 'analytics',
+        userFriendlyError: { FriendlyErrorMessage: 'The forecast took too long', ExceptionString: stack },
+      },
+    };
+    const data = {
+      Orders: [{ id: 'secret row' }],
+      Forecast: forecast,
+      Returns: [],
+      Notes: { error: 'secret value', message: 'secret value' },
+      Revenue: { errorType: 'MissedQueryError', message: "invalid identifier 'REGION'", errorEnrichment: null },
+    };
+    await page.route('**/api/data-source/12/run', (route) => route.fulfill({ json: { data } }));
+
+    await preview.locator('#again').click();
+
+    const run = page.getByTestId('data-source-run').first();
+    const summary = run.getByTestId('data-source-results-summary');
+    await expect(summary).toHaveText('5 queries·1 failed·1 skipped·1 empty');
+    await expect(run).toContainText('Partially failed');
+    await expect(rows.first()).toContainText('Ran 2× · Partially failed');
+    await summary.click();
+    const results = page.getByTestId('data-source-results-window');
+    await expect(results.locator('tbody tr')).toContainText(['Forecast', 'Revenue', 'Returns', 'Orders', 'Notes']);
+    await expect(results.locator('tbody tr').first()).toContainText('The forecast took too long');
+    await expect(results.locator('tbody tr').nth(1)).toContainText('Skipped');
+    await expect(results).not.toContainText('secret');
+
+    const explorer = results;
+    await expect(results.getByRole('button', { name: /Forecast/ })).toHaveAttribute('aria-current', 'true');
+    await expect(results.getByRole('heading', { name: 'Forecast' })).toBeVisible();
+    await expect(explorer).toContainText('QueryExecutionError');
+    await expect(explorer).toContainText('Timed out after 30000ms');
+    await expect(explorer).toContainText('at step2999');
+    await expect(explorer).not.toContainText('analytics');
+    await explorer.getByRole('button', { name: 'Copy exception' }).click();
+    await expect(explorer.getByRole('button', { name: 'Copied' })).toBeVisible();
+    const copiedStack = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copiedStack.replace(/\r\n/g, '\n')).toBe(stack);
+
+    await explorer.getByRole('button', { name: 'Copy error' }).click();
+    await expect.poll(async () => JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))).toEqual(forecast);
+
+    await explorer.getByRole('button', { name: 'Raw' }).click();
+    await expect(explorer.locator('pre')).toContainText('"warehouse": "analytics"');
+
+    await explorer.getByRole('button', { name: /Revenue/ }).click();
+    await expect(explorer.getByRole('heading', { name: 'Revenue' })).toBeVisible();
+    await expect(explorer).toContainText("invalid identifier 'REGION'");
+    await expect(explorer.getByRole('button', { name: 'Copy exception' })).toHaveCount(0);
+
+    await expect(explorer.locator('tbody tr')).toHaveCount(5);
+
+    await page.keyboard.press('Escape');
+    await expect(explorer).toHaveCount(0);
   });
 
   test('logs the BI events, without any params', async ({ page, context }) => {

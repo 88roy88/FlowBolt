@@ -38,6 +38,8 @@ export function DataSourceRow({
   const count = activity?.count ?? 0;
   const running = !!activity?.running.length;
   const failed = activity?.lastResult === 'error';
+  const partial = activity?.lastResult === 'partial';
+  const problem = failed ? 'error' : partial ? 'partial' : null;
 
   const syncTooltip = () => {
     if (updatedDate) return t('dataSources.updateTooltip', { date: formatDate(updatedDate) });
@@ -69,7 +71,9 @@ export function DataSourceRow({
                 <span
                   className={cn(
                     'h-2 w-2 rounded-full',
-                    failed ? 'bg-destructive' : activity?.lastResult ? 'bg-success' : 'bg-muted-foreground/40',
+                    failed ? 'bg-destructive'
+                      : partial ? 'bg-warning'
+                        : activity?.lastResult ? 'bg-success' : 'bg-muted-foreground/40',
                   )}
                 />
               )}
@@ -84,12 +88,17 @@ export function DataSourceRow({
                 ({dataSource.data_source_id})
               </span>
             </span>
-            <span className={cn('truncate text-[11px]', failed && !running ? 'text-destructive' : 'text-muted-foreground')}>
+            <span
+              className={cn(
+                'truncate text-[11px]',
+                running || !problem ? 'text-muted-foreground' : failed ? 'text-destructive' : 'text-warning',
+              )}
+            >
               {count === 0 ? t('dataSources.notRun') : (
                 <>
                   {running && `${t('dataSources.running')} · `}
                   {t('dataSources.ran', { count })}
-                  {failed && !running && ` · ${t('dataSources.result.error')}`}
+                  {problem && !running && ` · ${t(`dataSources.result.${problem}`)}`}
                 </>
               )}
             </span>
