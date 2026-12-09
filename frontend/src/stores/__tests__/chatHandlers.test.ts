@@ -19,6 +19,10 @@ import type { ChatState } from '../chat';
 import type { WSMessage, PlanOverview, ProjectSummary, InterviewQuestion } from '../../types';
 import { notifyAgentNeedsAttention, notifyBuildComplete } from '../../utils/notifications';
 
+const sessionMock = vi.hoisted(() => ({
+  applyProjectName: vi.fn(),
+}));
+
 const filesMock = vi.hoisted(() => ({
   openFiles: new Map<string, unknown>(),
   updateFileContent: vi.fn(),
@@ -47,6 +51,7 @@ vi.mock('../session', () => ({
       currentProject: { id: 'proj-1' },
       projectId: 'proj-1',
       updateProjectSummary: vi.fn(),
+      applyProjectName: sessionMock.applyProjectName,
     }),
   },
 }));
@@ -683,5 +688,27 @@ describe('project summary handling', () => {
     const card = found!.agentCard as { type: 'project_summary'; summary: ProjectSummary };
     expect(card.summary.summary).toBe('A todo app with add/remove');
     expect(store.state().projectSummary).toBeNull();
+  });
+});
+
+describe('project_renamed handling', () => {
+  beforeEach(() => sessionMock.applyProjectName.mockClear());
+  afterEach(() => setReplayMode(false));
+
+  it('applies the new name to the current project', () => {
+    const store = createTestStore();
+    setReplayMode(false);
+    const handler = createSendMessageHandler(store.set, store.get, vi.fn() as unknown as () => void);
+    handler(msg({ type: 'project_renamed', name: 'Recipe Organizer' }));
+    expect(sessionMock.applyProjectName).toHaveBeenCalledWith('proj-1', 'Recipe Organizer');
+    expect(store.state().messages).toHaveLength(0);
+  });
+
+  it('ignores the event during history replay', () => {
+    const store = createTestStore();
+    setReplayMode(true);
+    const handler = createSendMessageHandler(store.set, store.get, vi.fn() as unknown as () => void);
+    handler(msg({ type: 'project_renamed', name: 'Old Name' }));
+    expect(sessionMock.applyProjectName).not.toHaveBeenCalled();
   });
 });
