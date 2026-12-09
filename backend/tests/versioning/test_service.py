@@ -10,7 +10,7 @@ from flow44.config import settings
 from flow44.db import database
 from flow44.db.chat import ChatMessage, ChatRole, get_messages, save_message
 from flow44.db.events import emit_event, get_events, get_last_event_id, get_versions, subscribe, unsubscribe
-from flow44.db.heartbeat import clear_heartbeat, try_claim_run
+from flow44.db.heartbeat import clear_heartbeat, is_run_active
 from flow44.db.locks import LockNamespace
 from flow44.services.maintenance.template_sync import sync_protected_template_files
 from flow44.services.versioning import service as versioning
@@ -85,7 +85,7 @@ async def test_version_operations_preserve_a_dirty_workspace(
 async def test_version_operations_refuse_an_active_run(
     project_id: str, version_chain: VersionChain, operation: VersionOperation
 ) -> None:
-    claimed_at = await try_claim_run(project_id)
+    claimed_at = await versioning.begin_turn(project_id)
     assert claimed_at is not None
     try:
         with pytest.raises(versioning.WorkspaceLocked) as excinfo:
@@ -97,13 +97,14 @@ async def test_version_operations_refuse_an_active_run(
     assert not version_chain.git.is_detached()
 
 
-async def test_check_turn_allowed_refuses_a_detached_workspace(project_id: str, version_chain: VersionChain) -> None:
+async def test_begin_turn_refuses_a_detached_workspace(project_id: str, version_chain: VersionChain) -> None:
     await version_chain.git.checkout(version_chain.shas[0])
 
     with pytest.raises(versioning.WorkspaceLocked) as excinfo:
-        await versioning.check_turn_allowed(project_id)
+        await versioning.begin_turn(project_id)
 
     assert excinfo.value.payload["code"] == "previewing"
+    assert not await is_run_active(project_id)
 
 
 async def test_reconnect_keeps_a_detached_preview(project_id: str, version_chain: VersionChain) -> None:
@@ -272,7 +273,7 @@ async def test_discard_removes_tracked_and_untracked_edits_and_broadcasts(
 async def test_discard_agent_response_reverts_the_ai_changes_and_keeps_the_user_message(
     project_id: str, version_chain: VersionChain
 ) -> None:
-    claimed_at = await try_claim_run(project_id)
+    claimed_at = await versioning.begin_turn(project_id)
     assert claimed_at is not None
     await emit_event(project_id, {"type": "user_message", "content": "make it blue"})
     await save_message(project_id, ChatRole.user, "make it blue")
