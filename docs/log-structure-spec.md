@@ -55,6 +55,14 @@ Every new event definition must carry a `session_activity` tag, set to `active` 
 
 Each event below lists its trigger, a short description, and its `properties` fields. Common envelope fields from Section 2 are not repeated here.
 
+### 4.0 App Events
+
+#### `app_opened`
+Trigger: the builder web app loads in the browser. A page reload counts again; opening or switching projects does not. The event has no `project_id`, because it fires before any project opens.
+
+#### `app_hidden`
+Trigger: the builder tab becomes hidden: the user closes the tab or the window, switches to another tab, or minimizes the browser. A browser cannot tell these cases apart, so the event does not claim the app closed. The user can return to the same tab, so one `app_opened` can have many `app_hidden` events.
+
 ### 4.1 Project Events
 
 #### `project_created`
