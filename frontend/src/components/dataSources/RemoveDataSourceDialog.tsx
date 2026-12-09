@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Sparkles } from 'lucide-react';
 import * as api from '../../services/api';
@@ -21,23 +22,23 @@ interface RemoveDataSourceDialogProps {
 export function RemoveDataSourceDialog({ projectId, dataSource, onClose, onRemoved }: RemoveDataSourceDialogProps) {
   const { t } = useTranslation();
   const appendToDraft = useChatStore((s) => s.appendToDraft);
-  const [usages, setUsages] = useState<DataSourceUsage[] | null>(null);
-  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const [removeErrorKey, setRemoveErrorKey] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const { data_source_id: id, name, module_path: path } = dataSource;
-
-  useEffect(() => {
-    let stale = false;
-    api.fetchDataSourceUsages(projectId, id).then(
-      (found) => { if (!stale) setUsages(found); },
-      () => { if (!stale) setErrorKey('dataSources.errors.check'); },
-    );
-    return () => { stale = true; };
-  }, [projectId, id]);
+  const usagesKey = ['data-source-usages', projectId, id];
+  // gcTime 0 drops the result when the dialog closes, so opening it again checks afresh.
+  const usagesQuery = useQuery({
+    queryKey: usagesKey,
+    queryFn: () => api.fetchDataSourceUsages(projectId, id),
+    gcTime: 0,
+  });
+  const usages = usagesQuery.data ?? null;
+  const errorKey = removeErrorKey ?? (usagesQuery.isError ? 'dataSources.errors.check' : null);
 
   const handleRemove = async () => {
     setRemoving(true);
-    setErrorKey(null);
+    setRemoveErrorKey(null);
     try {
       await api.deleteProjectDataSource(projectId, id);
       const files = useFilesStore.getState();
@@ -48,9 +49,9 @@ export function RemoveDataSourceDialog({ projectId, dataSource, onClose, onRemov
       const detail = err instanceof api.ApiError
         ? (err.detail as { code?: string; usages?: DataSourceUsage[] } | undefined)
         : undefined;
-      if (detail?.code === 'in_use' && detail.usages) setUsages(detail.usages);
-      else if (detail?.code && KNOWN_REFUSALS.has(detail.code)) setErrorKey(`dataSources.errors.${detail.code}`);
-      else setErrorKey('dataSources.errors.remove');
+      if (detail?.code === 'in_use' && detail.usages) queryClient.setQueryData(usagesKey, detail.usages);
+      else if (detail?.code && KNOWN_REFUSALS.has(detail.code)) setRemoveErrorKey(`dataSources.errors.${detail.code}`);
+      else setRemoveErrorKey('dataSources.errors.remove');
       setRemoving(false);
     }
   };
