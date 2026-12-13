@@ -55,6 +55,7 @@ export function PromptInput() {
   const clientConfig = useClientConfig();
   const maxChars = clientConfig?.chat_message_max_chars ?? null;
   const length = value.trim().length;
+  const words = value.trim().split(/\s+/).length;
   const tooLong = maxChars !== null && length > maxChars;
   const inputBlocked = (lock !== null && lock !== 'run_active') || awaitingPlan || awaitingInterview || isCreating;
   // No project open: submitting starts a new one, if the user may create projects
@@ -120,7 +121,8 @@ export function PromptInput() {
   const canStop = agentBusy && !awaitingPlan && !awaitingInterview && !!projectId;
   const canSend = length > 0 && !disabled && !tooLong;
   const dsOpen = showDsSelector && !disabled;
-  const withinEnhanceLimit = !!clientConfig && length <= clientConfig.enhance_max_chars;
+  const withinEnhanceLimit =
+    !!clientConfig && length <= clientConfig.enhance_max_chars && words >= clientConfig.enhance_min_words;
   const showEnhance = canSend && withinEnhanceLimit && (!!projectId || startsProject);
 
   // Global keyboard shortcut: Cmd+K to focus chat

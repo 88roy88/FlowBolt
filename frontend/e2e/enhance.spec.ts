@@ -21,8 +21,11 @@ async function openComposer(page: import('@playwright/test').Page) {
 test.describe('Prompt enhancement', () => {
   test.skip(!isMock, 'mock-mode only');
 
-  test('is hidden until the draft has content', async ({ page }) => {
+  test('is hidden until the draft has enough words', async ({ page }) => {
     const input = await openComposer(page);
+    await expect(page.getByTestId('enhance-row')).toHaveCount(0);
+
+    await input.fill('a todo');
     await expect(page.getByTestId('enhance-row')).toHaveCount(0);
 
     await input.fill(DRAFT);

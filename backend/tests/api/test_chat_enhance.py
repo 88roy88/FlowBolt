@@ -9,9 +9,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from flow44.ai.agents.enhance.prompts import render_enhance
+from flow44.ai.agents.enhance.agent import recent_turns
+from flow44.ai.agents.enhance.prompts import EnhanceAgent, render_enhance
 from flow44.ai.helpers import format_summary
 from flow44.ai.selected_elements_context import SelectedElement, format_selected_elements
+from flow44.db.chat import ChatMessage, ChatRole
 from flow44.main import app
 
 client = TestClient(app, raise_server_exceptions=False)
@@ -30,11 +32,14 @@ def _mock_project(summary: str) -> MagicMock:
 
 
 @contextmanager
-def _enhance_env(*, project: MagicMock | None = None, is_new: bool = True) -> Iterator[AsyncMock]:
+def _enhance_env(
+    *, project: MagicMock | None = None, is_new: bool = True, history: list[ChatMessage] | None = None
+) -> Iterator[AsyncMock]:
     complete = AsyncMock(return_value="  a fuller prompt  ")
     with (
         patch("flow44.api.deps.db_get_project", new_callable=AsyncMock, return_value=project),
-        patch("flow44.api.chat.is_new_project", new_callable=AsyncMock, return_value=is_new),
+        patch("flow44.ai.agents.enhance.agent.is_new_project", new_callable=AsyncMock, return_value=is_new),
+        patch("flow44.ai.agents.enhance.agent.get_messages", new_callable=AsyncMock, return_value=history or []),
         patch("flow44.ai.agents.enhance.agent.complete_chat", complete),
     ):
         yield complete
@@ -46,14 +51,16 @@ def _post(body: dict[str, Any] | None = None, *, with_project: bool = False) -> 
 
 
 @pytest.mark.parametrize(
-    ("with_project", "is_new", "summary", "expected_new"),
+    ("with_project", "is_new", "summary", "expected_agent"),
     [
-        (False, True, "", True),
-        (True, True, "", True),
-        (True, False, SUMMARY, False),
+        (False, True, "", "plan"),
+        (True, True, "", "plan"),
+        (True, False, SUMMARY, "followup"),
     ],
 )
-def test_template_follows_project_state(with_project: bool, is_new: bool, summary: str, expected_new: bool) -> None:
+def test_template_follows_project_state(
+    with_project: bool, is_new: bool, summary: str, expected_agent: EnhanceAgent
+) -> None:
     project = _mock_project(summary) if with_project else None
     with _enhance_env(project=project, is_new=is_new) as complete:
         response = _post(with_project=with_project)
@@ -61,7 +68,7 @@ def test_template_follows_project_state(with_project: bool, is_new: bool, summar
     assert response.status_code == 200
     assert response.json() == {"enhanced": "a fuller prompt"}
     assert complete.await_args.args[1] == render_enhance(
-        is_new_project=expected_new, project_summary=format_summary(summary), data_source_names=[]
+        agent=expected_agent, project_summary=format_summary(summary), data_source_names=[]
     )
 
 
@@ -71,7 +78,16 @@ def test_data_source_names_reach_the_prompt(names: list[str]) -> None:
         response = _post({"data_source_names": names})
 
     assert response.status_code == 200
-    assert complete.await_args.args[1] == render_enhance(is_new_project=True, data_source_names=names)
+    assert complete.await_args.args[1] == render_enhance(agent="plan", data_source_names=names)
+
+
+@pytest.mark.parametrize("content", ["a todo", "   "])
+def test_too_few_words_is_rejected(content: str) -> None:
+    with _enhance_env() as complete:
+        response = _post({"content": content})
+
+    assert response.status_code == 422
+    assert complete.await_count == 0
 
 
 def test_selected_elements_reach_the_user_message() -> None:
@@ -98,3 +114,43 @@ def test_inaccessible_project_returns_404() -> None:
 
     assert response.status_code == 404
     assert complete.await_count == 0
+
+
+def _turn(role: ChatRole, content: str, raw: dict[str, Any] | None = None) -> ChatMessage:
+    return ChatMessage(project_id=PROJECT_ID, role=role, content=content, raw_message=raw)
+
+
+HISTORY = [
+    _turn(ChatRole.user, "add a todo list"),
+    _turn(ChatRole.assistant, "Added a todo list."),
+    _turn(ChatRole.user, "add due dates"),
+    _turn(ChatRole.assistant, "read_file", {"role": "assistant", "tool_calls": []}),
+    _turn(ChatRole.tool, "Read 40 lines.", {"role": "tool"}),
+    _turn(ChatRole.assistant, "Added due dates."),
+    _turn(ChatRole.user, "show overdue in red"),
+    _turn(ChatRole.assistant, "Overdue dates are red."),
+    _turn(ChatRole.user, "add a logo"),
+    _turn(ChatRole.assistant, "Added a leaf logo to the header."),
+]
+
+
+def test_recent_turns_keeps_last_three_text_turns() -> None:
+    assert [m.content for m in recent_turns(HISTORY)] == [
+        "add due dates",
+        "Added due dates.",
+        "show overdue in red",
+        "Overdue dates are red.",
+        "add a logo",
+        "Added a leaf logo to the header.",
+    ]
+
+
+def test_followup_prompt_includes_recent_conversation() -> None:
+    with _enhance_env(project=_mock_project(SUMMARY), is_new=False, history=HISTORY) as complete:
+        response = _post({"content": "make it bigger"}, with_project=True)
+
+    assert response.status_code == 200
+    system_prompt = complete.await_args.args[1]
+    assert "<conversation>" in system_prompt
+    assert "assistant: Added a leaf logo to the header." in system_prompt
+    assert "add a todo list" not in system_prompt

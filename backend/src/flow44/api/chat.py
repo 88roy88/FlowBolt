@@ -12,14 +12,14 @@ from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from flow44.ai.agents.enhance.agent import enhance_prompt
+from flow44.ai.agents.enhance.agent import enhance_for_project
 from flow44.ai.agents.execute.agent import ExecuteAgent
 from flow44.ai.agents.fix_error.agent import FixErrorAgent
 from flow44.ai.agents.interview.models import InterviewAnswer, InterviewSession
 from flow44.ai.agents.plan.agent import PlanAgent
-from flow44.ai.agents.routing import AgentRouter, is_new_project
+from flow44.ai.agents.routing import AgentRouter
 from flow44.ai.core.provider import ContextWindowExceeded
 from flow44.ai.selected_elements_context import (
     MAX_SELECTED_ELEMENTS,
@@ -248,10 +248,17 @@ async def chat_events(project: ProjectDep) -> list[dict[str, Any]]:
 
 
 class EnhanceRequest(BaseModel):
-    content: str = Field(min_length=1, max_length=settings.ENHANCE_MAX_CHARS)
+    content: str = Field(max_length=settings.ENHANCE_MAX_CHARS)
     model: str | None = None
     data_source_names: list[str] = Field(default_factory=list, max_length=20)
     selected_elements: list[SelectedElement] = Field(default_factory=list, max_length=MAX_SELECTED_ELEMENTS)
+
+    @field_validator("content")
+    @classmethod
+    def _enough_words(cls, v: str) -> str:
+        if len(v.split()) < settings.ENHANCE_MIN_WORDS:
+            raise ValueError(f"at least {settings.ENHANCE_MIN_WORDS} words required")
+        return v
 
 
 class EnhanceResponse(BaseModel):
@@ -261,10 +268,9 @@ class EnhanceResponse(BaseModel):
 @http_router.post("/enhance")
 async def enhance(project: OptionalProjectDep, body: EnhanceRequest) -> EnhanceResponse:
     try:
-        enhanced = await enhance_prompt(
+        enhanced = await enhance_for_project(
             body.content,
-            is_new=project is None or await is_new_project(project.id),
-            summary=project.summary if project else "",
+            project,
             model=body.model,
             data_source_names=body.data_source_names,
             context=format_selected_elements(body.selected_elements) if body.selected_elements else "",

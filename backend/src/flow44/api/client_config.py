@@ -16,6 +16,7 @@ class ClientConfig(BaseModel):
     data_source_package_url: str | None
     data_source_trace_url: str | None
     enhance_max_chars: int
+    enhance_min_words: int
 
 
 @router.get("")
@@ -27,4 +28,5 @@ async def client_config() -> ClientConfig:
         data_source_package_url=settings.DATA_SOURCE_PACKAGE_URL,
         data_source_trace_url=settings.DATA_SOURCE_TRACE_URL,
         enhance_max_chars=settings.ENHANCE_MAX_CHARS,
+        enhance_min_words=settings.ENHANCE_MIN_WORDS,
     )

@@ -90,6 +90,7 @@ export const MOCK_CLIENT_CONFIG = {
     publish_reasons: ['To prototype an idea', 'Other'],
   },
   enhance_max_chars: 10_000,
+  enhance_min_words: 3,
   data_source_package_url: null,
   data_source_trace_url: null,
 };

@@ -234,6 +234,7 @@ export interface ClientConfig {
   data_source_package_url: string | null;
   data_source_trace_url: string | null;
   enhance_max_chars: number;
+  enhance_min_words: number;
 }
 
 export async function fetchClientConfig(): Promise<ClientConfig> {
