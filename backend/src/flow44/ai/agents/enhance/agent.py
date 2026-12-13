@@ -52,7 +52,7 @@ async def enhance_prompt(
     return enhanced.strip()
 
 
-async def enhance_for_project(
+async def enhance_with_project_context(
     content: str,
     project: Project | None,
     *,

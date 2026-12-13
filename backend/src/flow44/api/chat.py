@@ -14,7 +14,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, field_validator
 
-from flow44.ai.agents.enhance.agent import enhance_for_project
+from flow44.ai.agents.enhance.agent import enhance_with_project_context
 from flow44.ai.agents.execute.agent import ExecuteAgent
 from flow44.ai.agents.fix_error.agent import FixErrorAgent
 from flow44.ai.agents.interview.models import InterviewAnswer, InterviewSession
@@ -268,7 +268,7 @@ class EnhanceResponse(BaseModel):
 @http_router.post("/enhance")
 async def enhance(project: OptionalProjectDep, body: EnhanceRequest) -> EnhanceResponse:
     try:
-        enhanced = await enhance_for_project(
+        enhanced = await enhance_with_project_context(
             body.content,
             project,
             model=body.model,
