@@ -22,6 +22,7 @@ from flow44.api import (
     members,
     models,
     preview,
+    project_data_sources,
     projects,
     publish,
     server_log,
@@ -33,6 +34,7 @@ from flow44.config import settings
 from flow44.db.database import init_db
 from flow44.db.project import list_all_projects
 from flow44.integrations.s3 import s3_storage
+from flow44.logic.publish_form import validate_publish_form_config
 from flow44.sandbox.idle_reaper import idle_reaper
 from flow44.sandbox.manager import sandbox_manager
 from flow44.services.heartbeat_reaper import heartbeat_reaper
@@ -44,7 +46,7 @@ if os.name == "posix":
     # (022) strips write permission from files this process creates so other pods can't write to them.
     os.umask(0)
 
-setup_logging(settings.LOG_FILE_PATH)
+setup_logging(settings.LOG_FILE_PATH, settings.ENVIRONMENT)
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     setup_opik_tracing()
+    validate_publish_form_config()
 
     logger.info("Initialising database...")
     await init_db()
@@ -119,6 +122,7 @@ auth_routes.include_router(preview.router)
 auth_routes.include_router(export.router)
 auth_routes.include_router(publish.router)
 auth_routes.include_router(data_source_api.router)
+auth_routes.include_router(project_data_sources.router)
 auth_routes.include_router(chat.http_router)
 auth_routes.include_router(client_config.router)
 auth_routes.include_router(iaagent.router)

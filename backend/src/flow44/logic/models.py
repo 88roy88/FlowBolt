@@ -32,6 +32,7 @@ class QuickParamInfo(BaseModel):
 class ParamDefinition(BaseModel):
     name: str
     display_name: str
+    query_display_name: QueryDisplayName | None = None
     description: str | None = None
     quick_info: QuickParamInfo | None = None
     type: ParamType
@@ -86,6 +87,7 @@ class DataSourceParams(RootModel[dict[str, ParamValue]]):
 
 class DataSourceResult(BaseModel):
     data: dict[QueryDisplayName, Any]
+    trace_id: str | None = None
 
 
 class DataSourceFieldSchema(BaseModel):
@@ -111,3 +113,4 @@ class DataSourceUsage(BaseModel):
     params: DataSourceParamsInfo
     can_run: bool = False
     sample: dict[QueryDisplayName, Any] | None = None
+    updated_date: str | None = None

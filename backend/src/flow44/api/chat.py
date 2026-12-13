@@ -188,9 +188,7 @@ async def _run_agent_safe(project_id: str, coro: Any, claimed_at: datetime, roll
         else:
             await versioning.commit_turn(project_id)
         await clear_heartbeat(project_id, only_beat=beat.at)
-        if aborted:
-            # Last, so clients reload a released, trimmed project.
-            await emit_transient(project_id, {"type": "turn_aborted"})
+        await emit_transient(project_id, {"type": "turn_aborted" if aborted else "run_released"})
 
 
 async def _claim_run(project_id: str) -> datetime:
@@ -232,6 +230,7 @@ async def _save_user_turn(project_id: str, turn: _UserTurn) -> None:
         prompt_length=len(turn.prompt),
         prompt_sequence_number=await count_user_messages(project_id),
         selected_element_count=len(turn.event.get("selected_elements", [])),
+        data_source_count=len(turn.event.get("data_sources", [])),
     )
     await emit_event(project_id, turn.event, notify=False)
 

@@ -1,8 +1,10 @@
-"""Tests for WorkPlan dependency resolution."""
-
 from __future__ import annotations
 
-from flow44.ai.agents.execute.models import Task, WorkPlan
+import asyncio
+
+import pytest
+
+from flow44.ai.agents.execute.models import Task, WorkPlan, run_tasks_by_dependencies
 from flow44.ai.agents.plan.models import ArchitectureDesign, UXDesign
 
 
@@ -16,39 +18,8 @@ def _make_plan(tasks: list[Task]) -> WorkPlan:
     )
 
 
-class TestExecutionLayers:
-    def test_no_dependencies(self) -> None:
-        """All tasks with no deps should run in a single layer."""
-        plan = _make_plan(
-            [
-                Task(id="t1", title="A", description="", files=[]),
-                Task(id="t2", title="B", description="", files=[]),
-                Task(id="t3", title="C", description="", files=[]),
-            ]
-        )
-
-        layers = plan.execution_layers()
-        assert len(layers) == 1
-        assert len(layers[0]) == 3
-
-    def test_linear_chain(self) -> None:
-        """A → B → C should produce 3 layers of 1 task each."""
-        plan = _make_plan(
-            [
-                Task(id="t1", title="A", description="", files=[]),
-                Task(id="t2", title="B", description="", files=[], depends_on=["t1"]),
-                Task(id="t3", title="C", description="", files=[], depends_on=["t2"]),
-            ]
-        )
-
-        layers = plan.execution_layers()
-        assert len(layers) == 3
-        assert layers[0][0].id == "t1"
-        assert layers[1][0].id == "t2"
-        assert layers[2][0].id == "t3"
-
+class TestCriticalPathLength:
     def test_diamond_dependency(self) -> None:
-        """Diamond: A → (B, C) → D. B and C should be in the same layer."""
         plan = _make_plan(
             [
                 Task(id="t1", title="A", description="", files=[]),
@@ -58,15 +29,9 @@ class TestExecutionLayers:
             ]
         )
 
-        layers = plan.execution_layers()
-        assert len(layers) == 3
-        assert layers[0][0].id == "t1"
-        layer2_ids = {t.id for t in layers[1]}
-        assert layer2_ids == {"t2", "t3"}
-        assert layers[2][0].id == "t4"
+        assert plan.critical_path_length() == 3
 
-    def test_circular_dependency_fallback(self) -> None:
-        """Circular deps should not infinite loop — remaining tasks dumped in last layer."""
+    def test_circular_dependency_terminates(self) -> None:
         plan = _make_plan(
             [
                 Task(id="t1", title="A", description="", files=[], depends_on=["t2"]),
@@ -74,48 +39,75 @@ class TestExecutionLayers:
             ]
         )
 
-        layers = plan.execution_layers()
-        # Both tasks end up in a single fallback layer
-        assert len(layers) == 1
-        assert len(layers[0]) == 2
+        assert plan.critical_path_length() == 2
 
-    def test_empty_plan(self) -> None:
-        plan = _make_plan([])
-        layers = plan.execution_layers()
-        assert layers == []
 
-    def test_single_task(self) -> None:
-        plan = _make_plan(
-            [
-                Task(id="t1", title="A", description="", files=["src/App.tsx"]),
-            ]
-        )
+def _task(task_id: str, *depends_on: str) -> Task:
+    return Task(id=task_id, title=task_id, description="", files=[], depends_on=list(depends_on))
 
-        layers = plan.execution_layers()
-        assert len(layers) == 1
-        assert layers[0][0].files == ["src/App.tsx"]
 
-    def test_typical_project_structure(self) -> None:
-        """Realistic: types → hooks + components → App integration."""
-        plan = _make_plan(
-            [
-                Task(id="types", title="Types", description="", files=["src/types.ts"]),
-                Task(id="hooks", title="Hooks", description="", files=["src/hooks.ts"], depends_on=["types"]),
-                Task(id="header", title="Header", description="", files=["src/Header.tsx"], depends_on=["types"]),
-                Task(id="sidebar", title="Sidebar", description="", files=["src/Sidebar.tsx"], depends_on=["types"]),
-                Task(
-                    id="app",
-                    title="App",
-                    description="",
-                    files=["src/App.tsx"],
-                    depends_on=["hooks", "header", "sidebar"],
-                ),
-            ]
-        )
+@pytest.mark.asyncio
+async def test_task_does_not_wait_for_unrelated_slow_task() -> None:
+    events: list[str] = []
+    t2_gate = asyncio.Event()
 
-        layers = plan.execution_layers()
-        assert len(layers) == 3
-        assert layers[0][0].id == "types"
-        layer2_ids = {t.id for t in layers[1]}
-        assert layer2_ids == {"hooks", "header", "sidebar"}
-        assert layers[2][0].id == "app"
+    async def run(task: Task) -> None:
+        events.append(f"start:{task.id}")
+        if task.id == "t2":
+            await t2_gate.wait()
+        elif task.id == "t3":
+            t2_gate.set()
+        events.append(f"end:{task.id}")
+
+    # t3 only depends on t1, so it must start while t2 is still blocked. t2 waits for t3 to finish.
+    await asyncio.wait_for(
+        run_tasks_by_dependencies([_task("t1"), _task("t2"), _task("t3", "t1")], run),
+        timeout=2,
+    )
+
+    assert events.index("start:t3") < events.index("end:t2")
+
+
+@pytest.mark.asyncio
+async def test_dependent_runs_only_after_dependency_finishes() -> None:
+    order: list[str] = []
+
+    async def run(task: Task) -> None:
+        order.append(f"start:{task.id}")
+        await asyncio.sleep(0.01)
+        order.append(f"end:{task.id}")
+
+    await run_tasks_by_dependencies([_task("b", "a"), _task("a")], run)
+
+    assert order == ["start:a", "end:a", "start:b", "end:b"]
+
+
+@pytest.mark.asyncio
+async def test_cycle_runs_remaining_tasks_instead_of_hanging() -> None:
+    ran: list[str] = []
+
+    async def run(task: Task) -> None:
+        ran.append(task.id)
+
+    await asyncio.wait_for(run_tasks_by_dependencies([_task("a", "b"), _task("b", "a")], run), timeout=2)
+
+    assert sorted(ran) == ["a", "b"]
+
+
+@pytest.mark.asyncio
+async def test_error_cancels_running_tasks_and_propagates() -> None:
+    cancelled = asyncio.Event()
+
+    async def run(task: Task) -> None:
+        if task.id == "bad":
+            raise RuntimeError("boom")
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    with pytest.raises(RuntimeError, match="boom"):
+        await run_tasks_by_dependencies([_task("slow"), _task("bad")], run)
+
+    assert cancelled.is_set()

@@ -10,6 +10,7 @@ import {
   MOCK_PROJECT_WITH_SLUG,
   MOCK_FILE_TREE,
   MOCK_MODELS,
+  MOCK_CLIENT_CONFIG,
   CHAT_SEED_EVENTS,
   MOCK_FILE_CONTENTS,
 } from './data';
@@ -142,9 +143,6 @@ export async function setupMockAPI(page: Page, options: MockAPIOptions = {}) {
 
   // Unmocked, the dev proxy 401s the BI event and signs the user out
   await page.route('**/api/bi/events', (route) => route.fulfill({ status: 204, body: '' }));
-  await page.route('**/api/config', (route) =>
-    route.fulfill({ json: { chat_message_max_chars: 100_000, enhance_max_chars: 10_000 } })
-  );
 
   // --- Projects ---
   await page.route('**/api/projects', async (route) => {
@@ -402,6 +400,11 @@ export async function setupMockAPI(page: Page, options: MockAPIOptions = {}) {
     });
   });
 
+  // --- Client config ---
+  await page.route('**/api/config', async (route) => {
+    return route.fulfill({ json: MOCK_CLIENT_CONFIG });
+  });
+
   // --- Publish & slug check ---
   await page.route('**/api/export/*/slug/check**', async (route) => {
     const url = new URL(route.request().url());
@@ -419,14 +422,15 @@ export async function setupMockAPI(page: Page, options: MockAPIOptions = {}) {
     }
     const url = route.request().url();
     const projectId = url.split('/api/export/')[1]?.split('/publish')[0] ?? '';
-    let body: { slug?: string | null } = {};
+    let body: { slug?: string | null } & Record<string, unknown> = {};
     try { body = route.request().postDataJSON(); } catch { /* ignore */ }
     const slug = body.slug ?? undefined;
 
     const handle = slug || projectId;
     const proj = projects.find((p) => p.id === projectId);
     if (proj) {
-      proj.published_url = handle;
+      const { slug: _slug, ...details } = body;
+      Object.assign(proj, details, { published_url: handle });
     }
 
     const publicPath = `/shared/${handle}`;

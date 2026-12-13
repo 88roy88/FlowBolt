@@ -33,12 +33,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     git \
     ripgrep \
+    vim \
+    lazygit \
+    less \
+    tree \
+    file \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy nsjail binary from builder stage
 COPY --from=nsjail-builder /usr/bin/nsjail /usr/bin/nsjail
 
 # Install Node.js 20 + pnpm
+# NOTE: configure_npmrc() sets store-dir in each project's .npmrc, which pnpm 11+ no longer reads.
+# When upgrading pnpm, set it in pnpm-workspace.yaml instead.
 RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && npm install -g pnpm@10.33.0 \

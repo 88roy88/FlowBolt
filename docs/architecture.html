@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}</style>
+<title>BuildApp Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root {
+  --paper: #e8edf1;
+  --sheet: #f6f8fa;
+  --ink: #13202d;
+  --muted: #56677a;
+  --rule: #c3cfda;
+  --grid: #dbe3ea;
+  --wire: #8a9aab;
+  --chip: #dde5ec;
+  --signal: #1450f0;
+  --signal-soft: #dde6fe;
+  --hold: #b46a00;
+  --hold-soft: #f8ead2;
+  --stop: #c3352a;
+  --stop-soft: #f7dedb;
+  --font-display: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0d141c; --sheet: #111b25; --ink: #dde6ef; --muted: #8fa0b3; --rule: #2a3949; --grid: #172330; --wire: #5a6b7e;
+    --chip: #1c2836; --signal: #6f9bff; --signal-soft: #1a2a4d; --hold: #e3a24a; --hold-soft: #33260f; --stop: #f07f76; --stop-soft: #3a1b19;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0d141c; --sheet: #111b25; --ink: #dde6ef; --muted: #8fa0b3; --rule: #2a3949; --grid: #172330; --wire: #5a6b7e;
+  --chip: #1c2836; --signal: #6f9bff; --signal-soft: #1a2a4d; --hold: #e3a24a; --hold-soft: #33260f; --stop: #f07f76; --stop-soft: #3a1b19;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink); font: 17px/1.6 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+p { margin: 0; }
+code { font-family: var(--font-mono); font-size: .84em; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--signal); }
+
+.layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 48px; max-width: 1560px; margin: 0 auto; }
+.story { padding-bottom: 30vh; min-width: 0; }
+.chapter + .chapter { border-top: 1px solid var(--rule); }
+.step { min-height: 76vh; display: flex; flex-direction: column; justify-content: center; gap: 12px; opacity: .32; transition: opacity .35s; }
+.step.active { opacity: 1; }
+.step.intro { min-height: 100vh; gap: 20px; }
+.chapter-title { display: flex; gap: 14px; align-items: baseline; margin-bottom: 8px; }
+.chapter-title span { font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--signal); font-variant-numeric: tabular-nums; }
+h1 { font-size: clamp(40px, 4.6vw, 62px); font-weight: 760; font-stretch: 112%; line-height: 1.02; letter-spacing: -.015em; }
+h2 { font-size: 32px; font-weight: 720; font-stretch: 108%; line-height: 1.1; }
+h3 { font-size: 21px; font-weight: 640; font-stretch: 104%; line-height: 1.25; }
+.lede { font-size: 19px; color: var(--muted); max-width: 34ch; }
+.key { font-size: 16px; color: var(--muted); max-width: 38ch; }
+.k { color: var(--ink); font-weight: 600; white-space: nowrap; }
+.k::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.k-req::before { background: var(--signal); }
+.k-hold::before { background: var(--hold); }
+.k-stop::before { background: var(--stop); }
+.term { font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+.term a { color: var(--signal); text-decoration: none; }
+.term a:hover, p a:hover { text-decoration: underline; }
+.watch { font-size: 14.5px; line-height: 1.5; color: var(--ink); background: var(--hold-soft); border-left: 3px solid var(--hold); padding: 8px 12px; border-radius: 0 6px 6px 0; }
+.watch::before { content: "Watch out: "; font-weight: 600; color: var(--hold); }
+.phase-mark { font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--signal); }
+.chapter.phase { border-top: 3px solid var(--ink); }
+.term dfn { font-style: normal; font-family: var(--font-display); font-weight: 600; color: var(--ink); border-bottom: 2px solid var(--signal); margin-right: 6px; }
+
+.stage { position: sticky; top: 0; align-self: start; height: 100vh; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; padding-block: 20px; min-width: 0; }
+.rail { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.rail ol[hidden] { display: none; }
+.phases { display: flex; flex: none; border: 1px solid var(--rule); border-radius: 999px; padding: 3px; }
+.phases button { font: 600 13px var(--font-body); color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.phases button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.phases button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.rail ol { position: relative; flex: 1; list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.rail ol button {
+  font: 500 14px var(--font-body); color: var(--muted); background: none; cursor: pointer; white-space: nowrap;
+  border: 0; padding: 11px 10px 4px 0; min-width: 0;
+  background: linear-gradient(var(--signal), var(--signal)) 0 0 / calc(var(--progress, 0) * 100%) 3px no-repeat, linear-gradient(var(--rule), var(--rule)) 0 0 / 100% 3px no-repeat;
+}
+.rail ol button span { font-variant-numeric: tabular-nums; margin-right: 6px; }
+.rail ol button[aria-current="true"] { color: var(--ink); }
+.rail ol button:hover { color: var(--ink); }
+.rail ol button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.map { position: relative; background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; min-height: 0; }
+.map svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .3s; }
+.map svg.on { opacity: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; }
+.lg-req { background: var(--signal); }
+.lg-hold { background: var(--hold); }
+.lg-stop { background: var(--stop); }
+
+.after { max-width: 1560px; margin: 0 auto; padding-block: 64px 96px; border-top: 1px solid var(--rule); display: grid; gap: 20px; }
+.after ol { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; max-width: 70ch; }
+.after p { color: var(--muted); max-width: 70ch; }
+
+@media (max-width: 860px) {
+  body { font-size: 16px; }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .stage { order: -1; height: 52vh; height: 52dvh; padding-block: 8px; background: var(--paper); z-index: 2; gap: 8px; }
+  .legend { display: none; }
+  .step { min-height: 64vh; justify-content: flex-start; padding-top: 24px; }
+  .step.intro { min-height: 60vh; }
+  h2 { font-size: 26px; }
+}
+
+svg text { font-family: var(--font-body); }
+.gridline { fill: none; stroke: var(--grid); stroke-width: 1; }
+.frame rect { fill: none; stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 7 6; }
+.frame text { fill: var(--muted); font-size: 15px; font-weight: 600; }
+.node, .edge { transition: opacity .35s; }
+.box { fill: var(--sheet); stroke: var(--wire); stroke-width: 1.5; transition: fill .35s, stroke .35s; }
+.nt { fill: var(--ink); font-size: 17px; font-weight: 600; }
+.nm { fill: var(--muted); font-size: 13.5px; }
+.small { fill: var(--ink); font-size: 12.5px; }
+.deco { fill: var(--chip); }
+.deco-sig { fill: var(--signal-soft); }
+.node.lit .box { stroke: var(--signal); stroke-width: 2.5; fill: var(--signal-soft); }
+.node.hold .box, .node.lit.hold .box { fill: var(--hold-soft); stroke: var(--hold); }
+.node.stop .box, .node.lit.stop .box { fill: var(--stop-soft); stroke: var(--stop); }
+.node.hold .nt { fill: var(--hold); }
+.node.stop .nt { fill: var(--stop); }
+.trunk { stroke: var(--rule); stroke-width: 4; }
+.cdot { fill: var(--sheet); stroke: var(--wire); stroke-width: 2.5; }
+.node.lit .cdot { fill: var(--signal); stroke: var(--signal); }
+.task { fill: var(--sheet); stroke: var(--wire); stroke-width: 1.2; }
+.edge path { fill: none; stroke: var(--wire); stroke-width: 1.6; marker-end: url(#m); transition: stroke .35s; }
+.edge text { fill: var(--muted); font-size: 13px; }
+.edge.lit path { stroke: var(--signal); stroke-width: 2.4; marker-end: url(#m-lit); }
+.edge.lit text { fill: var(--signal); font-weight: 600; }
+.edge.hold.lit path { stroke: var(--hold); marker-end: url(#m-hold); }
+.edge.hold.lit text { fill: var(--hold); }
+.edge.stop.lit path { stroke: var(--stop); marker-end: url(#m-stop); }
+.edge.stop.lit text { fill: var(--stop); }
+.edge.dash path { stroke-dasharray: 6 5; }
+.mk { fill: var(--wire); } .mk-lit { fill: var(--signal); } .mk-hold { fill: var(--hold); } .mk-stop { fill: var(--stop); }
+svg.focus .node:not(.lit), svg.focus .edge:not(.lit) { opacity: .18; }
+[data-show]:not(.shown) { display: none; }
+.hold-mark { fill: var(--hold); }
+.shackle { fill: none; stroke: var(--hold); stroke-width: 2; }
+.stop-text { fill: var(--stop); font-size: 13px; font-weight: 600; }
+.restore { fill: none; stroke: var(--hold); stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#m-hold); }
+.packet { fill: var(--signal); stroke: var(--sheet); stroke-width: 3; }
+.trail { fill: var(--signal); opacity: .2; }
+.packet.hold, .trail.hold { fill: var(--hold); }
+.packet.stop, .trail.stop { fill: var(--stop); }
+.lane { fill: var(--muted); font-family: var(--font-display); font-size: 15px; font-weight: 600; }
+svg[data-scene="stopped"] .node.lit .box { fill: var(--stop-soft); stroke: var(--stop); }
+svg[data-scene="transient"] .packet { fill: var(--sheet); stroke: var(--signal); stroke-dasharray: 4 3; }
+svg[data-scene="beat"] #n-heartbeat .box { animation: beat 1.1s ease-in-out infinite; }
+svg[data-scene="stale"] #n-heartbeat .box { fill: var(--stop-soft); stroke: var(--stop); }
+svg[data-scene="sleep"] #n-vite .box { fill: none; stroke-dasharray: 6 5; }
+svg[data-scene="sleep"] #n-vite .nt { fill: var(--muted); }
+svg[data-scene="layers"] .task.l1 { animation: work 1.6s ease-in-out infinite; }
+svg[data-scene="layers"] .task.l2 { animation: work 1.6s ease-in-out .8s infinite; }
+@keyframes beat { 50% { stroke-width: 6; } }
+@keyframes work { 50% { fill: var(--signal); stroke: var(--signal); } }
+@media (prefers-reduced-motion: reduce) {
+  .step, .node, .edge, .box, .map svg { transition: none; }
+  svg[data-scene] .box, svg[data-scene] .task { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<main class="layout">
+  <div class="story">
+    <section class="chapter" id="ch-intro">
+      <div class="step intro" data-cam="-20 40 1640 880" data-lit="" data-flow="">
+        <h1>How a chat message becomes a running app</h1>
+        <p class="lede">A guided tour of BuildApp for engineers new to the code. Scroll, and the map follows one message through the system.</p>
+        <p class="key">The dot is your request: <span class="k k-req">blue</span> while it moves, <span class="k k-hold">amber</span> while it waits for you, <span class="k k-stop">red</span> when it's stopped.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-pieces">
+      <div class="step" data-cam="-20 40 1640 880" data-lit="n-chat n-editor n-preview n-toast n-stop" data-flow="">
+        <div class="chapter-title"><span>1</span><h2>The big pieces</h2></div>
+        <h3>Your browser</h3>
+        <p>You work in three panels: chat, a code editor and a live preview of your app. Everything they show comes from the backend.</p>
+      </div>
+      <div class="step" data-cam="-20 40 1640 880" data-lit="n-socket n-channel n-shared n-proxy n-router n-interview n-plan n-execute n-followup n-fixerror" data-flow="">
+        <h3>One server does the work</h3>
+        <p>One backend program runs the agents, keeps every chat connected and serves the preview. There is only one, so restarting it stops any agent that is running.</p>
+        <p class="term"><dfn><a href="https://fastapi.tiangolo.com/" target="_blank" rel="noopener">FastAPI</a></dfn> the <a href="https://www.python.org/" target="_blank" rel="noopener">Python</a> web framework the backend is built on.</p>
+      </div>
+      <div class="step" data-cam="-20 40 1640 880" data-lit="n-heartbeat n-locks n-events n-messages n-paused" data-flow="">
+        <h3>The database remembers</h3>
+        <p>It stores the chat, what the agents did, plans waiting for you, and which project is busy. The Stop button goes through it too.</p>
+        <p class="term"><dfn><a href="https://www.postgresql.org/" target="_blank" rel="noopener">Postgres</a></dfn> the database. Everything that must survive a restart lives here.</p>
+      </div>
+      <div class="step" data-cam="-20 40 1640 880" data-lit="n-git n-vite n-files c0 c1 c2 c3" data-flow="">
+        <h3>A folder per project</h3>
+        <p>Each project is a folder on disk with its own version history and its own small server that runs the app.</p>
+        <p class="term"><dfn><a href="https://vite.dev/" target="_blank" rel="noopener">Vite</a> dev server</dfn> that small server. It reloads the app as its files change.</p>
+      </div>
+      <div class="step" data-cam="-20 40 1640 880" data-lit="n-llm n-flapi n-directory n-s3" data-flow="">
+        <h3>Outside services</h3>
+        <p>The agents call the AI model and fetch data from FLAPI. Published apps are stored in <a href="https://aws.amazon.com/s3/" target="_blank" rel="noopener">S3</a>, and the company directory says who can see a project.</p>
+        <p class="term"><dfn>LLM</dfn> the AI model that writes the plans and the code.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-turn">
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-chat n-socket e-send" data-flow="e-send">
+        <div class="chapter-title"><span>2</span><h2>What happens when you press Send</h2></div>
+        <h3>You press Send</h3>
+        <p>Your message travels over an open connection and starts a turn: one run of an agent. Approving a plan, answering questions and clicking Fix work the same way.</p>
+        <p class="term"><dfn><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API" target="_blank" rel="noopener">WebSocket</a></dfn> a connection that stays open, so both sides can send at any time.</p>
+      </div>
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-socket n-heartbeat e-claim" data-flow="e-claim">
+        <h3>The server checks the project is free</h3>
+        <p>Only one agent works on a project at a time. The server says no if one is already working, you're viewing an old version, or you have unsaved edits. Otherwise it marks the project busy.</p>
+        <p class="term"><dfn>heartbeat</dfn> the database row that marks a project busy.</p>
+      </div>
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-socket n-messages e-save" data-flow="e-save">
+        <h3>Then it saves your message</h3>
+        <p>Your message is saved only after the project is marked busy. If the server said no, nothing is left behind.</p>
+      </div>
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-socket n-router e-run n-heartbeat" data-flow="e-run" data-scene="beat">
+        <h3>The agent works</h3>
+        <p>The agent runs in the background. Every 15 seconds it updates the heartbeat to say “still working”. After 30 minutes it is stopped.</p>
+      </div>
+      <div class="step" data-cam="20 80 1560 840" data-lit="n-execute n-git e-commit c3 n-heartbeat" data-flow="e-commit">
+        <h3>A new version</h3>
+        <p>When the agent is done, the files it changed are saved as a new version and the project is free again. If nothing changed, no version is added.</p>
+        <p class="term"><dfn>commit</dfn> one saved version in the project's <a href="https://git-scm.com/" target="_blank" rel="noopener">git</a> history.</p>
+      </div>
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-stop n-socket n-locks e-send e-notify" data-flow="e-send e-notify">
+        <h3>Or you press Stop</h3>
+        <p>The server cancels the agent. The files go back to the last version and the agent's half-done replies are removed. Your message stays in the chat.</p>
+        <p class="term"><dfn><a href="https://www.postgresql.org/docs/current/sql-notify.html" target="_blank" rel="noopener">NOTIFY</a></dfn> a Postgres message. It carries Stop to the running agent.</p>
+      </div>
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-heartbeat n-chat" data-flow="" data-scene="stale">
+        <h3>If the server crashes</h3>
+        <p>The heartbeat stops updating. A cleanup job removes it, and the chat says “Agent run was interrupted”. Plans waiting for you are kept.</p>
+        <p class="term"><dfn>reaper</dfn> the cleanup job that removes heartbeats that went quiet.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-agents">
+      <div class="step" data-cam="640 80 760 540" data-lit="n-router e-r-plan e-r-fu n-plan n-followup" data-flow="e-r-plan">
+        <div class="chapter-title"><span>3</span><h2>Which agent answers</h2></div>
+        <h3>New project or existing one?</h3>
+        <p>A first message goes to Plan. Once an app has been built, messages go to FollowUp. A plan you never approved doesn't count as built.</p>
+        <p class="term"><dfn>Router</dfn> the code that picks the agent for each message.</p>
+      </div>
+      <div class="step" data-cam="640 80 760 540" data-lit="n-router n-interview e-r-int n-pause-int e-int-plan n-plan" data-flow="e-r-int e-int-plan">
+        <h3>Questions first, if you want them</h3>
+        <p>In interview mode, the agent first asks a few questions and waits for your answers. Then it moves on to Plan, or goes straight there if it has no questions.</p>
+      </div>
+      <div class="step" data-cam="620 80 800 830" data-lit="n-plan n-pause-plan e-pause n-paused" data-flow="e-pause">
+        <h3>Plan, then wait for you</h3>
+        <p>Plan drafts the architecture and the UX design at the same time, then shows you a summary. Nothing is built until you accept it or ask for changes.</p>
+        <p class="term"><dfn>paused turn</dfn> an agent's saved state while it waits for you. Your reply picks it up.</p>
+      </div>
+      <div class="step" data-cam="640 80 760 540" data-lit="n-plan e-accept n-execute" data-flow="e-accept" data-scene="layers">
+        <h3>Build in layers</h3>
+        <p>Accepting starts Execute, which splits the plan into tasks. Tasks that don't depend on each other run at the same time, one layer after another.</p>
+      </div>
+      <div class="step" data-cam="640 80 760 540" data-lit="n-execute e-fixloop" data-flow="e-fixloop">
+        <h3>Check and fix</h3>
+        <p>Then Execute checks the code and builds the app. If the output shows errors, it fixes the files and tries again, up to 10 times.</p>
+        <p class="term"><dfn>tsc</dfn> the <a href="https://www.typescriptlang.org/" target="_blank" rel="noopener">TypeScript</a> checker. It finds type errors before the build.</p>
+      </div>
+      <div class="step" data-cam="640 50 920 560" data-lit="n-plan n-execute n-llm n-flapi e-llm e-flapi" data-flow="e-llm">
+        <h3>Talking to the AI</h3>
+        <p>Every call to the AI model goes through one shared wrapper. Data sources come from FLAPI, and the code that reads them is generated without the AI.</p>
+        <p class="term"><dfn><a href="https://docs.litellm.ai/" target="_blank" rel="noopener">LiteLLM</a></dfn> the library inside that wrapper. Never call it directly.</p>
+      </div>
+      <div class="step" data-cam="640 80 760 540" data-lit="n-router e-r-fu n-followup e-fu-loop" data-flow="e-r-fu e-fu-loop">
+        <h3>Later changes: FollowUp</h3>
+        <p>After the first build, your messages go to FollowUp. It searches, reads and edits files on its own until it can answer you.</p>
+        <p class="term"><dfn><a href="https://react-lm.github.io/" target="_blank" rel="noopener">ReAct</a> loop</dfn> pick a tool, read the result, repeat. Up to 15 rounds.</p>
+      </div>
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-toast n-socket e-send e-fix n-fixerror" data-flow="e-send e-fix">
+        <h3>The Fix button</h3>
+        <p>When the preview or the build shows an error, clicking Fix sends it to FixError. It writes a fix and rebuilds, with up to 3 tries.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-events">
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-execute e-store n-events" data-flow="e-store">
+        <div class="chapter-title"><span>4</span><h2>How the chat stays up to date</h2></div>
+        <h3>Everything is an event</h3>
+        <p>Agents never write to your screen directly. Every status line, plan and reply is an event, and it's saved in the database.</p>
+        <p class="term"><dfn>agent_events</dfn> the table that holds them.</p>
+      </div>
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-execute e-emit n-channel e-push n-socket e-ws n-chat" data-flow="e-emit e-push e-ws">
+        <h3>Sent to every open tab</h3>
+        <p>The same event goes straight to every browser tab that has the project open.</p>
+        <p class="term"><dfn>live channel</dfn> one queue in the server's memory for each open chat connection.</p>
+      </div>
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-execute e-emit n-channel e-push n-socket e-ws n-chat n-editor" data-flow="e-emit e-push e-ws" data-scene="transient">
+        <h3>Some events aren't saved</h3>
+        <p>File contents while they're being written, and the “turn finished” signal, are only sent live. After a reload they're gone.</p>
+        <p class="term"><dfn>transient event</dfn> an event that is sent but never saved.</p>
+      </div>
+      <div class="step" data-cam="20 80 1060 840" data-lit="n-events e-replay n-chat" data-flow="e-replay">
+        <h3>Reloading replays it all</h3>
+        <p>Opening a project loads every saved event and plays it back the same way it arrived live. The saved events are the chat history.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-preview">
+      <div class="step" data-cam="1110 280 470 440" data-lit="n-template e-create n-files n-vite e-files-vite n-git c0" data-flow="e-create e-files-vite">
+        <div class="chapter-title"><span>5</span><h2>How the preview works</h2></div>
+        <h3>A new project</h3>
+        <p>Creating a project copies a starter app, installs its packages, starts its server and saves it as Version 0.</p>
+        <p class="term"><dfn>port</dfn> each running app gets its own, between 3501 and 4501.</p>
+      </div>
+      <div class="step" data-cam="20 500 1560 340" data-lit="n-preview e-proxy n-proxy e-vite n-vite" data-flow="e-proxy e-vite">
+        <h3>The preview goes through the backend</h3>
+        <p>The preview panel never reaches your app directly. The backend passes requests on, shows a loading page while the app starts, adds the edit toolbar for editors, and counts page views.</p>
+        <p class="term"><dfn>proxy</dfn> a go-between that forwards requests.</p>
+      </div>
+      <div class="step" data-cam="20 500 1560 340" data-lit="n-vite e-hmr n-proxy e-hmr2 n-preview n-lockglyph" data-flow="e-hmr e-hmr2" data-scene="lock">
+        <h3>Live updates wait their turn</h3>
+        <p>When files change, the app's server pushes an update. The backend forwards it only while nothing else is changing the files, so you never see a half-updated app.</p>
+        <p class="term"><dfn>workspace lock</dfn> lets one thing at a time change a project's files.</p>
+      </div>
+      <div class="step" data-cam="1110 280 470 440" data-lit="n-vite n-files" data-flow="" data-scene="sleep">
+        <h3>Idle apps go to sleep</h3>
+        <p>After 5 minutes with nobody using it, the app's server stops and frees its port. The files stay, and opening the chat or the preview starts it again.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-versions">
+      <div class="step" data-cam="1120 330 460 190" data-lit="n-git c0 c1 c3" data-flow="" data-scene="commits">
+        <div class="chapter-title"><span>6</span><h2>How versions work</h2></div>
+        <h3>Every change is a version</h3>
+        <p>Each project has its own git history. Version 0 is the starter app, and every turn that changes files adds a new version.</p>
+        <p class="term"><dfn>main</dfn> the git branch that holds the current version.</p>
+      </div>
+      <div class="step" data-cam="1120 330 460 190" data-lit="n-git c2" data-flow="" data-scene="edits">
+        <h3>Your own edits</h3>
+        <p>Changes you make in the editor must be saved as a version or thrown away before the agent can run again.</p>
+      </div>
+      <div class="step" data-cam="1120 330 460 190" data-lit="n-git c1 n-detached n-restore" data-flow="" data-scene="preview">
+        <h3>Look back, or go back</h3>
+        <p>Previewing shows an old version, and editing and chatting stay off until you leave it. Restoring makes that version current again and removes the chat that came after it.</p>
+        <p class="term"><dfn><a href="https://git-scm.com/docs/git-checkout#_detached_head" target="_blank" rel="noopener">detached checkout</a></dfn> git showing an old version without moving <code>main</code>.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-publish">
+      <div class="step" data-cam="1110 480 470 420" data-lit="n-vite e-build n-s3" data-flow="e-build">
+        <div class="chapter-title"><span>7</span><h2>How publishing works</h2></div>
+        <h3>Build and upload</h3>
+        <p>Publishing builds a final copy of the app and uploads it to S3. Files the new copy no longer uses are deleted automatically later.</p>
+        <p class="term"><dfn>dist/</dfn> the folder the build produces.</p>
+      </div>
+      <div class="step" data-cam="440 460 1140 440" data-lit="n-visitor e-visit n-shared e-serve n-s3" data-flow="e-visit e-serve">
+        <h3>Anyone with the link</h3>
+        <p>Share links work without signing in. The backend finds the project from the link and serves the files straight from S3, so the project's server can stay asleep.</p>
+        <p class="term"><dfn>handle</dfn> the name in the link: one you choose, or the project id.</p>
+      </div>
+    </section>
+
+    <section class="chapter phase" id="ch-dive">
+      <div class="step intro" data-map="1" data-cam="0 20 1600 980" data-lit="" data-flow="">
+        <p class="phase-mark">Phase two</p>
+        <h1>Inside the agents</h1>
+        <p class="lede">Now open the Agents box. Each agent turns your message into prompts, tool calls and files.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-engines">
+      <div class="step" data-map="1" data-cam="20 40 960 560" data-lit="a-f1 a-f2 a-f3 a-ef12 a-ef23 a-ef-back a-plan a-execute a-fixerror" data-flow="a-ef12 a-ef23 a-ef-back">
+        <div class="chapter-title"><span>1</span><h2>Two engines</h2></div>
+        <h3>Steps, one after another</h3>
+        <p>Plan, Execute and FixError are built from named steps. Each step takes the state, changes it and hands it on. The next step is fixed, or picked from the state.</p>
+        <p class="term"><dfn>Flow</dfn> the small step machine they share.</p>
+        <p class="watch">Flow has no error handling of its own. Each step decides what a failure means.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="620 40 980 560" data-lit="a-model a-tools a-er-call a-er-result a-er-answer a-answer a-followup" data-flow="a-er-call a-er-result a-er-call a-er-result a-er-answer">
+        <h3>A loop with tools</h3>
+        <p>FollowUp works in a loop instead. The model picks a tool, the tool runs, and the result goes back to the model. It stops when the model answers in text, or after 15 rounds.</p>
+        <p class="term"><dfn><a href="https://react-lm.github.io/" target="_blank" rel="noopener">ReAct</a></dfn> the name of this pattern.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="440 870 1120 110" data-lit="a-s-prompt a-s-llm a-s-events" data-flow="">
+        <h3>The same plumbing</h3>
+        <p>Every agent builds its prompt from a template, calls the model through one wrapper and reports progress as events.</p>
+        <p class="term"><dfn><a href="https://jinja.palletsprojects.com/" target="_blank" rel="noopener">Jinja</a></dfn> the template language of the prompts.</p>
+        <p class="watch">Agents ask the model for JSON but read it loosely. A broken reply can quietly become empty.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-planning">
+      <div class="step" data-map="1" data-cam="560 300 820 260" data-lit="a-i-ask a-ei1 a-i-wait" data-flow="a-ei1">
+        <div class="chapter-title"><span>2</span><h2>Interview and Plan</h2></div>
+        <h3>Questions first</h3>
+        <p>In interview mode, one model call writes multiple-choice questions. Your answers are added to your request. A question you skip means “pick a sensible default”.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 300 820 260" data-lit="a-p-data" data-flow="">
+        <h3>Data sources</h3>
+        <p>Plan fetches each data source you picked and writes a typed module for it, without the AI. The app's code imports that module later.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 300 820 260" data-lit="a-p-data a-ep1a a-ep1b a-p-arch a-p-ux" data-flow="a-ep1a+a-ep1b">
+        <h3>Two designs at once</h3>
+        <p>Two model calls run side by side. One drafts the architecture, the other the UX design.</p>
+        <p class="watch">If either call fails, Plan carries on with an empty design.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 300 820 260" data-lit="a-p-arch a-p-ux a-ep2a a-ep2b a-p-overview a-ep3 a-p-wait a-ep-mod" data-flow="a-ep2a+a-ep2b a-ep3 a-ep-mod">
+        <h3>An overview, then a pause</h3>
+        <p>A third call turns both designs into a short plan for you, and the turn pauses with everything saved. Asking for changes rewrites only the overview.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-execute">
+      <div class="step" data-map="1" data-cam="560 500 830 200" data-lit="a-x-tasks a-ex1 a-x-layers" data-flow="a-ex1">
+        <div class="chapter-title"><span>3</span><h2>Execute</h2></div>
+        <h3>From plan to tasks</h3>
+        <p>Accepting turns the plan into tasks. Each task lists the files it may write and the tasks it waits for.</p>
+        <p class="term"><dfn>WorkPlan</dfn> the list of tasks and their dependencies.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 500 830 200" data-lit="a-x-layers" data-flow="" data-scene="layers">
+        <h3>Layer by layer</h3>
+        <p>Tasks whose dependencies are done run together as a layer. Each task sees the files it depends on in full, and other files only as their exports.</p>
+        <p class="watch">There is no cap. A big layer sends every task to the model at once.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 500 830 200" data-lit="a-x-layers a-ex2a a-ex2b a-x-tsc a-x-build" data-flow="a-ex2a+a-ex2b">
+        <h3>Check the code</h3>
+        <p>The type check and the build run side by side.</p>
+        <p class="watch">A build counts as failed if its output contains “error” or “failed”, even inside a file name. Exit codes are ignored.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 500 830 200" data-lit="a-x-tsc a-x-build a-ex-fix a-x-layers a-ex2a a-ex2b" data-flow="a-ex-fix a-ex2a+a-ex2b">
+        <h3>Fix and check again</h3>
+        <p>On errors, the model gets the error output and rewrites whole files. Then the check runs again, up to 10 times.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 500 830 480" data-lit="a-x-tsc a-x-build a-ex-done a-x-sum a-s-memory" data-flow="a-ex-done">
+        <h3>A summary for later</h3>
+        <p>Last, a summary of the app and its files is saved on the project. FollowUp reads it on every later message.</p>
+        <p class="watch">Execute saves no chat reply. This summary is all later agents know about the build.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-followup">
+      <div class="step" data-map="1" data-cam="560 680 680 100" data-lit="a-u-ctx a-s-memory" data-flow="">
+        <div class="chapter-title"><span>4</span><h2>FollowUp</h2></div>
+        <h3>What it starts with</h3>
+        <p>The project summary, the file tree and the chat history. When the history grows past 600,000 characters, the oldest messages are dropped.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 680 680 100" data-lit="a-u-ctx a-eu1 a-u-loop a-eu-loop" data-flow="a-eu1 a-eu-loop a-eu-loop">
+        <h3>Five tools</h3>
+        <p>It can grep, glob, read_file, write_file and edit_file. Tools run one at a time, and each result goes back to the model.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 680 680 100" data-lit="a-u-loop a-eu2 a-u-ans a-s-memory a-s-events" data-flow="a-eu2">
+        <h3>The answer</h3>
+        <p>A plain-text reply ends the loop. The answer and every tool step are saved to the chat, and changed files show as diffs.</p>
+        <p class="term"><dfn>diff</dfn> the lines a change added and removed.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-fixerror">
+      <div class="step" data-map="1" data-cam="560 770 770 100" data-lit="a-z-find a-ez1 a-z-edit" data-flow="a-ez1">
+        <div class="chapter-title"><span>5</span><h2>FixError</h2></div>
+        <h3>Find, then edit</h3>
+        <p>It reads the file named in the error, or up to 10 files in <code>src/</code>. One model call writes search-and-replace edits, and each search must match exactly once.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 770 770 100" data-lit="a-z-edit a-ez2 a-z-build a-ez-retry a-ez3 a-z-done" data-flow="a-ez2 a-ez-retry a-ez2 a-ez3">
+        <h3>Build and retry</h3>
+        <p>It runs the build. If it still fails, the model gets the errors and tries again, up to 3 times.</p>
+        <p class="watch">After 3 tries it finishes, even if the build still fails.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-guard">
+      <div class="step" data-map="1" data-cam="440 870 1120 110" data-lit="a-s-guard" data-flow="">
+        <div class="chapter-title"><span>6</span><h2>Guardrails and memory</h2></div>
+        <h3>The file guard</h3>
+        <p>Every path stays inside the project folder. Agents can't write protected files like <code>package.json</code>, the Vite config, <code>.env</code> or <code>src/api</code>. In Execute, a task writes only its own files.</p>
+        <p class="term"><dfn>workspace jail</dfn> the check that keeps paths inside the folder.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="560 680 1000 300" data-lit="a-s-memory a-u-ctx" data-flow="">
+        <h3>Who remembers what</h3>
+        <p>Only FollowUp reads the chat history. Plan and Execute work from your request and the saved plan.</p>
+      </div>
+      <div class="step" data-map="1" data-cam="20 40 400 500" data-lit="a-router a-interview a-plan a-execute a-followup a-fixerror" data-flow="" data-scene="stopped">
+        <h3>When you press Stop</h3>
+        <p>Stop cancels the agent wherever it is waiting. Nothing inside the agent checks for it. The rollback from phase one cleans up afterwards.</p>
+      </div>
+    </section>
+  </div>
+
+  <aside class="stage" aria-label="Architecture map">
+    <nav class="rail" aria-label="Chapters">
+      <div class="phases" role="group" aria-label="Phase">
+        <button type="button" data-phase="0" data-go="ch-intro">System</button>
+        <button type="button" data-phase="1" data-go="ch-dive">Agents</button>
+      </div>
+      <ol data-phase="0">
+        <li><button type="button" data-go="ch-pieces"><span>1</span>Pieces</button></li>
+        <li><button type="button" data-go="ch-turn"><span>2</span>Send</button></li>
+        <li><button type="button" data-go="ch-agents"><span>3</span>Agents</button></li>
+        <li><button type="button" data-go="ch-events"><span>4</span>Chat</button></li>
+        <li><button type="button" data-go="ch-preview"><span>5</span>Preview</button></li>
+        <li><button type="button" data-go="ch-versions"><span>6</span>Versions</button></li>
+        <li><button type="button" data-go="ch-publish"><span>7</span>Publish</button></li>
+      </ol>
+      <ol data-phase="1" hidden>
+        <li><button type="button" data-go="ch-engines"><span>1</span>Engines</button></li>
+        <li><button type="button" data-go="ch-planning"><span>2</span>Plan</button></li>
+        <li><button type="button" data-go="ch-execute"><span>3</span>Execute</button></li>
+        <li><button type="button" data-go="ch-followup"><span>4</span>FollowUp</button></li>
+        <li><button type="button" data-go="ch-fixerror"><span>5</span>FixError</button></li>
+        <li><button type="button" data-go="ch-guard"><span>6</span>Guardrails</button></li>
+      </ol>
+    </nav>
+    <div class="map">
+      <svg class="on" viewBox="-20 40 1640 880" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of BuildApp: your browser talks to one backend server. It runs the AI agents, keeps its records in Postgres, and works on one folder per project with its own version history and app server. It also uses the AI model, FLAPI and S3.">
+        <defs>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path class="gridline" d="M40 0H0V40"/></pattern>
+          <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="m-lit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-lit" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="m-hold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-hold" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="m-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-stop" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect x="-2000" y="-2000" width="6000" height="6000" fill="url(#grid)"/>
+
+        <g class="frame"><rect x="40" y="120" width="320" height="700" rx="14"/><text x="60" y="150">Your browser</text></g>
+        <g class="frame"><rect x="440" y="90" width="620" height="560" rx="14"/><text x="460" y="116">Backend process</text></g>
+        <g class="frame"><rect x="680" y="120" width="360" height="460" rx="12"/><text x="700" y="148">Agents</text></g>
+        <g class="frame"><rect x="440" y="700" width="620" height="200" rx="14"/><text x="460" y="728">Postgres</text></g>
+        <g class="frame"><rect x="1140" y="300" width="420" height="320" rx="14"/><text x="1160" y="328">Project workspace</text></g>
+
+        <g class="node" id="n-chat">
+          <rect class="box" x="60" y="170" width="280" height="210" rx="8"/>
+          <text class="nt" x="76" y="198">Chat</text>
+          <rect class="deco-sig" x="130" y="210" width="194" height="34" rx="14"/>
+          <text class="small" x="144" y="232">Build me a reading list</text>
+          <rect class="deco" x="76" y="256" width="220" height="60" rx="6"/>
+          <text class="small" x="90" y="280">Plan ready</text>
+          <rect class="deco-sig" x="90" y="292" width="64" height="14" rx="4"/>
+        </g>
+        <g class="node hold" id="n-toast"><rect class="box" x="76" y="334" width="150" height="32" rx="6"/><text class="small" x="90" y="355">Error, click Fix</text></g>
+        <g class="node stop" id="n-stop"><rect class="box" x="246" y="334" width="78" height="32" rx="6"/><text class="nt" x="264" y="356" style="font-size:14px">Stop</text></g>
+        <g class="node" id="n-editor">
+          <rect class="box" x="60" y="400" width="280" height="130" rx="8"/>
+          <text class="nt" x="76" y="428">Editor</text>
+          <rect class="deco" x="76" y="446" width="180" height="7" rx="3"/>
+          <rect class="deco" x="92" y="462" width="140" height="7" rx="3"/>
+          <rect class="deco" x="92" y="478" width="200" height="7" rx="3"/>
+          <rect class="deco" x="76" y="494" width="120" height="7" rx="3"/>
+        </g>
+        <g class="node" id="n-preview">
+          <rect class="box" x="60" y="550" width="280" height="250" rx="8"/>
+          <text class="nt" x="76" y="578">Preview</text>
+          <rect class="deco" x="76" y="592" width="248" height="190" rx="6"/>
+          <text class="small" x="92" y="620" style="font-weight:600">Reading list</text>
+          <rect class="deco-sig" x="92" y="636" width="216" height="22" rx="4"/>
+          <rect class="deco-sig" x="92" y="666" width="216" height="22" rx="4"/>
+          <rect class="deco-sig" x="92" y="696" width="216" height="22" rx="4"/>
+        </g>
+
+        <g class="node" id="n-socket"><rect class="box" x="470" y="140" width="170" height="74" rx="8"/><text class="nt" x="486" y="170">Chat socket</text><text class="nm" x="486" y="193">open connection</text></g>
+        <g class="node" id="n-channel"><rect class="box" x="470" y="396" width="170" height="64" rx="8"/><text class="nt" x="486" y="422">Live channel</text><text class="nm" x="486" y="444">per open tab</text></g>
+        <g class="node" id="n-shared"><rect class="box" x="470" y="476" width="170" height="60" rx="8"/><text class="nt" x="486" y="502">Shared apps</text><text class="nm" x="486" y="523">share links</text></g>
+        <g class="node" id="n-proxy"><rect class="box" x="470" y="556" width="170" height="64" rx="8"/><text class="nt" x="486" y="582">Preview proxy</text><text class="nm" x="486" y="604">forwards preview</text></g>
+        <g class="node hold" id="n-lockglyph" data-show="lock"><rect class="box" x="606" y="566" width="20" height="16" rx="3"/><path class="shackle" d="M610 566v-5a6 6 0 0 1 12 0v5"/></g>
+
+        <g class="node" id="n-router"><rect class="box" x="700" y="250" width="110" height="60" rx="8"/><text class="nt" x="716" y="276">Router</text><text class="nm" x="716" y="297">picks agent</text></g>
+        <g class="node" id="n-interview"><rect class="box" x="850" y="140" width="170" height="44" rx="8"/><text class="nt" x="866" y="168">Interview</text></g>
+        <g class="node hold" id="n-pause-int"><rect class="hold-mark" x="994" y="152" width="5" height="20" rx="1"/><rect class="hold-mark" x="1004" y="152" width="5" height="20" rx="1"/></g>
+        <g class="node" id="n-plan"><rect class="box" x="850" y="196" width="170" height="44" rx="8"/><text class="nt" x="866" y="224">Plan</text></g>
+        <g class="node hold" id="n-pause-plan"><rect class="hold-mark" x="994" y="208" width="5" height="20" rx="1"/><rect class="hold-mark" x="1004" y="208" width="5" height="20" rx="1"/></g>
+        <g class="node" id="n-execute">
+          <rect class="box" x="850" y="256" width="170" height="150" rx="8"/>
+          <text class="nt" x="866" y="282">Execute</text>
+          <rect class="task l1" x="866" y="292" width="40" height="16" rx="3"/>
+          <rect class="task l1" x="912" y="292" width="40" height="16" rx="3"/>
+          <rect class="task l1" x="958" y="292" width="40" height="16" rx="3"/>
+          <rect class="task l2" x="866" y="316" width="40" height="16" rx="3"/>
+          <rect class="task l2" x="912" y="316" width="40" height="16" rx="3"/>
+          <rect class="deco" x="866" y="344" width="138" height="22" rx="4"/>
+          <text class="small" x="876" y="360">tsc + build</text>
+        </g>
+        <g class="node" id="n-followup"><rect class="box" x="850" y="420" width="170" height="52" rx="8"/><text class="nt" x="866" y="444">FollowUp</text><text class="nm" x="866" y="463">edits with tools</text></g>
+        <g class="node" id="n-fixerror"><rect class="box" x="850" y="486" width="170" height="52" rx="8"/><text class="nt" x="866" y="510">FixError</text><text class="nm" x="866" y="529">retries ×3</text></g>
+
+        <g class="node" id="n-heartbeat"><rect class="box" x="460" y="744" width="170" height="60" rx="8"/><text class="nt" x="476" y="770">Heartbeat</text><text class="nm" x="476" y="791">project is busy</text><text class="stop-text" x="584" y="770" data-show="stale">stale</text></g>
+        <g class="node" id="n-locks"><rect class="box" x="460" y="816" width="170" height="64" rx="8"/><text class="nt" x="476" y="842">Locks and Stop</text><text class="nm" x="476" y="864">one at a time</text></g>
+        <g class="node" id="n-events">
+          <rect class="box" x="660" y="744" width="170" height="136" rx="8"/>
+          <text class="nt" x="676" y="770">Agent events</text><text class="nm" x="676" y="791">the chat history</text>
+          <rect class="deco" x="676" y="806" width="138" height="8" rx="3"/>
+          <rect class="deco" x="676" y="824" width="138" height="8" rx="3"/>
+          <rect class="deco" x="676" y="842" width="138" height="8" rx="3"/>
+          <rect class="deco" x="676" y="860" width="100" height="8" rx="3"/>
+        </g>
+        <g class="node" id="n-messages"><rect class="box" x="850" y="744" width="190" height="60" rx="8"/><text class="nt" x="866" y="770">Chat messages</text><text class="nm" x="866" y="791">LLM memory</text></g>
+        <g class="node" id="n-paused"><rect class="box" x="850" y="816" width="190" height="64" rx="8"/><text class="nt" x="866" y="842">Paused turns</text><text class="nm" x="866" y="864">waiting for you</text></g>
+
+        <g class="node" id="n-git">
+          <rect class="box" x="1160" y="340" width="380" height="150" rx="8"/>
+          <text class="nt" x="1176" y="366">Git history</text>
+          <line class="trunk" x1="1180" y1="430" x2="1500" y2="430"/>
+          <text class="nm" x="1484" y="420">main</text>
+        </g>
+        <g class="node" id="c0"><circle class="cdot" cx="1210" cy="430" r="9"/><text class="small" x="1210" y="464" text-anchor="middle">Version 0</text></g>
+        <g class="node" id="c1"><circle class="cdot" cx="1290" cy="430" r="9"/><text class="small" x="1290" y="464" text-anchor="middle">Version 1</text></g>
+        <g class="node" id="c2"><circle class="cdot" cx="1370" cy="430" r="9"/><text class="small" x="1370" y="464" text-anchor="middle">Your edits</text></g>
+        <g class="node" id="c3"><circle class="cdot" cx="1450" cy="430" r="9"/><text class="small" x="1450" y="464" text-anchor="middle">Version 2</text></g>
+        <g class="node hold" id="n-detached" data-show="preview"><rect class="box" x="1232" y="384" width="66" height="22" rx="5"/><text class="small" x="1242" y="400">preview</text></g>
+        <g class="node hold" id="n-restore" data-show="preview"><path class="restore" d="M1450 418 C1424 368 1340 368 1300 412"/><text class="small" x="1374" y="372" style="fill:var(--hold);font-weight:600">restore</text></g>
+        <g class="node" id="n-vite"><rect class="box" x="1160" y="510" width="180" height="90" rx="8"/><text class="nt" x="1176" y="536">Vite dev server</text><text class="nm" x="1176" y="558">runs your app</text><text class="stop-text" x="1176" y="584" data-show="sleep">asleep, port freed</text></g>
+        <g class="node" id="n-files"><rect class="box" x="1360" y="510" width="180" height="90" rx="8"/><text class="nt" x="1376" y="536">Files</text><text class="nm" x="1376" y="558">your app's code</text></g>
+        <g class="node" id="n-template"><rect class="box" x="1360" y="650" width="180" height="40" rx="8"/><text class="nt" x="1376" y="676" style="font-size:15px">Starter app</text></g>
+
+        <g class="node" id="n-llm"><rect class="box" x="1160" y="90" width="180" height="56" rx="8"/><text class="nt" x="1176" y="116">LLM</text><text class="nm" x="1176" y="136">via LiteLLM</text></g>
+        <g class="node" id="n-flapi"><rect class="box" x="1160" y="160" width="180" height="56" rx="8"/><text class="nt" x="1176" y="186">FLAPI</text><text class="nm" x="1176" y="206">data sources</text></g>
+        <g class="node" id="n-directory"><rect class="box" x="1360" y="90" width="180" height="56" rx="8"/><text class="nt" x="1376" y="116">Directory</text><text class="nm" x="1376" y="136">users, groups</text></g>
+        <g class="node" id="n-s3"><rect class="box" x="1160" y="780" width="180" height="80" rx="8"/><text class="nt" x="1176" y="808">S3</text><text class="nm" x="1176" y="830">published apps</text></g>
+        <g class="node" id="n-visitor"><rect class="box" x="1380" y="780" width="160" height="80" rx="8"/><text class="nt" x="1396" y="808">App visitor</text><text class="nm" x="1396" y="830">no sign-in needed</text></g>
+
+        <g class="edge" id="e-send"><path d="M342 230 C405 230 405 165 468 165"/></g>
+        <g class="edge" id="e-ws"><path d="M468 198 C405 198 405 290 342 290"/></g>
+        <g class="edge" id="e-claim"><path d="M470 182 H452 V774 H458"/><text x="460" y="300">mark busy</text></g>
+        <g class="edge stop" id="e-notify"><path d="M470 206 H444 V848 H458"/><text x="460" y="340">stop</text></g>
+        <g class="edge" id="e-save"><path d="M640 190 H658 V732 H945 V742"/><text x="666" y="664">save</text></g>
+        <g class="edge" id="e-run"><path d="M640 170 C676 170 676 280 698 280"/></g>
+        <g class="edge" id="e-r-int"><path d="M810 268 C830 268 830 162 848 162"/></g>
+        <g class="edge" id="e-r-plan"><path d="M810 278 C832 278 832 218 848 218"/></g>
+        <g class="edge" id="e-r-fu"><path d="M810 292 C830 292 830 446 848 446"/></g>
+        <g class="edge" id="e-int-plan"><path d="M935 184 V194"/></g>
+        <g class="edge" id="e-accept"><path d="M935 240 V254"/></g>
+        <g class="edge" id="e-fixloop"><path d="M990 366 C990 392 880 392 880 368"/><text x="908" y="400" style="font-size:12px">fix ×10</text></g>
+        <g class="edge" id="e-fu-loop"><path d="M1006 434 C1034 434 1034 460 1008 460"/></g>
+        <g class="edge" id="e-fix"><path d="M640 200 C670 200 670 512 848 512"/></g>
+        <g class="edge" id="e-llm"><path d="M1040 150 C1100 150 1100 118 1158 118"/></g>
+        <g class="edge" id="e-flapi"><path d="M1040 170 C1100 170 1100 188 1158 188"/></g>
+        <g class="edge hold" id="e-pause"><path d="M1020 218 H1056 V848 H1042"/><text x="1064" y="520">waiting</text></g>
+        <g class="edge" id="e-commit"><path d="M1020 330 C1090 330 1100 420 1158 420"/><text x="1064" y="322">new version</text></g>
+        <g class="edge" id="e-emit"><path d="M688 430 H642"/></g>
+        <g class="edge" id="e-store"><path d="M745 582 V742"/></g>
+        <g class="edge" id="e-push"><path d="M555 396 V216"/></g>
+        <g class="edge dash" id="e-replay"><path d="M700 742 V668 H390 C360 668 352 430 330 382"/><text x="470" y="686">replay on reload</text></g>
+        <g class="edge" id="e-proxy"><path d="M342 660 C405 660 405 588 468 588"/></g>
+        <g class="edge" id="e-vite"><path d="M642 596 H1060 C1105 596 1110 555 1158 555"/></g>
+        <g class="edge dash" id="e-hmr"><path d="M1158 575 C1110 575 1105 616 1060 616 H642"/><text x="880" y="636">live update</text></g>
+        <g class="edge dash" id="e-hmr2"><path d="M468 610 C405 610 405 700 342 700"/></g>
+        <g class="edge" id="e-files-vite"><path d="M1358 555 H1342"/></g>
+        <g class="edge" id="e-create"><path d="M1450 650 V602"/></g>
+        <g class="edge" id="e-build"><path d="M1210 602 V778"/><text x="1218" y="730">build</text></g>
+        <g class="edge" id="e-visit"><path d="M1378 800 C1340 800 1330 690 1290 690 H660 C648 690 646 524 642 514"/></g>
+        <g class="edge" id="e-serve"><path d="M642 524 C654 524 656 678 672 678 H1272 C1286 678 1290 700 1290 778"/></g>
+
+      </svg>
+      <svg viewBox="0 20 1600 980" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Inside the agents: two engines, a step machine and a tool loop; one lane per agent showing its steps; and the prompts, model wrapper, file guard, memory and events every agent shares.">
+        <rect x="-2000" y="-2000" width="6000" height="6000" fill="url(#grid)"/>
+
+        <g transform="translate(-640 -60)">
+          <g class="frame"><rect x="680" y="120" width="360" height="460" rx="12"/><text x="700" y="148">Agents</text></g>
+          <g class="node" id="a-router"><rect class="box" x="700" y="250" width="110" height="60" rx="8"/><text class="nt" x="716" y="276">Router</text><text class="nm" x="716" y="297">picks agent</text></g>
+          <g class="node" id="a-interview"><rect class="box" x="850" y="140" width="170" height="44" rx="8"/><text class="nt" x="866" y="168">Interview</text><rect class="hold-mark" x="994" y="152" width="5" height="20" rx="1"/><rect class="hold-mark" x="1004" y="152" width="5" height="20" rx="1"/></g>
+          <g class="node" id="a-plan"><rect class="box" x="850" y="196" width="170" height="44" rx="8"/><text class="nt" x="866" y="224">Plan</text><rect class="hold-mark" x="994" y="208" width="5" height="20" rx="1"/><rect class="hold-mark" x="1004" y="208" width="5" height="20" rx="1"/></g>
+          <g class="node" id="a-execute">
+            <rect class="box" x="850" y="256" width="170" height="150" rx="8"/>
+            <text class="nt" x="866" y="282">Execute</text>
+            <rect class="task" x="866" y="292" width="40" height="16" rx="3"/>
+            <rect class="task" x="912" y="292" width="40" height="16" rx="3"/>
+            <rect class="task" x="958" y="292" width="40" height="16" rx="3"/>
+            <rect class="task" x="866" y="316" width="40" height="16" rx="3"/>
+            <rect class="task" x="912" y="316" width="40" height="16" rx="3"/>
+            <rect class="deco" x="866" y="344" width="138" height="22" rx="4"/>
+            <text class="small" x="876" y="360">tsc + build</text>
+          </g>
+          <g class="node" id="a-followup"><rect class="box" x="850" y="420" width="170" height="52" rx="8"/><text class="nt" x="866" y="444">FollowUp</text><text class="nm" x="866" y="463">edits with tools</text></g>
+          <g class="node" id="a-fixerror"><rect class="box" x="850" y="486" width="170" height="52" rx="8"/><text class="nt" x="866" y="510">FixError</text><text class="nm" x="866" y="529">retries ×3</text></g>
+          <g class="edge"><path d="M810 268 C830 268 830 162 848 162"/></g>
+          <g class="edge"><path d="M810 278 C832 278 832 218 848 218"/></g>
+          <g class="edge"><path d="M810 292 C830 292 830 446 848 446"/></g>
+          <g class="edge"><path d="M935 184 V194"/></g>
+          <g class="edge"><path d="M935 240 V254"/></g>
+        </g>
+
+        <g class="frame"><rect x="440" y="60" width="520" height="220" rx="14"/><text x="460" y="88">Flow: named steps</text></g>
+        <g class="node" id="a-f1"><rect class="box" x="470" y="116" width="120" height="56" rx="8"/><text class="nt" x="486" y="150">Step 1</text></g>
+        <g class="node" id="a-f2"><rect class="box" x="640" y="116" width="120" height="56" rx="8"/><text class="nt" x="656" y="150">Step 2</text></g>
+        <g class="node" id="a-f3"><rect class="box" x="810" y="116" width="120" height="56" rx="8"/><text class="nt" x="826" y="150">Step 3</text></g>
+        <g class="edge" id="a-ef12"><path d="M590 144 H638"/><text x="592" y="134">state</text></g>
+        <g class="edge" id="a-ef23"><path d="M760 144 H808"/><text x="762" y="134">state</text></g>
+        <g class="edge" id="a-ef-back"><path d="M870 172 C870 222 700 222 700 174"/><text x="704" y="236">next: by name or by state</text></g>
+        <text class="nm" x="470" y="264">Up to 50 steps per run</text>
+
+        <g class="frame"><rect x="1000" y="60" width="560" height="220" rx="14"/><text x="1020" y="88">ReAct: a tool loop</text></g>
+        <g class="node" id="a-model"><rect class="box" x="1030" y="116" width="150" height="56" rx="8"/><text class="nt" x="1046" y="150">Model</text></g>
+        <g class="node" id="a-tools"><rect class="box" x="1290" y="104" width="240" height="88" rx="8"/><text class="nt" x="1306" y="130">Tools</text><text class="nm" x="1306" y="153">grep, glob, read_file,</text><text class="nm" x="1306" y="173">write_file, edit_file</text></g>
+        <g class="node" id="a-answer"><rect class="box" x="1030" y="214" width="150" height="44" rx="8"/><text class="nt" x="1046" y="242">Answer</text></g>
+        <g class="edge" id="a-er-call"><path d="M1180 132 C1225 118 1245 118 1288 128"/><text x="1196" y="112">call a tool</text></g>
+        <g class="edge" id="a-er-result"><path d="M1288 168 C1245 180 1225 180 1182 160"/><text x="1214" y="200">result</text></g>
+        <g class="edge" id="a-er-answer"><path d="M1105 172 V212"/></g>
+        <text class="nm" x="1290" y="244">Up to 15 rounds</text>
+
+        <g class="frame"><rect x="440" y="300" width="1120" height="560" rx="14"/><text x="460" y="328">Inside each agent</text></g>
+        <text class="lane" x="460" y="372">Interview</text>
+        <text class="lane" x="460" y="462">Plan</text>
+        <text class="lane" x="460" y="584">Execute</text>
+        <text class="lane" x="460" y="736">FollowUp</text>
+        <text class="lane" x="460" y="816">FixError</text>
+
+        <g class="node" id="a-i-ask"><rect class="box" x="580" y="340" width="180" height="52" rx="8"/><text class="nt" x="596" y="364">Questions</text><text class="nm" x="596" y="383">one AI call</text></g>
+        <g class="node hold" id="a-i-wait"><rect class="box" x="800" y="340" width="190" height="52" rx="8"/><text class="nt" x="816" y="364">Your answers</text><text class="nm" x="816" y="383">added to request</text><rect class="hold-mark" x="962" y="352" width="5" height="20" rx="1"/><rect class="hold-mark" x="972" y="352" width="5" height="20" rx="1"/></g>
+        <g class="edge hold" id="a-ei1"><path d="M760 366 H798"/></g>
+
+        <g class="node" id="a-p-data"><rect class="box" x="580" y="430" width="160" height="52" rx="8"/><text class="nt" x="596" y="454">Data sources</text><text class="nm" x="596" y="473">typed module</text></g>
+        <g class="node" id="a-p-arch"><rect class="box" x="780" y="410" width="170" height="42" rx="8"/><text class="nt" x="796" y="437">Architecture</text></g>
+        <g class="node" id="a-p-ux"><rect class="box" x="780" y="460" width="170" height="42" rx="8"/><text class="nt" x="796" y="487">UX design</text></g>
+        <g class="node" id="a-p-overview"><rect class="box" x="990" y="430" width="160" height="52" rx="8"/><text class="nt" x="1006" y="454">Overview</text><text class="nm" x="1006" y="473">plan for you</text></g>
+        <g class="node hold" id="a-p-wait"><rect class="box" x="1190" y="430" width="170" height="52" rx="8"/><text class="nt" x="1206" y="454">Wait for you</text><text class="nm" x="1206" y="473">accept or change</text><rect class="hold-mark" x="1334" y="446" width="5" height="20" rx="1"/><rect class="hold-mark" x="1344" y="446" width="5" height="20" rx="1"/></g>
+        <g class="edge" id="a-ep1a"><path d="M740 446 C760 446 760 431 778 431"/></g>
+        <g class="edge" id="a-ep1b"><path d="M740 466 C760 466 760 481 778 481"/></g>
+        <g class="edge" id="a-ep2a"><path d="M950 431 C970 431 970 446 988 446"/></g>
+        <g class="edge" id="a-ep2b"><path d="M950 481 C970 481 970 466 988 466"/></g>
+        <g class="edge hold" id="a-ep3"><path d="M1150 456 H1188"/></g>
+        <g class="edge hold dash" id="a-ep-mod"><path d="M1275 430 C1275 398 1070 398 1070 428"/><text x="1136" y="398">changes</text></g>
+
+        <g class="node" id="a-x-tasks"><rect class="box" x="580" y="550" width="140" height="56" rx="8"/><text class="nt" x="596" y="574">Tasks</text><text class="nm" x="596" y="594">WorkPlan</text></g>
+        <g class="node" id="a-x-layers">
+          <rect class="box" x="760" y="520" width="200" height="116" rx="8"/>
+          <text class="nt" x="776" y="544">Layers</text>
+          <rect class="task l1" x="776" y="556" width="40" height="16" rx="3"/>
+          <rect class="task l1" x="822" y="556" width="40" height="16" rx="3"/>
+          <rect class="task l1" x="868" y="556" width="40" height="16" rx="3"/>
+          <rect class="task l2" x="776" y="580" width="40" height="16" rx="3"/>
+          <rect class="task l2" x="822" y="580" width="40" height="16" rx="3"/>
+          <text class="nm" x="776" y="622">a layer runs at once</text>
+        </g>
+        <g class="node" id="a-x-tsc"><rect class="box" x="1000" y="524" width="150" height="44" rx="8"/><text class="nt" x="1016" y="552">Type check</text></g>
+        <g class="node" id="a-x-build"><rect class="box" x="1000" y="588" width="150" height="44" rx="8"/><text class="nt" x="1016" y="616">Build</text></g>
+        <g class="node" id="a-x-sum"><rect class="box" x="1200" y="550" width="170" height="56" rx="8"/><text class="nt" x="1216" y="574">Summary</text><text class="nm" x="1216" y="594">saved on project</text></g>
+        <g class="edge" id="a-ex1"><path d="M720 578 H758"/></g>
+        <g class="edge" id="a-ex2a"><path d="M960 560 C980 560 980 546 998 546"/></g>
+        <g class="edge" id="a-ex2b"><path d="M960 596 C980 596 980 610 998 610"/></g>
+        <g class="edge" id="a-ex-fix"><path d="M1075 632 C1075 678 860 678 860 638"/><text x="1084" y="672">fix ×10</text></g>
+        <g class="edge" id="a-ex-done"><path d="M1152 578 H1198"/></g>
+
+        <g class="node" id="a-u-ctx"><rect class="box" x="580" y="710" width="210" height="52" rx="8"/><text class="nt" x="596" y="734">Context</text><text class="nm" x="596" y="753">summary, files, history</text></g>
+        <g class="node" id="a-u-loop"><rect class="box" x="830" y="710" width="180" height="52" rx="8"/><text class="nt" x="846" y="734">ReAct loop</text><text class="nm" x="846" y="753">up to 15 rounds</text></g>
+        <g class="node" id="a-u-ans"><rect class="box" x="1050" y="710" width="160" height="52" rx="8"/><text class="nt" x="1066" y="734">Answer</text><text class="nm" x="1066" y="753">saved to chat</text></g>
+        <g class="edge" id="a-eu1"><path d="M790 736 H828"/></g>
+        <g class="edge" id="a-eu-loop"><path d="M890 710 C890 690 970 690 970 708"/></g>
+        <g class="edge" id="a-eu2"><path d="M1010 736 H1048"/></g>
+
+        <g class="node" id="a-z-find"><rect class="box" x="580" y="790" width="160" height="52" rx="8"/><text class="nt" x="596" y="814">Find files</text><text class="nm" x="596" y="833">up to 10</text></g>
+        <g class="node" id="a-z-edit"><rect class="box" x="780" y="790" width="170" height="52" rx="8"/><text class="nt" x="796" y="814">Write edits</text><text class="nm" x="796" y="833">search, replace</text></g>
+        <g class="node" id="a-z-build"><rect class="box" x="990" y="790" width="140" height="52" rx="8"/><text class="nt" x="1006" y="822">Build</text></g>
+        <g class="node" id="a-z-done"><rect class="box" x="1170" y="790" width="140" height="52" rx="8"/><text class="nt" x="1186" y="822">Done</text></g>
+        <g class="edge" id="a-ez1"><path d="M740 816 H778"/></g>
+        <g class="edge" id="a-ez2"><path d="M950 816 H988"/></g>
+        <g class="edge" id="a-ez3"><path d="M1130 816 H1168"/></g>
+        <g class="edge" id="a-ez-retry"><path d="M1060 842 C1060 858 865 858 865 844"/><text x="1070" y="856">retry ×3</text></g>
+
+        <g class="frame"><rect x="440" y="880" width="1120" height="104" rx="14"/><text x="460" y="904">Shared by every agent</text></g>
+        <g class="node" id="a-s-prompt"><rect class="box" x="460" y="916" width="200" height="52" rx="8"/><text class="nt" x="476" y="939">Prompts</text><text class="nm" x="476" y="958">templates</text></g>
+        <g class="node" id="a-s-llm"><rect class="box" x="680" y="916" width="200" height="52" rx="8"/><text class="nt" x="696" y="939">Provider</text><text class="nm" x="696" y="958">one wrapper to the LLM</text></g>
+        <g class="node" id="a-s-guard"><rect class="box" x="900" y="916" width="200" height="52" rx="8"/><text class="nt" x="916" y="939">File guard</text><text class="nm" x="916" y="958">jail, protected files</text></g>
+        <g class="node" id="a-s-memory"><rect class="box" x="1120" y="916" width="200" height="52" rx="8"/><text class="nt" x="1136" y="939">Memory</text><text class="nm" x="1136" y="958">chat, project summary</text></g>
+        <g class="node" id="a-s-events"><rect class="box" x="1340" y="916" width="200" height="52" rx="8"/><text class="nt" x="1356" y="939">Events</text><text class="nm" x="1356" y="958">to your chat</text></g>
+      </svg>
+    </div>
+    <div class="legend"><span><i class="lg-req"></i>your request, moving</span><span><i class="lg-hold"></i>waiting for you</span><span><i class="lg-stop"></i>stopped</span></div>
+  </aside>
+</main>
+
+<section class="after">
+  <h2>Start reading here</h2>
+  <p>Ready for the code? Start with these five places.</p>
+  <ol>
+    <li><code>api/chat.py</code>, the turn lifecycle. Everything else hangs off it.</li>
+    <li><code>ai/agents/routing.py</code>, then the Plan and Execute agents: the build path.</li>
+    <li><code>ai/core/flow.py</code> and <code>ai/core/react_flow.py</code>, the two agent engines.</li>
+    <li><code>db/events.py</code> and <code>stores/chatHandlers.ts</code>, how the UI hears about it.</li>
+    <li><code>services/versioning/service.py</code> and <code>sandbox/manager.py</code>.</li>
+  </ol>
+  <p>Backend paths are relative to <code>backend/src/flow44/</code> and frontend paths to <code>frontend/src/</code>. For code references, data sources and access control, read the <a href="architecture.md">architecture guide</a>.</p>
+</section>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const maps = [...document.querySelectorAll('.map svg')].map((svg) => ({ svg, view: svg.getAttribute('viewBox').split(' ').map(Number), frame: 0 }));
+const doors = [[680, 120, 360, 460], [40, 60, 360, 460]];
+const steps = [...document.querySelectorAll('.step')];
+const rails = [...document.querySelectorAll('.rail ol')];
+const railButtons = [...document.querySelectorAll('.rail ol button')];
+const phaseButtons = [...document.querySelectorAll('.phases button')];
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const words = (value) => (value ?? '').split(' ').filter(Boolean);
+const wait = (ms) => new Promise((wake) => setTimeout(wake, ms));
+let current = maps[0];
+let run = 0;
+
+const setView = (map, box) => {
+  map.view = box;
+  map.svg.setAttribute('viewBox', box.join(' '));
+};
+
+const tween = (map, to, ms) => new Promise((done) => {
+  cancelAnimationFrame(map.frame);
+  if (calm.matches) return done(setView(map, to));
+  const from = map.view;
+  const start = performance.now();
+  const tick = (now) => {
+    const t = Math.min(1, (now - start) / ms);
+    setView(map, from.map((v, i) => v + (to[i] - v) * ease(t)));
+    if (t < 1) map.frame = requestAnimationFrame(tick);
+    else done();
+  };
+  map.frame = requestAnimationFrame(tick);
+});
+
+const show = (map) => maps.forEach((m) => {
+  m.svg.classList.toggle('on', m === map);
+  m.svg.setAttribute('aria-hidden', String(m !== map));
+});
+
+const swap = async (to, token) => {
+  const from = current;
+  current = to;
+  await tween(from, doors[maps.indexOf(from)], 600);
+  if (token !== run) return false;
+  setView(to, doors[maps.indexOf(to)]);
+  show(to);
+  await wait(calm.matches ? 0 : 300);
+  return token === run;
+};
+
+const place = (dot, point) => {
+  dot.setAttribute('cx', point.x);
+  dot.setAttribute('cy', point.y);
+};
+
+const dot = (map, kind, tone) => {
+  const circle = document.createElementNS(NS, 'circle');
+  circle.setAttribute('class', `${kind} ${tone}`);
+  circle.setAttribute('r', kind === 'packet' ? 8 : 16);
+  map.svg.append(circle);
+  return circle;
+};
+
+const travel = (map, id, token) => new Promise((done) => {
+  const edge = document.getElementById(id);
+  const path = edge.querySelector('path');
+  const tone = ['hold', 'stop'].find((t) => edge.classList.contains(t)) ?? '';
+  const trail = dot(map, 'trail', tone);
+  const packet = dot(map, 'packet', tone);
+  const length = path.getTotalLength();
+  const duration = Math.max(700, length * 2.4);
+  const start = performance.now();
+  const tick = (now) => {
+    const at = length * ease(Math.min(1, (now - start) / duration));
+    place(packet, path.getPointAtLength(at));
+    place(trail, path.getPointAtLength(Math.max(0, at - 22)));
+    if (token === run && now - start < duration) return requestAnimationFrame(tick);
+    trail.remove();
+    packet.remove();
+    done(token === run);
+  };
+  tick(start);
+});
+
+const playFlows = async (map, groups, token) => {
+  if (!groups.length || calm.matches) return;
+  while (token === run) {
+    for (const group of groups) {
+      const finished = await Promise.all(group.split('+').map((id) => travel(map, id, token)));
+      if (finished.includes(false)) return;
+    }
+    await wait(1200);
+  }
+};
+
+const light = (map, step) => {
+  const lit = new Set(words(step.dataset.lit));
+  const scene = step.dataset.scene ?? '';
+  map.svg.classList.toggle('focus', lit.size > 0);
+  map.svg.querySelectorAll('.node, .edge').forEach((p) => p.classList.toggle('lit', lit.has(p.id)));
+  map.svg.querySelectorAll('[data-show]').forEach((t) => t.classList.toggle('shown', words(t.dataset.show).includes(scene)));
+  map.svg.dataset.scene = scene;
+};
+
+const markRail = (step, phase) => {
+  rails.forEach((ol) => { ol.hidden = Number(ol.dataset.phase) !== phase; });
+  phaseButtons.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.phase) === phase)));
+  const chapter = step.closest('.chapter');
+  const siblings = [...chapter.querySelectorAll('.step')];
+  const here = railButtons.find((b) => b.dataset.go === chapter.id);
+  railButtons.forEach((b) => {
+    b.setAttribute('aria-current', String(b === here));
+    b.style.setProperty('--progress', b === here ? (siblings.indexOf(step) + 1) / siblings.length : 0);
+  });
+  if (here) here.closest('ol').scrollTo({ left: here.parentElement.offsetLeft - 16 });
+};
+
+const activate = async (step) => {
+  if (step.classList.contains('active')) return;
+  run += 1;
+  const token = run;
+  steps.forEach((s) => s.classList.toggle('active', s === step));
+  const phase = Number(step.dataset.map ?? 0);
+  const map = maps[phase];
+  markRail(step, phase);
+  light(map, step);
+  if (map !== current && !(await swap(map, token))) return;
+  show(map);
+  tween(map, words(step.dataset.cam).map(Number), 850);
+  playFlows(map, words(step.dataset.flow), token);
+};
+
+const observer = new IntersectionObserver((entries) => {
+  for (const entry of entries) if (entry.isIntersecting) activate(entry.target);
+}, { rootMargin: matchMedia('(max-width: 860px)').matches ? '-62% 0px -33% 0px' : '-45% 0px -50% 0px' });
+steps.forEach((s) => observer.observe(s));
+
+[...railButtons, ...phaseButtons].forEach((b) => b.addEventListener('click', () => {
+  const first = document.getElementById(b.dataset.go).querySelector('.step');
+  first.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' });
+}));
+
+show(current);
+activate(steps[0]);
+</script>
+</body>
+</html>
