@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChatStore } from '../../stores/chat';
 import { isAwaitingPlanApproval, isAwaitingInterview } from '../../stores/chatAgentState';
@@ -8,6 +8,8 @@ import { ArrowUp, CirclePlus, Loader2, Square, SquareDashedMousePointer, X } fro
 import { DataSourceSelector } from './DataSourceSelector';
 import { QueuedMessages } from './QueuedMessages';
 import { ModelSelector } from './ModelSelector';
+import { EnhanceRow } from './enhance/EnhanceRow';
+import { useEnhancePrompt } from './enhance/useEnhancePrompt';
 import { ModeSelector } from './ModeSelector';
 import { MessageLengthHint } from './MessageLengthHint';
 import { useClientConfig } from '../../hooks/useClientConfig';
@@ -50,8 +52,10 @@ export function PromptInput() {
   const isCreating = useSessionStore((s) => s.isCreating);
   const canCreate = useSessionStore((s) => !!(s.userStatus?.is_platform_user || s.userStatus?.is_admin));
   const { lock, agentBusy } = useWorkspaceLock();
-  const maxChars = useClientConfig()?.chat_message_max_chars ?? null;
+  const clientConfig = useClientConfig();
+  const maxChars = clientConfig?.chat_message_max_chars ?? null;
   const length = value.trim().length;
+  const words = value.trim().split(/\s+/).length;
   const tooLong = maxChars !== null && length > maxChars;
   const inputBlocked = (lock !== null && lock !== 'run_active') || awaitingPlan || awaitingInterview || isCreating;
   // No project open: submitting starts a new one, if the user may create projects
@@ -72,15 +76,41 @@ export function PromptInput() {
     el.setSelectionRange(el.value.length, el.value.length);
   }, [focusRequest]);
 
+  const applyToTextarea = useCallback((text: string) => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(text.length, text.length);
+    el.scrollTop = 0;
+  }, []);
+
+  const enhance = useEnhancePrompt(projectId, value, setValue, applyToTextarea);
+
   const handleSubmit = () => {
     const trimmed = value.trim();
     if (!trimmed || inputBlocked || tooLong) return;
+    enhance.reset();
     if (projectId && agentBusy) queueMessage(trimmed);
     else if (projectId) sendMessage(trimmed);
     else if (startsProject) void startProjectFromPrompt(trimmed);
   };
 
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    enhance.reset();
+    setValue(e.target.value);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.code === 'KeyE') {
+      e.preventDefault();
+      if (showEnhance && !enhance.isEnhancing) enhance.enhance();
+      return;
+    }
+    if (e.key === 'Escape' && enhance.canUndo) {
+      e.preventDefault();
+      enhance.undo();
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit();
@@ -91,6 +121,9 @@ export function PromptInput() {
   const canStop = agentBusy && !awaitingPlan && !awaitingInterview && !!projectId;
   const canSend = length > 0 && !disabled && !tooLong;
   const dsOpen = showDsSelector && !disabled;
+  const withinEnhanceLimit =
+    !!clientConfig && length <= clientConfig.enhance_max_chars && words >= clientConfig.enhance_min_words;
+  const showEnhance = canSend && withinEnhanceLimit && (!!projectId || startsProject);
 
   // Global keyboard shortcut: Cmd+K to focus chat
   useEffect(() => {
@@ -181,7 +214,7 @@ export function PromptInput() {
         <textarea
           ref={textareaRef}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={handleChange}
           onKeyDown={handleKeyDown}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
@@ -193,6 +226,14 @@ export function PromptInput() {
           className="w-full resize-none text-[15px] leading-normal max-h-[200px] px-1.5 pt-1.5 bg-transparent disabled:opacity-50"
         />
 
+        {showEnhance && (
+          <EnhanceRow
+            isEnhancing={enhance.isEnhancing}
+            canUndo={enhance.canUndo}
+            onEnhance={() => enhance.enhance()}
+            onUndo={enhance.undo}
+          />
+        )}
         <MessageLengthHint length={length} max={maxChars} />
 
         <div className="flex items-center gap-2">

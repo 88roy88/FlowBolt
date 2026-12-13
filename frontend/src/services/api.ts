@@ -1,5 +1,5 @@
 import { authSession, credentialsStore } from '../auth';
-import type { AssignableRole, FileEntry, Project, AIModel, DataSourceSearchResult, ProjectDataSource, DataSourceUpdate, ProjectMember, ProjectGroupGrant, PlatformUser, PlatformGroup, UserStatus, AdUser, AdGroup, PublishDetails, PublishFormConfig, DataSourceUsage } from '../types';
+import type { AssignableRole, SelectedElement, FileEntry, Project, AIModel, DataSourceSearchResult, ProjectDataSource, DataSourceUpdate, ProjectMember, ProjectGroupGrant, PlatformUser, PlatformGroup, UserStatus, AdUser, AdGroup, PublishDetails, PublishFormConfig, DataSourceUsage } from '../types';
 import type { LogEvent } from './logger';
 
 const BASE = '/api';
@@ -183,6 +183,32 @@ export async function fetchAgentEvents(projectId: string): Promise<Record<string
   return request(`/chat/${projectId}/events`);
 }
 
+export type EnhancePromptRequest = {
+  content: string;
+  model: string | null;
+  dataSourceNames: string[];
+  selectedElements: SelectedElement[];
+};
+
+export async function enhancePrompt(
+  projectId: string | null,
+  req: EnhancePromptRequest,
+  signal?: AbortSignal
+): Promise<string> {
+  const query = projectId ? `?project_id=${encodeURIComponent(projectId)}` : '';
+  const data = await request<{ enhanced: string }>(`/chat/enhance${query}`, {
+    method: 'POST',
+    body: JSON.stringify({
+      content: req.content,
+      model: req.model,
+      data_source_names: req.dataSourceNames,
+      selected_elements: req.selectedElements.map(({ id: _id, ...e }) => e),
+    }),
+    signal,
+  });
+  return data.enhanced;
+}
+
 export type AgentAliveResponse = {
   alive: boolean;
   phase: string | null;
@@ -207,6 +233,8 @@ export interface ClientConfig {
   publish_form: PublishFormConfig;
   data_source_package_url: string | null;
   data_source_trace_url: string | null;
+  enhance_max_chars: number;
+  enhance_min_words: number;
 }
 
 export async function fetchClientConfig(): Promise<ClientConfig> {
