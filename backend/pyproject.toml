@@ -76,3 +76,4 @@ tests-all = "task tests"
 
 benchmark = "python -m benchmarks.src -c"
 benchmark-main = "task benchmark config.yaml"
+enhance-eval = "python -m benchmarks.enhance"
