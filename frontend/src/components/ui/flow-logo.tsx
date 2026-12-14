@@ -34,6 +34,15 @@ export function FlowLogo({ size = 20, className }: FlowLogoProps) {
   );
 }
 
+/** The rounded play triangle that stands for a flow package (e.g. in the Data Sources panel); takes the text color. */
+export function FlowIcon({ size = 20, className }: FlowLogoProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+      <path d="M6.5 3.8C5.3 3.05 3.75 3.92 3.75 5.33v13.34c0 1.41 1.55 2.28 2.75 1.53l11.25-6.67c1.15-.72 1.15-2.34 0-3.06L6.5 3.8z" />
+    </svg>
+  );
+}
+
 interface FlowBrandProps {
   size?: 'sm' | 'md' | 'lg';
   className?: string;
