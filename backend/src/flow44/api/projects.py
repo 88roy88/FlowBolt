@@ -185,6 +185,7 @@ async def delete_existing_project(
 ) -> None:
     idle_reaper.remove(project.id)
     await s3_storage.delete_published_prefix(project.id)
+    await s3_storage.delete_project_uploads(project.id)
     await delete_project(project.id)
     log_bi_event("project_deleted")
     background_tasks.add_task(sandbox_manager.destroy_sandbox, project.id)

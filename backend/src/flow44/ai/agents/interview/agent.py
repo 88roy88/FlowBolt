@@ -62,7 +62,9 @@ class InterviewAgent(BaseAgent):
         self._data_source_authorization = data_source_authorization
 
     @track(name="interview-agent-run")  # type: ignore[untyped-decorator]
-    async def ask(self, content: str, data_source_ids: list[str] | None = None) -> InterviewSession:
+    async def ask(
+        self, content: str, data_source_ids: list[str] | None = None, attachment_ids: list[str] | None = None
+    ) -> InterviewSession:
         self._setup_trace(["interview-agent"])
 
         ids = data_source_ids or []
@@ -81,6 +83,7 @@ class InterviewAgent(BaseAgent):
             content=content,
             data_source_ids=ids,
             data_source_contexts=contexts,
+            attachment_ids=attachment_ids or [],
             questions=questions or [],
             model=self.model,
         )

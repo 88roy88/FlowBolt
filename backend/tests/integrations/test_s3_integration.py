@@ -61,10 +61,18 @@ async def test_setup_ensures_bucket(storage):
     storage._session = session
     bucket_name = "test-bucket"
 
-    with patch.object(settings, "S3_BUCKET_NAME", bucket_name):
+    with (
+        patch.object(settings, "S3_BUCKET_NAME", bucket_name),
+        patch.object(settings, "S3_UPLOADS_BUCKET_NAME", "test-uploads"),
+    ):
         async with storage.setup():
-            client.create_bucket.assert_awaited_once_with(Bucket=bucket_name)
+            assert [c.kwargs for c in client.create_bucket.await_args_list] == [
+                {"Bucket": bucket_name},
+                {"Bucket": "test-uploads"},
+            ]
+            # The uploads bucket stays private and keeps its files.
             client.put_bucket_policy.assert_awaited_once()
+            client.put_bucket_lifecycle_configuration.assert_awaited_once()
             _, kwargs = client.put_bucket_policy.call_args
             assert kwargs["Bucket"] == bucket_name
             assert "Statement" in kwargs["Policy"]
@@ -256,3 +264,24 @@ async def test_get_asset_missing_returns_none(storage):
 
     with patch.object(settings, "S3_BUCKET_NAME", "my-bucket"):
         assert await storage.get_asset("proj-123", "missing.png") is None
+
+
+@pytest.mark.asyncio
+async def test_delete_project_uploads_clears_the_uploads_prefix(storage):
+    client = AsyncMock()
+    listed: list[dict[str, str]] = []
+
+    async def _paginate(**kwargs):
+        listed.append(kwargs)
+        yield {"Contents": [{"Key": "projects/proj-123/uploads/a"}]}
+
+    client.get_paginator = MagicMock(return_value=MagicMock(paginate=_paginate))
+    storage._client = client
+
+    with patch.object(settings, "S3_UPLOADS_BUCKET_NAME", "uploads"):
+        await storage.delete_project_uploads("proj-123")
+
+    assert listed == [{"Bucket": "uploads", "Prefix": "projects/proj-123/uploads/"}]
+    client.delete_objects.assert_awaited_once_with(
+        Bucket="uploads", Delete={"Objects": [{"Key": "projects/proj-123/uploads/a"}]}
+    )
