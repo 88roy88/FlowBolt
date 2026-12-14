@@ -17,6 +17,8 @@ export interface ChatAttachment {
   content_type: string;
   width?: number | null;
   height?: number | null;
+  text_truncated?: boolean;
+  no_text?: boolean;
 }
 
 export interface SelectedElement {

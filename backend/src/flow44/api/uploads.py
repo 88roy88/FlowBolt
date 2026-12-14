@@ -1,3 +1,4 @@
+import asyncio
 import mimetypes
 from collections.abc import AsyncIterator
 
@@ -5,7 +6,20 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from flow44.ai.attachments import TEXT_EXTENSIONS, attachment_kind, image_size
+from flow44.ai.attachments import (
+    MAX_ATTACHMENT_TEXT_CHARS,
+    TEXT_EXTENSIONS,
+    attachment_kind,
+    image_size,
+    text_for_model,
+)
+from flow44.ai.document_text_extraction import (
+    DOCUMENT_EXTENSION_TYPES,
+    DocumentExtractionError,
+    ExtractedText,
+    extract_text,
+    is_document,
+)
 from flow44.api.deps import Permission, ProjectDep, UserDep, require_permission
 from flow44.config import settings
 from flow44.db.uploads import Upload, UploadKind, get_upload, save_upload, upload_key
@@ -22,6 +36,8 @@ class UploadResponse(BaseModel):
     size_bytes: int
     width: int | None
     height: int | None
+    text_truncated: bool = False
+    no_text: bool = False
 
 
 def _resolve_content_type(header: str | None, name: str) -> str:
@@ -29,6 +45,8 @@ def _resolve_content_type(header: str | None, name: str) -> str:
     if not content_type or content_type == "application/octet-stream":
         content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
     extension = name.rsplit(".", maxsplit=1)[-1].lower() if "." in name else ""
+    if extension in DOCUMENT_EXTENSION_TYPES:
+        return DOCUMENT_EXTENSION_TYPES[extension]
     if extension in TEXT_EXTENSIONS and attachment_kind(content_type) != "text":
         return "text/plain"
     return content_type
@@ -46,6 +64,13 @@ async def _read_capped(chunks: AsyncIterator[bytes], limit: int) -> bytes | None
         if len(body) > limit:
             return None
     return bytes(body)
+
+
+async def _extract_document(name: str, content_type: str, body: bytes) -> ExtractedText:
+    try:
+        return await asyncio.to_thread(extract_text, content_type, body, MAX_ATTACHMENT_TEXT_CHARS)
+    except DocumentExtractionError as exc:
+        raise HTTPException(status_code=422, detail=f"Couldn't read text from {name}: {exc}") from exc
 
 
 @router.post("/attachments")
@@ -69,6 +94,8 @@ async def post_attachment(
         raise _too_large(limit, kind)
     width, height = (image_size(body) if kind == "image" else None) or (None, None)
 
+    extracted = await _extract_document(name, content_type, body) if is_document(content_type) else None
+
     upload = Upload(
         project_id=project.id,
         kind=UploadKind.attachment,
@@ -82,10 +109,18 @@ async def post_attachment(
     )
     upload.s3_key = upload_key(project.id, upload.id)
     await s3_storage.put_upload(upload.s3_key, body, content_type)
+    if extracted is not None:
+        await s3_storage.put_extracted_text_file(upload.s3_key, extracted.text)
     upload = await save_upload(upload)
 
     log_bi_event("attachment_uploaded", content_type=content_type, size_bytes=upload.size_bytes)
-    return UploadResponse.model_validate(upload, from_attributes=True)
+    response = UploadResponse.model_validate(upload, from_attributes=True)
+    if extracted is not None:
+        response.text_truncated = extracted.truncated
+        response.no_text = not extracted.text
+    elif kind == "text":
+        _, response.text_truncated = text_for_model(body)
+    return response
 
 
 @router.get("/{upload_id}/content")

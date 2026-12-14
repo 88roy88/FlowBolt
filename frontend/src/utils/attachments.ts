@@ -8,16 +8,27 @@ export type AttachmentConfig = Pick<
   | 'max_attachment_text_chars'
   | 'attachment_image_types'
   | 'attachment_text_extensions'
+  | 'attachment_document_extensions'
 >;
 
 export type AttachmentKind = 'image' | 'text';
 
 export function attachmentAccept(config: AttachmentConfig): string {
-  return [...config.attachment_image_types, ...config.attachment_text_extensions.map((e) => `.${e}`)].join(',');
+  const extensions = [...config.attachment_text_extensions, ...config.attachment_document_extensions];
+  return [...config.attachment_image_types, ...extensions.map((e) => `.${e}`)].join(',');
+}
+
+function extensionOf(name: string): string {
+  return name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
+}
+
+export function isDocument(name: string, config: Pick<AttachmentConfig, 'attachment_document_extensions'>): boolean {
+  return config.attachment_document_extensions.includes(extensionOf(name));
 }
 
 export function attachmentKind(file: File, config: AttachmentConfig): AttachmentKind | null {
   if (config.attachment_image_types.includes(file.type)) return 'image';
-  const extension = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : '';
-  return config.attachment_text_extensions.includes(extension) ? 'text' : null;
+  const extension = extensionOf(file.name);
+  const isText = config.attachment_text_extensions.includes(extension) || isDocument(file.name, config);
+  return isText ? 'text' : null;
 }

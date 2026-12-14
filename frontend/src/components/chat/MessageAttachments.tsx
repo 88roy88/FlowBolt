@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileText } from 'lucide-react';
+import { AlertTriangle, FileText } from 'lucide-react';
 import type { ChatAttachment } from '../../types';
 import { attachmentContentUrl } from '../../services/api';
 import { useSessionStore } from '../../stores/session';
+import { useClientConfig } from '../../hooks/useClientConfig';
+import { isDocument } from '../../utils/attachments';
 import { Dialog, DialogClose, DialogContent } from '../ui/dialog';
 
 export function MessageAttachments({ attachments }: { attachments: ChatAttachment[] }) {
   const { t } = useTranslation();
   const projectId = useSessionStore((s) => s.projectId);
+  const clientConfig = useClientConfig();
   const [enlarged, setEnlarged] = useState<ChatAttachment | null>(null);
   if (!projectId) return null;
   const url = (a: ChatAttachment) => attachmentContentUrl(projectId, a.id);
@@ -36,6 +39,9 @@ export function MessageAttachments({ attachments }: { attachments: ChatAttachmen
           >
             <FileText size={14} className="text-muted-foreground shrink-0" />
             <span className="truncate" dir="auto">{a.name}</span>
+            {clientConfig && isDocument(a.name, clientConfig) && (
+              <AlertTriangle size={12} className="text-warning shrink-0" aria-label={t('chat.attachment.documentTextOnly')} />
+            )}
           </a>
         ),
       )}
