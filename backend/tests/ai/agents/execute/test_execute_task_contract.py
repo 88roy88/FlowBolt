@@ -350,17 +350,10 @@ async def test_step_summarize_drops_files_not_actually_written(monkeypatch: pyte
     assert "src/main.tsx" not in file_overview
 
 
-def _recording_stream(seen: list[Any]) -> Any:
-    async def _fake_stream(messages: list[Any], *_args: Any, **_kwargs: Any) -> AsyncIterator[str]:
-        seen.extend(messages)
-        yield _ARTIFACT
-
-    return _fake_stream
-
-
 async def test_execute_task_sends_the_codegen_message_with_its_attachments(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list[Any] = []
-    monkeypatch.setattr(execute_agent, "stream_chat", _recording_stream(seen))
+    captured: list[dict[str, Any]] = []
+    response = _response([_tool_call("src/components/Foo.tsx", "FOO")])
+    monkeypatch.setattr(execute_agent, "complete_chat_with_tools", _fake_tools_chat(response, captured))
     task = Task(id="t1", title="A", description="", files=["src/components/Foo.tsx"])
     state = _make_state(task, _RecordingSandbox())
     image = ImageContent.from_data_uri("data:image/png;base64,AAAA")
@@ -368,7 +361,7 @@ async def test_execute_task_sends_the_codegen_message_with_its_attachments(monke
 
     await ExecuteAgent.__new__(ExecuteAgent)._execute_task(task, state)
 
-    assert seen[0].content == [image, TextContent(text="Generate the code.")]
+    assert captured[0]["args"][0][0].content == [image, TextContent(text="Generate the code.")]
 
 
 async def test_run_loads_the_plan_attachments(monkeypatch: pytest.MonkeyPatch) -> None:
