@@ -10,7 +10,7 @@ from flow44.config import settings
 from flow44.db import database
 from flow44.db.chat import ChatMessage, ChatRole, get_messages, save_message
 from flow44.db.events import emit_event, get_events, get_last_event_id, get_versions, subscribe, unsubscribe
-from flow44.db.heartbeat import clear_heartbeat
+from flow44.db.heartbeat import clear_heartbeat, is_run_active
 from flow44.db.locks import LockNamespace
 from flow44.services.maintenance.template_sync import sync_protected_template_files
 from flow44.services.versioning import service as versioning
@@ -104,6 +104,7 @@ async def test_begin_turn_refuses_a_detached_workspace(project_id: str, version_
         await versioning.begin_turn(project_id)
 
     assert excinfo.value.payload["code"] == "previewing"
+    assert not await is_run_active(project_id)
 
 
 async def test_reconnect_keeps_a_detached_preview(project_id: str, version_chain: VersionChain) -> None:

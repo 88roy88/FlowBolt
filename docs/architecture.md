@@ -24,7 +24,7 @@ The backend is a single process (one pod in prod). Running agent tasks, live eve
 
 A turn is one agent run started from the chat WebSocket (`chat_ws` in `api/chat.py`). At most one turn runs per project.
 
-1. **Claim.** `_start_turn` calls `versioning.begin_turn`. Under the project's workspace lock it refuses when a run is active, an old version is being previewed, or there are unsaved user edits; otherwise it claims the run by upserting a heartbeat row (`db/heartbeat.py`). For the rest of the run the heartbeat row, not the lock, marks the project busy.
+1. **Claim.** `_start_turn` calls `versioning.begin_turn`. It first claims the run by upserting a heartbeat row (`db/heartbeat.py`), refused when a run is already active, then takes the project's workspace lock and refuses when an old version is being previewed or there are unsaved user edits, clearing the claim. Claiming first keeps the run visible as active while a new project's setup holds the lock. For the rest of the run the heartbeat row, not the lock, marks the project busy.
 2. **Prepare.** Only after the claim, save the user message or clear the paused turn being resumed, so a refused turn leaves nothing behind.
 3. **Run.** `_run_agent_safe` runs the agent as a background task while `_heartbeat_until_done` refreshes the heartbeat and enforces `AGENT_RUN_TIMEOUT`.
 4. **End.** On finish or failure, `versioning.commit_turn` commits any workspace changes; a failure first reports `phase: idle` and an `error`. On Stop, `discard_agent_response` resets the workspace to the last commit and trims the events and messages after the request, which stays in history. A stopped Execute or interview re-pauses so the user can try again. The heartbeat is then cleared.
