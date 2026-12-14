@@ -96,6 +96,10 @@ export default function App() {
   );
 
   useEffect(() => {
+    logger.info('app_opened');
+  }, []);
+
+  useEffect(() => {
     async function checkBackend() {
       const isAvailable = await api.checkBackendHealth();
       setBackendAvailable(isAvailable);

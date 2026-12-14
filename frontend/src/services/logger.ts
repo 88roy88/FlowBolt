@@ -88,6 +88,7 @@ export async function flush_logs(): Promise<void> {
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
+      logger.info("app_hidden");
       if (flushTimeout) clearTimeout(flushTimeout);
       flush(true);
     }
