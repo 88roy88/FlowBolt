@@ -104,6 +104,8 @@ class FlapiSettings(BuildAppSettings):
     FLAPI_BASE_URL: str = "http://localhost:6001"
     FLAPI_VERIFY_SSL: bool = True
     FLAPI_CLIENT_TIMEOUT_SEC: int = 25 * 60 + 10  # Flapi's default run timeout is 25 minutes
+    DATA_SOURCE_PACKAGE_URL: str | None = None
+    DATA_SOURCE_TRACE_URL: str | None = None
 
 
 class DirectorySettings(BuildAppSettings):

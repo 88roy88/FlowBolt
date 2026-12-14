@@ -18,6 +18,8 @@
   var HELLO_THROTTLE_MS = 1000;
   var PROMPT_TIMEOUT_MS = 3000;
   var MAX_COMPONENTS = 4;
+  var MAX_PARAMS_CHARS = 100000;
+  var RUN_PATH = /\/api\/data-source\/([^/]+)\/run$/;
   var IGNORED_COMPONENTS =
     /^(BrowserRouter|HashRouter|MemoryRouter|Router|Routes|Route|RenderedRoute|Outlet|Suspense|StrictMode|Fragment|ErrorBoundary)$|(Provider|Consumer|Context|Boundary)$/;
 
@@ -83,6 +85,97 @@
   var hovered = null;
   var lastPicked = null;
   var promptTimer = null;
+
+  trackDataSourceCalls();
+
+  function runTarget(input) {
+    try {
+      var url = typeof input === 'string' ? input : input.url || String(input);
+      var found = new URL(url, location.href).pathname.match(RUN_PATH);
+      return found ? decodeURIComponent(found[1]) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isQueryError(value) {
+    return (
+      !!value && typeof value === 'object' && !Array.isArray(value) &&
+      ('errorType' in value || 'errorEnrichment' in value)
+    );
+  }
+
+  function summarizeQueries(body) {
+    var data = body && body.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    return Object.keys(data).map(function (query) {
+      var rows = data[query];
+      if (isQueryError(rows)) return { query: query, rows: 0, error: JSON.stringify(rows) };
+      return { query: query, rows: Array.isArray(rows) ? rows.length : rows == null ? 0 : 1 };
+    });
+  }
+
+  function trackDataSourceCalls() {
+    if (window.parent === window || typeof window.fetch !== 'function') return;
+    var originalFetch = window.fetch;
+    var documentId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    var calls = 0;
+    send({ type: 'data-source-reset' });
+
+    window.fetch = function (input, init) {
+      var request = originalFetch.apply(this, arguments);
+      var dataSourceId = runTarget(input);
+      if (dataSourceId === null) return request;
+
+      var callId = documentId + '-' + ++calls;
+      var body = init && init.body;
+      send({
+        type: 'data-source-call',
+        phase: 'start',
+        callId: callId,
+        dataSourceId: dataSourceId,
+        params: typeof body === 'string' ? clip(body, MAX_PARAMS_CHARS) : null,
+        paramsCut: typeof body === 'string' && body.length > MAX_PARAMS_CHARS,
+      });
+      function report(phase, details) {
+        details.type = 'data-source-call';
+        details.phase = phase;
+        details.callId = callId;
+        details.dataSourceId = dataSourceId;
+        send(details);
+      }
+      function reportError(text) {
+        report('details', { error: text });
+      }
+      function reportDetails(response) {
+        try {
+          var copy = response.clone();
+          var read = response.ok
+            ? copy.json().then(function (responseBody) {
+                var rows = summarizeQueries(responseBody);
+                if (rows) report('details', { rows: rows, traceId: responseBody.trace_id });
+              })
+            : copy.text().then(reportError);
+          read.catch(function () {});
+        } catch (e) {
+          /* reporting must never affect the request */
+        }
+      }
+      return request.then(
+        function (response) {
+          report('end', { result: response.ok ? 'ok' : 'error', status: response.status });
+          reportDetails(response);
+          return response;
+        },
+        function (error) {
+          var aborted = !!error && error.name === 'AbortError';
+          report('end', { result: aborted ? 'aborted' : 'error' });
+          if (!aborted) reportError(String((error && error.message) || error));
+          throw error;
+        },
+      );
+    };
+  }
 
   function readCollapsed() {
     try {
