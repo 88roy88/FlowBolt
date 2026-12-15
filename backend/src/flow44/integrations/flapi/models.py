@@ -1,10 +1,22 @@
 # Mirrors mocks/flapi-mock/schemas.ts. Contract tests in
 # tests/integrations/flapi/test_models_contract.py guard against drift.
+import logging
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    RootModel,
+    ValidationError,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+)
 from pydantic.alias_generators import to_pascal
+
+logger = logging.getLogger(__name__)
 
 # Wire vocabulary — authoritative per FLAPI. Quick-params types are
 # PascalCase; schema field types are lowercase with a few legacy tags.
@@ -81,6 +93,16 @@ class _GeoOptionValueItem(BaseModel):
     Value: Any
 
 
+class _UploadedFile(BaseModel):
+    id: str
+    file_name: str = Field(alias="fileName")
+
+
+class _UploadedFileValueItem(BaseModel):
+    Name: str | None
+    Value: _UploadedFile
+
+
 class _DateRangeValue(BaseModel):
     From: str
     To: str
@@ -117,6 +139,8 @@ type QuickParamValue = (
     | list[_GeographicValueItem]
     | _GeoOptionValueItem
     | list[_GeoOptionValueItem]
+    | _UploadedFileValueItem
+    | list[_UploadedFileValueItem]
     | _TimestampValue
     | list[_TimestampValue]
     | QuickParamScalar
@@ -162,6 +186,14 @@ class QuickParamDefinition(PascalCaseBaseModel):
     @field_validator("type_", mode="before")
     def _normalize_type(cls, v: object) -> object:
         return v.capitalize() if isinstance(v, str) else v
+
+    @field_validator("value", mode="wrap")
+    def _log_unrecognized_value(cls, v: object, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> object:
+        try:
+            return handler(v)
+        except ValidationError:
+            logger.warning("Keeping unrecognized value of FLAPI quick param %r as is: %r", info.data.get("name"), v)
+            return v
 
 
 class QuickParamsInfo(RootModel[dict[CubeId, list[QuickParamDefinition]]]):
