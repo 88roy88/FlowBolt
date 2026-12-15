@@ -135,7 +135,7 @@ class S3Settings(BuildAppSettings):
     S3_CACHE_TTL: int = 3600
     S3_STORAGE_CLASS: str = "STANDARD_IA"
     S3_PENDING_DELETION_DAYS: int = 7
-    S3_UPLOADS_BUCKET_NAME: str = "flowbolt-uploads"
+    S3_UPLOADS_BUCKET_NAME: str = "buildapp-uploads"
     UPLOAD_MAX_ATTACHMENT_BYTES: int = 20 * 1024 * 1024
     UPLOAD_MAX_IMAGE_BYTES: int = 20 * 1024 * 1024
 
