@@ -76,7 +76,7 @@
   --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
 
   /* Brand (fixed — does not change with theme) */
-  --brand: #2bbcc4;
+  --brand: #13bbd1;
 
   /* Project avatar palette */
   --project-purple: #cba6f7;
@@ -106,9 +106,9 @@
   --muted: #e2f5f7;
   --muted-foreground: #3a6870;
 
-  --primary: #0090A3;
+  --primary: #13bbd1;
   --primary-foreground: #ffffff;
-  --accent: #0090A3;
+  --accent: #13bbd1;
   --accent-foreground: #ffffff;
 
   --destructive: #dc2626;
@@ -120,7 +120,7 @@
 
   --border: #b8dde2;
   --input: #e8f5f7;
-  --ring: #0090A3;
+  --ring: #13bbd1;
 
   --card: #ffffff;
   --card-foreground: #111827;
@@ -131,12 +131,12 @@
   --assistant-bubble: #e8f7f9;
 
   --text-on-accent: #ffffff;
-  --accent-bg: rgba(0, 144, 163, 0.1);
-  --accent-border: rgba(0, 144, 163, 0.25);
-  --accent-bg-strong: rgba(0, 144, 163, 0.15);
+  --accent-bg: rgba(19, 187, 209, 0.1);
+  --accent-border: rgba(19, 187, 209, 0.25);
+  --accent-bg-strong: rgba(19, 187, 209, 0.15);
   --danger-bg: rgba(220, 38, 38, 0.1);
   --success-bg: rgba(22, 163, 74, 0.1);
-  --running-bg: rgba(0, 144, 163, 0.06);
+  --running-bg: rgba(19, 187, 209, 0.06);
   --diff-add: #16a34a;
   --diff-add-bg: rgba(22, 163, 74, 0.1);
   --diff-remove: #dc2626;
@@ -164,7 +164,7 @@
   --text: var(--foreground);
   --text-dim: var(--muted-foreground);
   --danger: var(--destructive);
-  --accent-hover: #007a8c;
+  --accent-hover: #11a3b6;
 }
 
 /* Register our tokens with Tailwind v4 */

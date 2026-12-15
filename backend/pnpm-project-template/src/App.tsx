@@ -30,7 +30,7 @@ export default function App() {
             <path d="M2.22 15.2H21.78L22.92 17.9H1.08Z" fill="#197b9c" stroke="#197b9c" />
           </svg>
           <span className="text-3xl font-bold tracking-tight">
-            <span className="text-[#2bbcc4]">Build</span>
+            <span className="text-[#13bbd1]">Build</span>
             <span className="text-white">App</span>
           </span>
         </div>
