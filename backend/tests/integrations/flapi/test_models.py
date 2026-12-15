@@ -169,3 +169,21 @@ class TestQuickParamUnknownType:
     def test_unknown_param_type_does_not_raise(self) -> None:
         result = _info([_param("x", "Geospatial", "some_value")])
         assert result.root["cube1"][0].type_ == "Geospatial"
+
+
+class TestQuickParamUnrecognizedValue:
+    @pytest.mark.parametrize(
+        "value",
+        [
+            [{"Name": "Ten", "Value": 10}, 5],
+            {"Unexpected": 1},
+        ],
+    )
+    def test_unrecognized_value_kept_with_warning(self, value: object, caplog: pytest.LogCaptureFixture) -> None:
+        with caplog.at_level("WARNING", logger="flow44.integrations.flapi.models"):
+            result = _info([_param("limit", "Int", value), _param("other", "String", [{"Name": "A", "Value": "a"}])])
+
+        bad, good = result.root["cube1"]
+        assert bad.value == value
+        assert good.value is not None
+        assert "'limit'" in caplog.text
