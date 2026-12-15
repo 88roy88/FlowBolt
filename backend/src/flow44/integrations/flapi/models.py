@@ -93,6 +93,16 @@ class _GeoOptionValueItem(BaseModel):
     Value: Any
 
 
+class _UploadedFile(BaseModel):
+    id: str
+    file_name: str = Field(alias="fileName")
+
+
+class _UploadedFileValueItem(BaseModel):
+    Name: str | None
+    Value: _UploadedFile
+
+
 class _DateRangeValue(BaseModel):
     From: str
     To: str
@@ -129,6 +139,8 @@ type QuickParamValue = (
     | list[_GeographicValueItem]
     | _GeoOptionValueItem
     | list[_GeoOptionValueItem]
+    | _UploadedFileValueItem
+    | list[_UploadedFileValueItem]
     | _TimestampValue
     | list[_TimestampValue]
     | QuickParamScalar

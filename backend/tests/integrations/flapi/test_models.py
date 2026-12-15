@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from flow44.integrations.flapi.models import PackageMetadata, QuickParamsInfo
+from flow44.integrations.flapi.models import PackageMetadata, QuickParamsInfo, _UploadedFileValueItem
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -169,6 +169,21 @@ class TestQuickParamUnknownType:
     def test_unknown_param_type_does_not_raise(self) -> None:
         result = _info([_param("x", "Geospatial", "some_value")])
         assert result.root["cube1"][0].type_ == "Geospatial"
+
+
+class TestUploadedFileValueItem:
+    @pytest.mark.parametrize("as_list", [False, True])
+    def test_uploaded_file_parses(self, as_list: bool, caplog: pytest.LogCaptureFixture) -> None:
+        item = {"Name": "report.csv", "Value": {"id": "abc123", "fileName": "report.csv"}}
+        with caplog.at_level("WARNING", logger="flow44.integrations.flapi.models"):
+            result = _info([_param("upload", "File", [item] if as_list else item)])
+
+        value = result.root["cube1"][0].value
+        parsed = value[0] if isinstance(value, list) else value
+        assert isinstance(parsed, _UploadedFileValueItem)
+        assert parsed.Value.id == "abc123"
+        assert parsed.Value.file_name == "report.csv"
+        assert caplog.text == ""
 
 
 class TestQuickParamUnrecognizedValue:
