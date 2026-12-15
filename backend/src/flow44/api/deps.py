@@ -75,7 +75,7 @@ authorization_scheme = APIKeyHeader(name="Authorization", auto_error=False)
 
 def get_authorization_header(
     authorization: str | None = Depends(authorization_scheme),
-    flow44_token: str | None = Cookie(None, alias=settings.AUTH_COOKIE_NAME),
+    flow44_token: str | None = Cookie(None, alias=settings.AUTH_COOKIE_NAME, include_in_schema=False),
 ) -> str | None:
     raw = (authorization or flow44_token or "").strip()
     if not raw:

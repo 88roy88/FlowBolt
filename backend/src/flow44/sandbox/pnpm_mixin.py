@@ -17,6 +17,18 @@ class BuildCommandResult(BaseModel):
     errors: str
 
 
+def render_vite_config(template_dir: str, project_id: str) -> str:
+    with open(os.path.join(template_dir, "vite.config.ts"), encoding="utf-8") as f:
+        content = f.read()
+    return (
+        content.replace("{{PROJECT_ID}}", project_id)
+        .replace("{{AUTH_PROVIDER_URL}}", settings.SANDBOX_AUTH_PROVIDER_URL)
+        .replace("{{AUTH_STORAGE_KEY}}", settings.SANDBOX_AUTH_STORAGE_KEY)
+        .replace("{{AUTH_USE_IFRAME}}", str(settings.SANDBOX_AUTH_USE_IFRAME).lower())
+        .replace("{{AUTH_POST_MESSAGE_TARGET}}", settings.SANDBOX_AUTH_POST_MESSAGE_TARGET)
+    )
+
+
 class PnpmMixin(BaseSandbox, ABC):
     def configure_npmrc(self) -> None:
         npmrc = os.path.join(self.workspace_dir, ".npmrc")
@@ -49,19 +61,9 @@ class PnpmMixin(BaseSandbox, ABC):
             logger.info("[scaffold] %s", line.rstrip())
 
     def _stamp_vite_config(self, template_dir: str) -> None:
-        template_path = os.path.join(template_dir, "vite.config.ts")
-        with open(template_path, encoding="utf-8") as f:
-            content = f.read()
-        content = (
-            content.replace("{{PROJECT_ID}}", self.project_id)
-            .replace("{{AUTH_PROVIDER_URL}}", settings.SANDBOX_AUTH_PROVIDER_URL)
-            .replace("{{AUTH_STORAGE_KEY}}", settings.SANDBOX_AUTH_STORAGE_KEY)
-            .replace("{{AUTH_USE_IFRAME}}", str(settings.SANDBOX_AUTH_USE_IFRAME).lower())
-            .replace("{{AUTH_POST_MESSAGE_TARGET}}", settings.SANDBOX_AUTH_POST_MESSAGE_TARGET)
-        )
         dest_path = os.path.join(self.workspace_dir, "vite.config.ts")
         with open(dest_path, "w", encoding="utf-8") as f:
-            f.write(content)
+            f.write(render_vite_config(template_dir, self.project_id))
 
     # TODO: rename is_scaffold_complete or something?
     async def is_scaffolded(self) -> bool:

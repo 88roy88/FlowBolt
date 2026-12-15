@@ -24,7 +24,7 @@ from flow44.db.project import (
     create_project,
     delete_project,
     get_project,
-    list_all_projects,
+    list_projects,
     list_published_projects,
     rename_project,
     update_project_model,
@@ -58,7 +58,7 @@ class TestProjectCRUD:
         assert result is None
 
     async def test_list_projects_empty(self, test_db):
-        projects = await list_all_projects()
+        projects = await list_projects()
         assert projects == []
 
     async def test_list_projects_ordered_newest_first(self, test_db):
@@ -66,7 +66,7 @@ class TestProjectCRUD:
         p2 = await create_project("Second", user_id="test-user")
         p3 = await create_project("Third", user_id="test-user")
 
-        projects = await list_all_projects()
+        projects = await list_projects()
         assert len(projects) == 3
         assert projects[0].id == p3.id
         assert projects[2].id == p1.id
