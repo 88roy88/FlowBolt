@@ -32,7 +32,7 @@ from flow44.api import (
 from flow44.api.deps import validate_token, validate_ws_token
 from flow44.config import settings
 from flow44.db.database import init_db
-from flow44.db.project import list_all_projects
+from flow44.db.project import list_projects
 from flow44.integrations.s3 import s3_storage
 from flow44.logic.publish_form import validate_publish_form_config
 from flow44.sandbox.idle_reaper import idle_reaper
@@ -62,7 +62,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     logger.info("Restoring existing sandbox workspaces...")
 
-    live_projects = await list_all_projects()
+    live_projects = await list_projects()
 
     live_project_ids = {p.id for p in live_projects}
     await sandbox_manager.reconcile_workspaces(live_project_ids)

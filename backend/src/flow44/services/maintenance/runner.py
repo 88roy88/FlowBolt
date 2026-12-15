@@ -5,7 +5,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from flow44.db.project import Project, list_all_projects
+from flow44.db.project import Project, list_projects
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ async def run_over_projects(
     created_from: datetime | None = None,
     created_to: datetime | None = None,
 ) -> list[ProjectMaintenanceResult]:
-    projects = await list_all_projects(created_from=created_from, created_to=created_to)
+    projects = await list_projects(created_from=created_from, created_to=created_to)
     semaphore = asyncio.Semaphore(max(1, concurrency))
 
     async def run_one(project: Project) -> ProjectMaintenanceResult:
