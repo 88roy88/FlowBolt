@@ -28,7 +28,7 @@ export function FlowLogo({ size = 20, className }: FlowLogoProps) {
     >
       {/* Three stacked stripes forming a trapezoid, light to dark */}
       <path d="M6.04 6.1H17.96L18.93 8.4H5.07Z" fill="#a9e5ed" stroke="#a9e5ed" />
-      <path d="M4.15 10.6H19.85L20.86 13H3.14Z" fill="#36bbce" stroke="#36bbce" />
+      <path d="M4.15 10.6H19.85L20.86 13H3.14Z" fill="#13bbd1" stroke="#13bbd1" />
       <path d="M2.22 15.2H21.78L22.92 17.9H1.08Z" fill="#197b9c" stroke="#197b9c" />
     </svg>
   );
