@@ -1,13 +1,20 @@
+import posixpath
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from flow44.ai.agents.project_summary import SUMMARY_PATH
 from flow44.api.deps import Permission, SandboxDep, require_permission, require_writable_workspace
 from flow44.sandbox.search_mixin import SearchToolError
 from flow44.services.logging import log_bi_event
 
 router = APIRouter(prefix="/api/files/{project_id}", tags=["files"])
+
+
+def _reject_summary(*paths: str) -> None:
+    if any(posixpath.normpath(p.replace("\\", "/")).lstrip("/").lower() == SUMMARY_PATH.lower() for p in paths):
+        raise HTTPException(status_code=403, detail=f"{SUMMARY_PATH} is maintained automatically")
 
 
 class WriteFileRequest(BaseModel):
@@ -84,6 +91,7 @@ async def put_file_content(
     _perms: set[Permission] = require_permission(Permission.write),
     _writable: None = Depends(require_writable_workspace),
 ) -> dict[str, str]:
+    _reject_summary(body.path)
     try:
         await sandbox.write_file(body.path, body.content)
         log_bi_event("code_edited_manually", file_path=body.path)
@@ -101,6 +109,7 @@ async def post_create_file(
     _perms: set[Permission] = require_permission(Permission.write),
     _writable: None = Depends(require_writable_workspace),
 ) -> dict[str, str]:
+    _reject_summary(body.path)
     try:
         await sandbox.create_file(body.path, body.content)
 
@@ -121,6 +130,7 @@ async def patch_rename_file(
     _perms: set[Permission] = require_permission(Permission.write),
     _writable: None = Depends(require_writable_workspace),
 ) -> dict[str, str]:
+    _reject_summary(body.old_path, body.new_path)
     try:
         await sandbox.rename_file(body.old_path, body.new_path)
         log_bi_event("file_renamed", old_path=body.old_path, new_path=body.new_path)
@@ -140,6 +150,7 @@ async def delete_entry(
     _perms: set[Permission] = require_permission(Permission.write),
     _writable: None = Depends(require_writable_workspace),
 ) -> dict[str, str]:
+    _reject_summary(path)
     try:
         await sandbox.delete_file(path)
         log_bi_event("file_deleted", file_path=path, deleted_by="user")
@@ -160,6 +171,7 @@ async def post_upload_entry(
     _perms: set[Permission] = require_permission(Permission.write),
     _writable: None = Depends(require_writable_workspace),
 ) -> dict[str, str]:
+    _reject_summary(path)
     try:
         await sandbox.write_binary_file(path, body)
         file_type = path.rsplit(".", maxsplit=1)[-1] if "." in path else ""

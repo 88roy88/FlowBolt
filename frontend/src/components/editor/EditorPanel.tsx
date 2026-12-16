@@ -12,7 +12,7 @@ import { LOCK_MESSAGES, useWorkspaceLock } from '../../stores/workspaceLock';
 import { Resizer } from '../layout/Resizer';
 import { FileTree } from './FileTree';
 import { FileTabs } from './FileTabs';
-import { FILE_TREE_MIN, FILE_TREE_MAX } from './editorConstants';
+import { FILE_TREE_MIN, FILE_TREE_MAX, SUMMARY_FILE_PATH } from './editorConstants';
 import { toMonacoUri } from './editorFilePaths';
 import { getEditorLanguageForPath } from './editorLanguage';
 import { EditorSidebarHeader } from './EditorSidebarHeader';
@@ -46,10 +46,13 @@ export function EditorPanel() {
   const buildCompleted = useChatStore((s) => s.buildCompleted);
   const historyLoaded = useChatStore((s) => s.historyLoaded);
   const { lock } = useWorkspaceLock();
-  const editorReadOnly = lock !== null || !buildCompleted;
-  const readOnlyMessage = lock
+  const treeReadOnly = lock !== null || !buildCompleted;
+  const treeReadOnlyMessage = lock
     ? t(LOCK_MESSAGES[lock])
     : historyLoaded ? t('editor.readOnlyUntilFirstAiResponse') : undefined;
+  const summaryOpen = activeFilePath === SUMMARY_FILE_PATH;
+  const editorReadOnly = treeReadOnly || summaryOpen;
+  const readOnlyMessage = summaryOpen ? t('editor.readOnlySummary') : treeReadOnlyMessage;
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const importNavigationDisposableRef = useRef<{ dispose(): void } | null>(null);
   const [fileTreeWidth, setFileTreeWidth] = useState(180);
@@ -177,7 +180,7 @@ export function EditorPanel() {
 
         {leftTab === 'files' ? (
           <div style={{ flex: 1, overflow: 'auto' }}>
-            <FileTree readOnly={editorReadOnly} readOnlyMessage={readOnlyMessage} />
+            <FileTree readOnly={treeReadOnly} readOnlyMessage={treeReadOnlyMessage} />
           </div>
         ) : (
           <EditorSearchPanel

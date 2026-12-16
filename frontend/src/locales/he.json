@@ -95,6 +95,7 @@
     "deleteFile": "מחק",
     "deletedTab": "קובץ נמחק (הלשונית נשארת פתוחה)",
     "readOnlyUntilFirstAiResponse": "עריכה תופעל רק אחרי שהבנייה הראשונית של ה-\u2068AI\u2069 הושלמה.\u200F",
+    "readOnlySummary": "הקובץ הזה מתעדכן אוטומטית ואי אפשר לערוך אותו.",
     "newFilePrompt": "הכנס נתיב לקובץ חדש",
     "renamePrompt": "הכנס שם חדש",
     "confirmDeleteFile": "למחוק את \u2068{{name}}\u2069?\u200F",

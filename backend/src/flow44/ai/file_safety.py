@@ -23,6 +23,7 @@ _PROTECTED_APP_FILE_PATHS: tuple[str, ...] = (
     "src/main.tsx",
     "src/config.ts",
     "src/vite-env.d.ts",
+    "SUMMARY.md",
 )
 
 _PROTECTED_APP_FILE_PATTERNS: tuple[str, ...] = (
