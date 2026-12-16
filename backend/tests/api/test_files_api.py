@@ -196,3 +196,25 @@ def test_search_entry_returns_503_when_search_tool_is_unavailable(tmp_path: Path
         assert "ripgrep (rg) is required for search" in response.json()["detail"]
     finally:
         app.dependency_overrides.pop(get_sandbox, None)
+
+
+def test_summary_file_cannot_be_changed_by_user(tmp_path: Path) -> None:
+    sandbox = _override_sandbox(tmp_path)
+    (tmp_path / "SUMMARY.md").write_text("summary", encoding="utf-8")
+    base = f"/api/files/{PROJECT_ID}"
+    app.dependency_overrides[get_sandbox] = lambda project_id: sandbox
+    try:
+        responses = [
+            client.put(f"{base}/file/content", json={"path": "/SUMMARY.md", "content": "x"}),
+            client.post(f"{base}/file", json={"path": "/SUMMARY.md", "content": "x"}),
+            client.patch(f"{base}/file", json={"old_path": "/SUMMARY.md", "new_path": "/other.md"}),
+            client.patch(f"{base}/file", json={"old_path": "/other.md", "new_path": "/SUMMARY.md"}),
+            client.delete(f"{base}/file", params={"path": "/SUMMARY.md"}),
+            client.post(f"{base}/file/upload", params={"path": "/SUMMARY.md"}, content=b"x"),
+        ]
+        for variant in ["./SUMMARY.md", "x/../SUMMARY.md", "\\SUMMARY.md", "summary.md"]:
+            responses.append(client.put(f"{base}/file/content", json={"path": variant, "content": "x"}))
+        assert [r.status_code for r in responses] == [403] * 10
+        assert (tmp_path / "SUMMARY.md").read_text(encoding="utf-8") == "summary"
+    finally:
+        app.dependency_overrides.pop(get_sandbox, None)

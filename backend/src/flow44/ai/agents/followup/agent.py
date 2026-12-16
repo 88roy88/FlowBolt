@@ -1,6 +1,7 @@
 import asyncio
 import json
 import uuid
+from contextlib import suppress
 from itertools import accumulate
 from typing import Any
 
@@ -9,14 +10,16 @@ from pydantic import BaseModel
 
 from flow44.ai.agents._chat_agent import ChatAgent
 from flow44.ai.agents.analyze_data_source import fetch_and_analyze_data_source, generate_data_source_files
-from flow44.ai.agents.file_diffs import DiffTracker
+from flow44.ai.agents.file_diffs import DiffTracker, FileDiff
 from flow44.ai.agents.followup.prompts import render_followup
+from flow44.ai.agents.project_summary import read_summary_file, update_summary_file
 from flow44.ai.core.messages import Message
 from flow44.ai.core.react_flow import ReActFlow, looks_like_leaked_tool_call
 from flow44.ai.core.tools import ToolExecutor, ToolResult, tool
 from flow44.ai.file_safety import FileSafetyError, normalized_path_or_reject
 from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole, get_messages
+from flow44.db.events import get_versions
 from flow44.db.project import get_project
 from flow44.db.project_data_source import DataSourceContext, update_project_data_sources
 from flow44.logic.project_data_sources import list_active_data_sources
@@ -25,6 +28,7 @@ from flow44.services.logging import log_bi_event
 from flow44.services.logging.helpers import bi_logger
 
 MAX_READ_LINES = 1000
+MAX_SUMMARY_DIFF_CHARS = 20000
 
 
 def _trim_start(history: list[ChatMessage]) -> int:
@@ -240,6 +244,15 @@ class FollowUpAgent(ChatAgent):
 
         await self._emit_file_diffs_summary(self._diffs)
 
+        if diffs := self._diffs.combined_diffs():
+            await update_summary_file(
+                self.sandbox,
+                previous=context["summary"],
+                changes=await self._summary_changes(history, answer or "", diffs),
+                model=self.model,
+                metadata=self._llm_metadata("update_summary"),
+            )
+
         self._set_trace_output(
             {
                 "answer": answer or "",
@@ -296,19 +309,26 @@ class FollowUpAgent(ChatAgent):
             by_id[(ctx.type, ctx.data_source_id)] = ctx
         await update_project_data_sources(self.project_id, list(by_id.values()))
 
+    async def _summary_changes(self, history: list[ChatMessage], answer: str, diffs: list[FileDiff]) -> str:
+        ai_versions = [v for v in await get_versions(self.project_id) if v.payload.get("author") == "ai"]
+        since = ai_versions[-1].payload["_ts"] if ai_versions else ""
+        requests = "\n".join(m.content for m in history if m.role == ChatRole.user and m.created_at > since)
+        changed = "\n".join(f"{d.path}\n{d.diff}" for d in diffs)[:MAX_SUMMARY_DIFF_CHARS]
+        return f"User requests:\n{requests}\n\nAssistant answer:\n{answer}\n\nChanged files:\n{changed}"
+
     async def _build_context(self) -> dict[str, Any]:
-        project = await get_project(self.project_id)
-        summary = ""
-        if project and project.summary:
-            try:
-                data = json.loads(project.summary)
-                summary = (
-                    f"{data.get('summary', '')}\n"
-                    f"Tech stack: {', '.join(data.get('tech_stack', []))}\n"
-                    f"Features: {', '.join(data.get('features', []))}\n"
-                )
-            except (json.JSONDecodeError, AttributeError):
-                summary = "(no project summary available)"
+        summary = await read_summary_file(self.sandbox)
+        if summary is None:
+            summary = ""
+            project = await get_project(self.project_id)
+            if project and project.summary:
+                with suppress(json.JSONDecodeError, AttributeError):
+                    data = json.loads(project.summary)
+                    summary = (
+                        f"{data.get('summary', '')}\n"
+                        f"Tech stack: {', '.join(data.get('tech_stack', []))}\n"
+                        f"Features: {', '.join(data.get('features', []))}\n"
+                    )
 
         try:
             file_entries = await self.sandbox.list_files()
@@ -366,5 +386,4 @@ class FollowUpAgent(ChatAgent):
                 lines.append(f"{prefix}{entry.name}")
         return "\n".join(lines)
 
-    # TODO: should we add a step to update the summary?
     # TODO: think about cases where the follow up is a big request that requires maybe recall the build agent.

@@ -15,6 +15,7 @@ from flow44.ai.agents.execute.prompts import (
     render_feedback,
     render_merge,
 )
+from flow44.ai.agents.project_summary import update_summary_file
 from flow44.ai.core.flow import Flow
 from flow44.ai.core.messages import Message
 from flow44.ai.core.opik_utils import create_span, error_info, record_span_error
@@ -260,12 +261,24 @@ class ExecuteAgent(BaseAgent):
                 },
                 indent=2,
             )
-            raw = await complete_chat(
-                [Message.user(summary_input)],
-                SUMMARY_PROMPT,
-                model=state.model,
-                metadata=state.llm_metadata_fn("generate_summary", parent_span_id=state.observation_id),
+            raw, _ = await asyncio.gather(
+                complete_chat(
+                    [Message.user(summary_input)],
+                    SUMMARY_PROMPT,
+                    model=state.model,
+                    metadata=state.llm_metadata_fn("generate_summary", parent_span_id=state.observation_id),
+                ),
+                update_summary_file(
+                    state.sandbox_ref,
+                    previous="",
+                    changes=summary_input,
+                    model=state.model,
+                    metadata=state.llm_metadata_fn("update_summary", parent_span_id=state.observation_id),
+                ),
+                return_exceptions=True,
             )
+            if isinstance(raw, BaseException):
+                raise raw
             summary_data = parse_json_response(raw)
             if summary_data:
                 overview = summary_data.get("file_overview")

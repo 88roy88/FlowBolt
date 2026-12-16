@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useFilesStore } from '../../stores/files';
 import type { FileEntry } from '../../types';
 import { getFileIcon } from './fileTreeIcons';
+import { SUMMARY_FILE_PATH } from './editorConstants';
 import { parentDirectory } from './fileTreePaths';
 
 interface FileTreeNodeProps {
@@ -154,7 +155,7 @@ export function FileTreeNode({
     >
       {getFileIcon(entry.name)}
       <span className="truncate flex-1 min-w-0">{entry.name}</span>
-      {!readOnly && (
+      {!readOnly && entry.path !== SUMMARY_FILE_PATH && (
         <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
           <button
             type="button"

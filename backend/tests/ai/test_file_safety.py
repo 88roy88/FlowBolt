@@ -29,6 +29,7 @@ from flow44.ai.file_safety import (
         ".git/hooks/post-checkout",
         ".git/config",
         ".gitignore",
+        "SUMMARY.md",
     ],
 )
 def test_protected_generated_app_files_are_rejected(path: str) -> None:
