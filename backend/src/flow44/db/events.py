@@ -104,6 +104,16 @@ async def get_latest_event(project_id: str, event_type: str) -> AgentEvent | Non
         return result.scalars().first()
 
 
+async def has_any_event(project_id: str, *event_types: str) -> bool:
+    async with database.async_session() as session:
+        result = await session.execute(
+            select(AgentEvent.id)
+            .where(AgentEvent.project_id == project_id, col(AgentEvent.event_type).in_(event_types))
+            .limit(1)
+        )
+        return result.first() is not None
+
+
 async def get_last_event_id(project_id: str) -> int:
     async with database.async_session() as session:
         result = await session.execute(select(func.max(AgentEvent.id)).where(AgentEvent.project_id == project_id))

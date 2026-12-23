@@ -30,3 +30,6 @@ class ExecutionState(BaseModel):
     all_errors: str = ""
     fix_attempts: int = 0
     rejected_files: list[FileSafetyError] = Field(default_factory=list)
+
+    # Set once the project summary is saved; the next follow-up turn depends on it
+    summary_written: bool = False

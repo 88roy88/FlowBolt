@@ -12,6 +12,9 @@ from flow44.ai.agents.plan.agent import PlanAgent
 from flow44.ai.agents.routing import AgentRouter
 from flow44.db.project_data_source import DataSourceContext
 
+# Saved before the agents fixture patches it, for tests that need the real routing check.
+_real_is_new_project = routing.is_new_project
+
 CTX = DataSourceContext(data_source_id="s", data_source_name="S", sanitized_name="S")
 QUESTION = InterviewQuestion(
     id="q-1",
@@ -102,3 +105,40 @@ async def test_resume_routes_to_followup_when_project_is_no_longer_new(agents: S
 
     agents.followup_run.assert_awaited_once_with("hi\n\nClarifications", ["s"])
     agents.plan_run.assert_not_awaited()
+
+
+def _stored_events(monkeypatch: pytest.MonkeyPatch, *stored: str) -> None:
+    async def has_any_event(_project_id: str, *event_types: str) -> bool:
+        return any(t in stored for t in event_types)
+
+    monkeypatch.setattr(routing, "has_any_event", has_any_event)
+
+
+@pytest.mark.parametrize(
+    ("stored", "expect_plan"),
+    [
+        ((), True),
+        (("plan_accepted",), False),
+        (("action_complete",), False),
+        (("plan_accepted", "action_complete"), False),
+    ],
+)
+async def test_is_new_project_counts_an_accepted_plan_as_started(
+    monkeypatch: pytest.MonkeyPatch, stored: tuple[str, ...], expect_plan: bool
+) -> None:
+    _stored_events(monkeypatch, *stored)
+
+    assert await routing.is_new_project("p") is expect_plan
+
+
+async def test_message_after_crashed_accept_goes_to_followup(
+    agents: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stored_events(monkeypatch, "plan_accepted")
+    monkeypatch.setattr(routing, "is_new_project", _real_is_new_project)
+
+    await _router().handle_message("hi", ["s"], model=None, interview=True)
+
+    agents.followup_run.assert_awaited_once_with("hi", ["s"])
+    agents.plan_run.assert_not_awaited()
+    agents.interview_cls.assert_not_called()

@@ -2,12 +2,13 @@ from flow44.ai.agents.followup.agent import FollowUpAgent
 from flow44.ai.agents.interview.agent import InterviewAgent
 from flow44.ai.agents.interview.models import InterviewAnswer, InterviewSession
 from flow44.ai.agents.plan.agent import PlanAgent
-from flow44.db.events import get_latest_event
+from flow44.db.events import has_any_event
 from flow44.sandbox.main import PnpmSandbox
 
 
 async def is_new_project(project_id: str) -> bool:
-    return await get_latest_event(project_id, "action_complete") is None
+    # plan_accepted is stored before execute does any work, so a crashed first build still counts as started.
+    return not await has_any_event(project_id, "plan_accepted", "action_complete")
 
 
 class AgentRouter:

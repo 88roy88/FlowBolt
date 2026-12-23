@@ -27,6 +27,7 @@ from flow44.ai.file_safety import (
 from flow44.ai.helpers import format_agent_feedback, parse_json_response
 from flow44.ai.parser import ActionParser
 from flow44.ai.state import BuildState
+from flow44.db.chat import ChatRole, save_message
 from flow44.db.events import emit_transient
 from flow44.db.project import update_project_summary
 from flow44.sandbox.main import PnpmSandbox
@@ -36,6 +37,38 @@ logger = logging.getLogger(__name__)
 MAX_FIX_ATTEMPTS = 10
 
 APP_ENTRY_PATH = "src/App.tsx"
+
+
+def format_build_status(state: BuildState, *, finished: bool = False) -> str:
+    """The approved plan and which tasks got built, for a build that stopped early (or finished with parts missing).
+    No error details: they are in the logs and Opik, and don't help the next turn."""
+    overview = state.user_plan_overview
+    opening = (
+        "I built the plan you approved, but some parts were not built."
+        if finished
+        else "I started building the plan you approved, but the build stopped before it finished."
+    )
+    lines = [opening, ""]
+    if overview.summary:
+        lines.append(f"Plan: {overview.summary}")
+    if overview.features:
+        lines.append("Features: " + "; ".join(f"{f.title}: {f.description}" for f in overview.features))
+    if overview.decisions:
+        lines.append("Decisions: " + "; ".join(f"{d.title}: {d.chosen}" for d in overview.decisions))
+    lines.append("")
+
+    tasks = state.work_plan.tasks if state.work_plan else []
+    if not tasks:
+        lines.append("The build did not start: no task was built.")
+    else:
+        done = [t.title for t in tasks if t.status == "completed"]
+        not_built = [t.title for t in tasks if t.status != "completed"]
+        lines.append("Done: " + ("; ".join(done) if done else "nothing yet."))
+        if not_built:
+            lines.append("Not built: " + "; ".join(not_built))
+        lines.append("")
+        lines.append("The files written so far are in the project.")
+    return "\n".join(lines).rstrip()
 
 
 class ExecuteAgent(BaseAgent):
@@ -93,7 +126,16 @@ class ExecuteAgent(BaseAgent):
             llm_metadata_fn=self._llm_metadata,
         )
 
-        final_state = await self._flow.run(exec_state, start="build_plan")
+        try:
+            final_state = await self._flow.run(exec_state, start="build_plan")
+        except (Exception, asyncio.CancelledError):
+            await self._save_build_status()
+            raise
+
+        # A build can also finish with failed tasks or without a summary: the next turn would know as little.
+        tasks = final_state.build_state.work_plan.tasks if final_state.build_state.work_plan else []
+        if not final_state.summary_written or any(t.status != "completed" for t in tasks):
+            await self._save_build_status(finished=True)
 
         self._set_trace_output(
             {
@@ -106,6 +148,16 @@ class ExecuteAgent(BaseAgent):
         final_state.build_state.work_plan = None
         await self.emit({"type": "phase", "phase": "complete"})
         await self.emit({"type": "action_complete"})
+
+    async def _save_build_status(self, *, finished: bool = False) -> None:
+        """A build that stops early writes no project summary, so tell the next follow-up turn what was approved and
+        what got built. Model-only: the chat on screen is built from events, not from chat_messages."""
+        try:
+            status = format_build_status(self._build_state, finished=finished)
+            await save_message(self.project_id, ChatRole.assistant, status)
+            logger.info("[execute] Saved the build status message for session %s", self.project_id)
+        except Exception:
+            logger.exception("[execute] Saving the build status message failed for session %s", self.project_id)
 
     # -- Flow Steps (sequential — use @track for automatic span lifecycle) --
 
@@ -274,6 +326,7 @@ class ExecuteAgent(BaseAgent):
                         path: desc for path, desc in overview.items() if path in state.build_state.completed_files
                     }
                 await update_project_summary(state.project_id, json.dumps(summary_data, ensure_ascii=False))
+                state.summary_written = True
                 await state.emit_fn({"type": "project_summary", "summary": summary_data})
         except Exception as exc:
             logger.exception("[execute] Summary generation failed")
