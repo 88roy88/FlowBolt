@@ -5,7 +5,9 @@ from typing import Any
 
 import pytest
 
+from flow44.ai.agents.execute.agent import format_build_status
 from flow44.ai.agents.followup.agent import FollowUpAgent
+from flow44.ai.state import BuildState
 from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole
 
@@ -102,3 +104,17 @@ def test_rows_without_content_leave_no_placeholder() -> None:
     history = [_row(ChatRole.user, "hi"), _row(ChatRole.assistant, "  "), _row(ChatRole.user, "again")]
 
     assert [m.content for m in _convert(history)] == ["hi", "again"]
+
+
+def test_build_status_after_a_crashed_build_stays_between_the_user_messages() -> None:
+    status = format_build_status(BuildState(project_id="p"))
+    history = [
+        _row(ChatRole.user, "build me an app"),
+        _row(ChatRole.assistant, status),
+        _row(ChatRole.user, "continue"),
+    ]
+
+    messages = _convert(history)
+
+    assert [_role(m) for m in messages] == ["user", "assistant", "user"]
+    assert messages[1].content == status
