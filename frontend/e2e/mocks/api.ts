@@ -39,6 +39,8 @@ function cloneTree(entries: FileEntry[]): FileEntry[] {
     name: entry.name,
     path: entry.path,
     is_directory: entry.is_directory,
+    protected: entry.protected,
+    read_only: entry.read_only,
     children: entry.children ? cloneTree(entry.children) : undefined,
   }));
 }

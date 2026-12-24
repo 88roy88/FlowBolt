@@ -93,6 +93,7 @@
     "uploadFiles": "Upload files",
     "renameFile": "Rename",
     "deleteFile": "Delete",
+    "protectedFile": "This file is protected by the platform and can't be edited.",
     "deletedTab": "Deleted file (tab kept open)",
     "readOnlyUntilFirstAiResponse": "Editing is enabled after the first AI build completes.",
     "newFilePrompt": "Enter a new file path",

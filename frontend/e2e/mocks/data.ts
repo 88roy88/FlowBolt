@@ -27,15 +27,16 @@ export const MOCK_FILE_TREE: FileEntry[] = [
     name: 'src',
     path: '/src',
     is_directory: true,
+    protected: true,
     children: [
       { name: 'App.tsx', path: '/src/App.tsx', is_directory: false },
       { name: 'types.ts', path: '/src/types.ts', is_directory: false },
-      { name: 'main.tsx', path: '/src/main.tsx', is_directory: false },
+      { name: 'main.tsx', path: '/src/main.tsx', is_directory: false, protected: true, read_only: true },
       { name: 'index.css', path: '/src/index.css', is_directory: false },
     ],
   },
-  { name: 'package.json', path: '/package.json', is_directory: false },
-  { name: 'index.html', path: '/index.html', is_directory: false },
+  { name: 'package.json', path: '/package.json', is_directory: false, protected: true },
+  { name: 'index.html', path: '/index.html', is_directory: false, protected: true },
 ];
 
 export const MOCK_APP_TSX = `import { Todo } from './types';

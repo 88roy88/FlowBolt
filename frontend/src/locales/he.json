@@ -93,6 +93,7 @@
     "uploadFiles": "העלה קבצים",
     "renameFile": "שנה שם",
     "deleteFile": "מחק",
+    "protectedFile": "הקובץ מוגן על ידי הפלטפורמה ולא ניתן לערוך אותו.",
     "deletedTab": "קובץ נמחק (הלשונית נשארת פתוחה)",
     "readOnlyUntilFirstAiResponse": "עריכה תופעל רק אחרי שהבנייה הראשונית של ה-\u2068AI\u2069 הושלמה.\u200F",
     "newFilePrompt": "הכנס נתיב לקובץ חדש",

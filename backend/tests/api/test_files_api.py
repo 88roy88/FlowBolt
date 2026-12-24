@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -101,6 +102,100 @@ def test_rename_entry_success_and_failures(tmp_path: Path) -> None:
         assert conflict_response.status_code == 409
     finally:
         app.dependency_overrides.pop(get_sandbox, None)
+
+
+def _write(root: Path, *paths: str) -> None:
+    for path in paths:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text("original", encoding="utf-8")
+
+
+@pytest.fixture
+def workspace(tmp_path: Path) -> Iterator[Path]:
+    _write(
+        tmp_path,
+        "src/main.tsx",
+        "src/App.tsx",
+        "package.json",
+        "index.html",
+        "config/.env",
+        "widgets/package.json",
+        "stuff/session.ts",
+    )
+    sandbox = _override_sandbox(tmp_path)
+    app.dependency_overrides[get_sandbox] = lambda project_id: sandbox
+    yield tmp_path
+    app.dependency_overrides.pop(get_sandbox, None)
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "kwargs"),
+    [
+        ("put", "/file/content", {"json": {"path": "/src/main.tsx", "content": "x"}}),
+        ("put", "/file/content", {"json": {"path": "/src/x/../main.tsx", "content": "x"}}),
+        # Saving must not become a way to create a file.
+        ("put", "/file/content", {"json": {"path": "/new/package.json", "content": "x"}}),
+        ("post", "/file", {"json": {"path": "/src/api/client.ts"}}),
+        ("post", "/file", {"json": {"path": "/new/index.html"}}),
+        ("patch", "/file", {"json": {"old_path": "/src/main.tsx", "new_path": "/src/entry.tsx"}}),
+        ("patch", "/file", {"json": {"old_path": "/src/App.tsx", "new_path": "/src/x/../config.ts"}}),
+        ("patch", "/file", {"json": {"old_path": "/package.json", "new_path": "/old.json"}}),
+        ("patch", "/file", {"json": {"old_path": "/src", "new_path": "/source"}}),
+        ("patch", "/file", {"json": {"old_path": "/config", "new_path": "/settings"}}),
+        # Harmless where it is, protected once it lands in src/auth.
+        ("patch", "/file", {"json": {"old_path": "/stuff", "new_path": "/src/auth"}}),
+        ("delete", "/file", {"params": {"path": "/index.html"}}),
+        ("delete", "/file", {"params": {"path": "/src/x/../main.tsx"}}),
+        ("delete", "/file", {"params": {"path": "/src"}}),
+        ("delete", "/file", {"params": {"path": "/widgets"}}),
+        ("delete", "/file", {"params": {"path": "/"}}),
+        ("post", "/file/upload", {"params": {"path": "/vite.config.ts"}, "content": b"x"}),
+        ("post", "/file/upload", {"params": {"path": "/src/x/../api/a.bin"}, "content": b"x"}),
+    ],
+)
+def test_writes_touching_protected_files_are_forbidden(
+    workspace: Path, method: str, url: str, kwargs: dict[str, Any]
+) -> None:
+    before = {p.relative_to(workspace): p.read_bytes() for p in workspace.rglob("*") if p.is_file()}
+
+    response = client.request(method.upper(), f"/api/files/{PROJECT_ID}{url}", **kwargs)
+
+    assert response.status_code == 403
+    assert {p.relative_to(workspace): p.read_bytes() for p in workspace.rglob("*") if p.is_file()} == before
+
+
+@pytest.mark.parametrize("path", ["/package.json", "/index.html", "/widgets/package.json"])
+def test_user_can_save_package_json_and_index_html(workspace: Path, path: str) -> None:
+    response = client.put(f"/api/files/{PROJECT_ID}/file/content", json={"path": path, "content": "edited"})
+
+    assert response.status_code == 200
+    assert (workspace / path.lstrip("/")).read_text(encoding="utf-8") == "edited"
+
+
+def test_tree_marks_protected_entries(workspace: Path) -> None:
+    _write(workspace, "src/api/client.ts")
+    response = client.get(f"/api/files/{PROJECT_ID}/tree")
+
+    assert response.status_code == 200
+    flags: dict[str, tuple[bool, bool]] = {}
+    blocked: set[str] = set()
+    pending = response.json()
+    while pending:
+        entry = pending.pop()
+        flags[entry["path"].replace("\\", "/")] = (entry["protected"], entry["read_only"])
+        if entry["create_upload_blocked"]:
+            blocked.add(entry["path"].replace("\\", "/"))
+        pending.extend(entry["children"] or [])
+
+    assert flags["/src"] == (True, False)
+    assert flags["/src/main.tsx"] == (True, True)
+    assert flags["/src/App.tsx"] == (False, False)
+    assert flags["/package.json"] == (True, False)
+    assert flags["/widgets"] == (True, False)
+    # Protected only by a hidden file the tree doesn't list.
+    assert flags["/config"] == (True, False)
+    assert flags["/stuff"] == (False, False)
+    assert blocked == {"/src/api"}
 
 
 def test_delete_entry_non_empty_directory(tmp_path: Path) -> None:

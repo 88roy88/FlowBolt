@@ -1,3 +1,5 @@
+import type { FileEntry } from '../../types';
+
 export function normalizePath(path: string): string {
   const normalized = path.replace(/\\/g, '/').replace(/\/{2,}/g, '/').replace(/\/$/, '');
   return normalized.startsWith('/') ? normalized : `/${normalized}`;
@@ -18,3 +20,12 @@ export function joinPath(basePath: string, childName: string): string {
 }
 
 export const ROOT_DROP_PATH = '/';
+
+export function findEntry(entries: FileEntry[], path: string): FileEntry | undefined {
+  for (const entry of entries) {
+    if (normalizePath(entry.path) === path) return entry;
+    const found = entry.children && findEntry(entry.children, path);
+    if (found) return found;
+  }
+  return undefined;
+}

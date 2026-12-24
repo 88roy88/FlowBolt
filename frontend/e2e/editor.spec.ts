@@ -32,6 +32,16 @@ async function submitCreateDialog(page: import('@playwright/test').Page, value: 
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 }
 
+// /src holds main.tsx, so folder rename and delete need a folder of their own.
+async function createFolderInSrc(page: import('@playwright/test').Page) {
+  const srcRow = fileTreeRowByName(page, 'src');
+  await srcRow.hover();
+  await srcRow.getByTitle('Create file').click();
+  await submitCreateDialog(page, 'widgets/Widget.tsx');
+  await expect(fileTreeContainer(page).getByText('Widget.tsx', { exact: true })).toBeVisible({ timeout: 5_000 });
+  return fileTreeRowByName(page, 'widgets');
+}
+
 async function submitRenameDialog(page: import('@playwright/test').Page, value: string) {
   const input = page.getByPlaceholder('Enter a new name');
   await expect(input).toBeVisible({ timeout: 5_000 });
@@ -267,24 +277,24 @@ test.describe('Editor', () => {
 
   test('can rename a folder from the file tree', async ({ page }) => {
     await goToEditor(page);
-    const srcRow = fileTreeRowByName(page, 'src');
-    await srcRow.hover();
+    const folderRow = await createFolderInSrc(page);
+    await folderRow.hover();
 
     const renameReq = page.waitForRequest(
       (req) => req.method() === 'PATCH' && req.url().includes('/api/files/') && req.url().includes('/file'),
       { timeout: 10_000 }
     );
-    await srcRow.getByTitle('Rename').click();
-    await submitRenameDialog(page, 'src-renamed');
+    await folderRow.getByTitle('Rename').click();
+    await submitRenameDialog(page, 'widgets-renamed');
     const req = await renameReq;
     expect(req.postDataJSON()).toMatchObject({
-      old_path: '/src',
-      new_path: '/src-renamed',
+      old_path: '/src/widgets',
+      new_path: '/src/widgets-renamed',
     });
 
     const tree = fileTreeContainer(page);
-    await expect(tree.getByText('src-renamed', { exact: true })).toBeVisible({ timeout: 5_000 });
-    await expect(tree.getByText('src', { exact: true })).toHaveCount(0);
+    await expect(tree.getByText('widgets-renamed', { exact: true })).toBeVisible({ timeout: 5_000 });
+    await expect(tree.getByText('widgets', { exact: true })).toHaveCount(0);
   });
 
   test('renaming an open file updates its open tab label', async ({ page }) => {
@@ -332,21 +342,48 @@ test.describe('Editor', () => {
 
   test('can delete a folder from the file tree', async ({ page }) => {
     await goToEditor(page);
-    const srcRow = fileTreeRowByName(page, 'src');
-    await srcRow.hover();
+    const folderRow = await createFolderInSrc(page);
+    await folderRow.hover();
 
     const deleteReq = page.waitForRequest(
       (req) => req.method() === 'DELETE' && req.url().includes('/api/files/') && req.url().includes('/file'),
       { timeout: 10_000 }
     );
-    await srcRow.getByTitle('Delete').click();
-    await submitDeleteDialog(page, 'src');
+    await folderRow.getByTitle('Delete').click();
+    await submitDeleteDialog(page, 'widgets');
     const req = await deleteReq;
-    expect(decodeURIComponent(req.url())).toContain('path=/src');
+    expect(decodeURIComponent(req.url())).toContain('path=/src/widgets');
 
     const tree = fileTreeContainer(page);
-    await expect(tree.getByText('src', { exact: true })).toHaveCount(0);
-    await expect(tree.getByText('package.json', { exact: true })).toBeVisible();
+    await expect(tree.getByText('widgets', { exact: true })).toHaveCount(0);
+    await expect(tree.getByText('src', { exact: true })).toBeVisible();
+  });
+
+  test('opens a protected file read-only and hides rename and delete', async ({ page }) => {
+    await goToEditor(page);
+    const message = page.getByText("This file is protected by the platform and can't be edited.");
+    await expect(message).toHaveCount(0);
+
+    const srcRow = fileTreeRowByName(page, 'src');
+    await srcRow.hover();
+    await expect(srcRow.getByTitle('Create file')).toHaveCount(1);
+    await expect(srcRow.getByTitle('Upload files')).toHaveCount(1);
+    await expect(srcRow.getByTitle('Rename')).toHaveCount(0);
+    await expect(srcRow.getByTitle('Delete')).toHaveCount(0);
+
+    const mainRow = fileTreeRowByName(page, 'main.tsx');
+    await expect(mainRow.getByTitle('Rename')).toHaveCount(0);
+    await expect(mainRow.getByTitle('Delete')).toHaveCount(0);
+    // Counted from before the switch: opening a protected file must not save into the previous one.
+    const getPutCount = trackFileSaveRequests(page);
+    await mainRow.click();
+    await expect(message).toBeVisible();
+
+    const host = page.getByTestId('monaco-editor-host');
+    await host.click();
+    await page.keyboard.type('PROTECTED');
+    await page.waitForTimeout(1200);
+    expect(getPutCount()).toBe(0);
   });
 });
 

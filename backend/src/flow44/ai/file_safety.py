@@ -1,4 +1,6 @@
+import glob
 import logging
+import re
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import NamedTuple, TypedDict
 
@@ -41,6 +43,12 @@ _PROTECTED_APP_FILE_PATTERNS: tuple[str, ...] = (
     "**/*template_guard*",
 )
 
+# Off limits to the AI, but users may still change the content (not rename or delete).
+_USER_EDITABLE_FILE_PATTERNS: tuple[str, ...] = (
+    "**/package.json",
+    "**/index.html",
+)
+
 # Protected paths that can diverge per project.
 _SYNC_EXCLUDED_PATTERNS: frozenset[str] = frozenset(
     {
@@ -65,6 +73,34 @@ def _is_protected(normalized_path: str) -> bool:
     path = PurePosixPath(normalized_path)
     return any(
         path.full_match(p, case_sensitive=False) for p in (*_PROTECTED_APP_FILE_PATHS, *_PROTECTED_APP_FILE_PATTERNS)
+    )
+
+
+# The protected list as one regex: the file tree checks every file, so matching pattern by pattern is too slow.
+# Must answer exactly like _is_protected, which the agents use.
+_PROTECTED_FOR_USER_REGEX = re.compile(
+    "|".join(
+        glob.translate(p, recursive=True, include_hidden=True, seps="/")
+        for p in (*_PROTECTED_APP_FILE_PATHS, *_PROTECTED_APP_FILE_PATTERNS)
+    ),
+    re.IGNORECASE,
+)
+
+
+def _normalize_workspace_path(path: str) -> str:
+    return PurePosixPath(path.replace("\\", "/").lstrip("/")).as_posix()
+
+
+def is_protected_path_for_user(path: str) -> bool:
+    """Whether users may not rename, delete or create this path. Does not resolve `..`."""
+    return _PROTECTED_FOR_USER_REGEX.match(_normalize_workspace_path(path)) is not None
+
+
+def is_read_only_path_for_user(path: str) -> bool:
+    """Whether users may not change the content of this path. Does not resolve `..`."""
+    normalized = PurePosixPath(_normalize_workspace_path(path))
+    return is_protected_path_for_user(path) and not any(
+        normalized.full_match(p, case_sensitive=False) for p in _USER_EDITABLE_FILE_PATTERNS
     )
 
 

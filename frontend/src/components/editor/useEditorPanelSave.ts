@@ -1,9 +1,13 @@
-import { useEffect, useCallback, useState } from 'react';
+import { useEffect, useCallback, useState, type RefObject } from 'react';
+import type { OnMount } from '@monaco-editor/react';
+import * as monaco from 'monaco-editor';
 import { useFilesStore } from '../../stores/files';
 import { workspaceLocked } from '../../stores/workspaceLock';
 import { useDebouncedCallback } from '../../hooks/useDebounce';
+import { toMonacoUri } from './editorFilePaths';
 
 export function useEditorPanelSave(
+  editorRef: RefObject<Parameters<OnMount>[0] | null>,
   activeFilePath: string | null,
   updateFileContent: (path: string, content: string) => void,
   saveFile: (path: string) => Promise<void>,
@@ -31,12 +35,15 @@ export function useEditorPanelSave(
     (value: string | undefined) => {
       if (readOnly) return;
       if (!activeFilePath || value === undefined) return;
+      // While switching files, the editor can report the new file's text to the previous file's handler.
+      const shown = editorRef.current?.getModel()?.uri.toString();
+      if (shown !== monaco.Uri.parse(toMonacoUri(activeFilePath)).toString()) return;
       // Monaco echoes store-driven setValue() back as a change — that is a refresh, not an edit.
       if (value === useFilesStore.getState().openFiles.get(activeFilePath)) return;
       updateFileContent(activeFilePath, value);
       debouncedSave(activeFilePath);
     },
-    [activeFilePath, updateFileContent, debouncedSave, readOnly]
+    [editorRef, activeFilePath, updateFileContent, debouncedSave, readOnly]
   );
 
   useEffect(() => {

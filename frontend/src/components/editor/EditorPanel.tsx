@@ -14,6 +14,7 @@ import { FileTree } from './FileTree';
 import { FileTabs } from './FileTabs';
 import { FILE_TREE_MIN, FILE_TREE_MAX } from './editorConstants';
 import { toMonacoUri } from './editorFilePaths';
+import { findEntry } from './fileTreePaths';
 import { getEditorLanguageForPath } from './editorLanguage';
 import { EditorSidebarHeader } from './EditorSidebarHeader';
 import { EditorSearchPanel } from './EditorSearchPanel';
@@ -46,10 +47,13 @@ export function EditorPanel() {
   const buildCompleted = useChatStore((s) => s.buildCompleted);
   const historyLoaded = useChatStore((s) => s.historyLoaded);
   const { lock } = useWorkspaceLock();
-  const editorReadOnly = lock !== null || !buildCompleted;
-  const readOnlyMessage = lock
+  const treeReadOnly = lock !== null || !buildCompleted;
+  const treeReadOnlyMessage = lock
     ? t(LOCK_MESSAGES[lock])
     : historyLoaded ? t('editor.readOnlyUntilFirstAiResponse') : undefined;
+  const activeFileReadOnly = Boolean(activeFilePath && findEntry(fileTree, activeFilePath)?.read_only);
+  const editorReadOnly = treeReadOnly || activeFileReadOnly;
+  const editorReadOnlyMessage = !lock && activeFileReadOnly ? t('editor.protectedFile') : treeReadOnlyMessage;
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const importNavigationDisposableRef = useRef<{ dispose(): void } | null>(null);
   const [fileTreeWidth, setFileTreeWidth] = useState(180);
@@ -62,6 +66,7 @@ export function EditorPanel() {
 
   const editorTheme = useEditorPanelTheme();
   const { saveStatus, handleEditorChange } = useEditorPanelSave(
+    editorRef,
     activeFilePath,
     updateFileContent,
     saveFile,
@@ -177,7 +182,7 @@ export function EditorPanel() {
 
         {leftTab === 'files' ? (
           <div style={{ flex: 1, overflow: 'auto' }}>
-            <FileTree readOnly={editorReadOnly} readOnlyMessage={readOnlyMessage} />
+            <FileTree readOnly={treeReadOnly} readOnlyMessage={treeReadOnlyMessage} />
           </div>
         ) : (
           <EditorSearchPanel
@@ -226,9 +231,9 @@ export function EditorPanel() {
               )}
             </div>
           )}
-          {editorReadOnly && readOnlyMessage && (
+          {editorReadOnly && editorReadOnlyMessage && (
             <div className="px-3 text-[11px] text-muted-foreground shrink-0">
-              {readOnlyMessage}
+              {editorReadOnlyMessage}
             </div>
           )}
         </div>
