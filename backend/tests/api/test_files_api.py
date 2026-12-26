@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -131,26 +131,84 @@ def workspace(tmp_path: Path) -> Iterator[Path]:
 @pytest.mark.parametrize(
     ("method", "url", "kwargs"),
     [
-        ("put", "/file/content", {"json": {"path": "/src/main.tsx", "content": "x"}}),
-        ("put", "/file/content", {"json": {"path": "/src/x/../main.tsx", "content": "x"}}),
-        # Saving must not become a way to create a file.
-        ("put", "/file/content", {"json": {"path": "/new/package.json", "content": "x"}}),
-        ("post", "/file", {"json": {"path": "/src/api/client.ts"}}),
-        ("post", "/file", {"json": {"path": "/new/index.html"}}),
-        ("patch", "/file", {"json": {"old_path": "/src/main.tsx", "new_path": "/src/entry.tsx"}}),
-        ("patch", "/file", {"json": {"old_path": "/src/App.tsx", "new_path": "/src/x/../config.ts"}}),
-        ("patch", "/file", {"json": {"old_path": "/package.json", "new_path": "/old.json"}}),
-        ("patch", "/file", {"json": {"old_path": "/src", "new_path": "/source"}}),
-        ("patch", "/file", {"json": {"old_path": "/config", "new_path": "/settings"}}),
-        # Harmless where it is, protected once it lands in src/auth.
-        ("patch", "/file", {"json": {"old_path": "/stuff", "new_path": "/src/auth"}}),
-        ("delete", "/file", {"params": {"path": "/index.html"}}),
-        ("delete", "/file", {"params": {"path": "/src/x/../main.tsx"}}),
-        ("delete", "/file", {"params": {"path": "/src"}}),
-        ("delete", "/file", {"params": {"path": "/widgets"}}),
-        ("delete", "/file", {"params": {"path": "/"}}),
-        ("post", "/file/upload", {"params": {"path": "/vite.config.ts"}, "content": b"x"}),
-        ("post", "/file/upload", {"params": {"path": "/src/x/../api/a.bin"}, "content": b"x"}),
+        pytest.param(
+            "put",
+            "/file/content",
+            {"json": {"path": "/src/main.tsx", "content": "x"}},
+            id="save-protected-file",
+        ),
+        pytest.param(
+            "put",
+            "/file/content",
+            {"json": {"path": "/src/x/../main.tsx", "content": "x"}},
+            id="save-protected-file-through-dotdot",
+        ),
+        pytest.param(
+            "put",
+            "/file/content",
+            {"json": {"path": "/new/package.json", "content": "x"}},
+            id="save-cannot-create-package-json",
+        ),
+        pytest.param("post", "/file", {"json": {"path": "/src/api/client.ts"}}, id="create-inside-protected-folder"),
+        pytest.param("post", "/file", {"json": {"path": "/new/index.html"}}, id="create-index-html"),
+        pytest.param(
+            "patch",
+            "/file",
+            {"json": {"old_path": "/src/main.tsx", "new_path": "/src/entry.tsx"}},
+            id="rename-protected-file",
+        ),
+        pytest.param(
+            "patch",
+            "/file",
+            {"json": {"old_path": "/src/App.tsx", "new_path": "/src/x/../config.ts"}},
+            id="rename-onto-protected-path",
+        ),
+        pytest.param(
+            "patch",
+            "/file",
+            {"json": {"old_path": "/package.json", "new_path": "/old.json"}},
+            id="rename-package-json",
+        ),
+        pytest.param(
+            "patch",
+            "/file",
+            {"json": {"old_path": "/src", "new_path": "/source"}},
+            id="rename-folder-holding-protected-file",
+        ),
+        pytest.param(
+            "patch",
+            "/file",
+            {"json": {"old_path": "/config", "new_path": "/settings"}},
+            id="rename-folder-holding-hidden-env",
+        ),
+        pytest.param(
+            "patch",
+            "/file",
+            {"json": {"old_path": "/stuff", "new_path": "/src/auth"}},
+            id="rename-folder-into-protected-place",
+        ),
+        pytest.param("delete", "/file", {"params": {"path": "/index.html"}}, id="delete-index-html"),
+        pytest.param(
+            "delete",
+            "/file",
+            {"params": {"path": "/src/x/../main.tsx"}},
+            id="delete-protected-file-through-dotdot",
+        ),
+        pytest.param("delete", "/file", {"params": {"path": "/src"}}, id="delete-folder-holding-protected-file"),
+        pytest.param("delete", "/file", {"params": {"path": "/widgets"}}, id="delete-folder-holding-package-json"),
+        pytest.param("delete", "/file", {"params": {"path": "/"}}, id="delete-workspace-root"),
+        pytest.param(
+            "post",
+            "/file/upload",
+            {"params": {"path": "/vite.config.ts"}, "content": b"x"},
+            id="upload-protected-file",
+        ),
+        pytest.param(
+            "post",
+            "/file/upload",
+            {"params": {"path": "/src/x/../api/a.bin"}, "content": b"x"},
+            id="upload-into-protected-folder-through-dotdot",
+        ),
     ],
 )
 def test_writes_touching_protected_files_are_forbidden(

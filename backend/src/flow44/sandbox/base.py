@@ -164,6 +164,5 @@ class BaseSandbox(ABC):
         return target
 
     def relative_path(self, path: str) -> str:
-        """Workspace-relative form of `path`, with `..`, symlinks and Windows aliases resolved."""
         workspace = os.path.realpath(self.workspace_dir)
         return PurePath(os.path.relpath(self._safe_path(path), workspace)).as_posix()

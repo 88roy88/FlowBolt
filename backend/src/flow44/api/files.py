@@ -58,7 +58,6 @@ class SearchResponse(BaseModel):
 
 
 def _files_under(folder: str) -> Iterator[str]:
-    """Every file inside `folder`, hidden ones included, relative to it."""
     for root, dirs, files in os.walk(folder):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for name in files:
@@ -66,11 +65,6 @@ def _files_under(folder: str) -> Iterator[str]:
 
 
 def _reject_protected(sandbox: BaseSandbox, path: str, *, new_path: str | None = None, saving: bool = False) -> None:
-    """403 when a write touches a protected file, directly or through a folder.
-
-    For a rename, the source's files are also checked at their new location.
-    `saving` changes only the content of an existing file, which some protected files allow.
-    """
     source = sandbox.relative_path(path)
     full = os.path.join(sandbox.workspace_dir, source)
     if saving and os.path.isfile(full) and not is_read_only_path_for_user(source):
@@ -85,7 +79,6 @@ def _reject_protected(sandbox: BaseSandbox, path: str, *, new_path: str | None =
 
 
 def _describe_entry(entry: FileEntry, locked_folders: set[str]) -> dict[str, Any]:
-    # On Windows, nested tree paths come with backslashes.
     relative = entry.path.replace("\\", "/").lstrip("/")
     return {
         "name": entry.name,
@@ -94,10 +87,8 @@ def _describe_entry(entry: FileEntry, locked_folders: set[str]) -> dict[str, Any
         "children": None
         if entry.children is None
         else [_describe_entry(child, locked_folders) for child in entry.children],
-        # protected: no rename or delete. read_only: no content changes either.
         "protected": is_protected_path_for_user(entry.path) or relative in locked_folders,
         "read_only": not entry.is_directory and is_read_only_path_for_user(entry.path),
-        # Anything added here would be protected, as in src/api.
         "create_upload_blocked": entry.is_directory and is_protected_path_for_user(f"{relative}/_"),
     }
 
