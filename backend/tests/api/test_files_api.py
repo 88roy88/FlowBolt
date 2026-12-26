@@ -211,7 +211,7 @@ def workspace(tmp_path: Path) -> Iterator[Path]:
         ),
     ],
 )
-def test_writes_touching_protected_files_are_forbidden(
+def test_changes_to_protected_files_are_forbidden(
     workspace: Path, method: str, url: str, kwargs: dict[str, Any]
 ) -> None:
     before = {p.relative_to(workspace): p.read_bytes() for p in workspace.rglob("*") if p.is_file()}
