@@ -32,7 +32,6 @@ async function submitCreateDialog(page: import('@playwright/test').Page, value: 
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 }
 
-// /src holds main.tsx, so folder rename and delete need a folder of their own.
 async function createFolderInSrc(page: import('@playwright/test').Page) {
   const srcRow = fileTreeRowByName(page, 'src');
   await srcRow.hover();
@@ -374,7 +373,7 @@ test.describe('Editor', () => {
     const mainRow = fileTreeRowByName(page, 'main.tsx');
     await expect(mainRow.getByTitle('Rename')).toHaveCount(0);
     await expect(mainRow.getByTitle('Delete')).toHaveCount(0);
-    // Counted from before the switch: opening a protected file must not save into the previous one.
+
     const getPutCount = trackFileSaveRequests(page);
     await mainRow.click();
     await expect(message).toBeVisible();
@@ -466,7 +465,7 @@ test.describe('Editor read-only gating', () => {
       expect(getPutCount()).toBeGreaterThan(0);
     });
 
-    test('keeps upload disabled in read-only mode and sends no upload request', async ({ page }) => {
+    test('keeps upload disabled while the editor is locked and sends no upload request', async ({ page }) => {
       await goToEditor(page);
 
       const getUploadCount = trackUploadRequests(page);
