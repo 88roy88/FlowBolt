@@ -358,11 +358,8 @@ test.describe('Editor', () => {
     await expect(tree.getByText('src', { exact: true })).toBeVisible();
   });
 
-  test('opens a protected file read-only and hides rename and delete', async ({ page }) => {
+  test('hides rename and delete for protected files and folders', async ({ page }) => {
     await goToEditor(page);
-    const message = page.getByText("This file is protected by the platform and can't be edited.");
-    await expect(message).toHaveCount(0);
-
     const srcRow = fileTreeRowByName(page, 'src');
     await srcRow.hover();
     await expect(srcRow.getByTitle('Create file')).toHaveCount(1);
@@ -373,7 +370,14 @@ test.describe('Editor', () => {
     const mainRow = fileTreeRowByName(page, 'main.tsx');
     await expect(mainRow.getByTitle('Rename')).toHaveCount(0);
     await expect(mainRow.getByTitle('Delete')).toHaveCount(0);
+  });
 
+  test('does not save anything when you switch to a protected file', async ({ page }) => {
+    await goToEditor(page);
+    const message = page.getByText("This file is protected by the platform and can't be edited.");
+    await expect(message).toHaveCount(0);
+
+    const mainRow = fileTreeRowByName(page, 'main.tsx');
     const getPutCount = trackFileSaveRequests(page);
     await mainRow.click();
     await expect(message).toBeVisible();
