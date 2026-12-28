@@ -28,15 +28,17 @@ export const MOCK_FILE_TREE: FileEntry[] = [
     path: '/src',
     is_directory: true,
     protected: true,
+    read_only: false,
+    create_upload_blocked: false,
     children: [
-      { name: 'App.tsx', path: '/src/App.tsx', is_directory: false },
-      { name: 'types.ts', path: '/src/types.ts', is_directory: false },
-      { name: 'main.tsx', path: '/src/main.tsx', is_directory: false, protected: true, read_only: true },
-      { name: 'index.css', path: '/src/index.css', is_directory: false },
+      { name: 'App.tsx', path: '/src/App.tsx', is_directory: false, protected: false, read_only: false, create_upload_blocked: false },
+      { name: 'types.ts', path: '/src/types.ts', is_directory: false, protected: false, read_only: false, create_upload_blocked: false },
+      { name: 'main.tsx', path: '/src/main.tsx', is_directory: false, protected: true, read_only: true, create_upload_blocked: false },
+      { name: 'index.css', path: '/src/index.css', is_directory: false, protected: false, read_only: false, create_upload_blocked: false },
     ],
   },
-  { name: 'package.json', path: '/package.json', is_directory: false, protected: true },
-  { name: 'index.html', path: '/index.html', is_directory: false, protected: true },
+  { name: 'package.json', path: '/package.json', is_directory: false, protected: true, read_only: false, create_upload_blocked: false },
+  { name: 'index.html', path: '/index.html', is_directory: false, protected: true, read_only: false, create_upload_blocked: false },
 ];
 
 export const MOCK_APP_TSX = `import { Todo } from './types';

@@ -56,12 +56,13 @@ export interface FileEntry {
   path: string;
   is_directory: boolean;
   children?: FileEntry[];
+  // The server sends the three flags below on every entry.
   /** No rename or delete: a protected file, or a folder containing one. */
-  protected?: boolean;
+  protected: boolean;
   /** The content can't be changed either. */
-  read_only?: boolean;
+  read_only: boolean;
   /** Nothing can be created or uploaded in this folder. */
-  create_upload_blocked?: boolean;
+  create_upload_blocked: boolean;
 }
 
 export const ProjectRoles = {

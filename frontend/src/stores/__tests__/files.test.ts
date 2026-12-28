@@ -15,7 +15,7 @@ vi.mock('../session', () => ({
 }));
 
 function file(name: string): FileEntry {
-  return { name, path: `/${name}`, is_directory: false };
+  return { name, path: `/${name}`, is_directory: false, protected: false, read_only: false, create_upload_blocked: false };
 }
 
 function deferred<T>() {
