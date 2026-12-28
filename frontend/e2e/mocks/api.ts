@@ -7,7 +7,6 @@
 import { type Page } from '@playwright/test';
 import {
   MOCK_PROJECT,
-  MOCK_PROJECT_WITH_SLUG,
   MOCK_FILE_TREE,
   MOCK_MODELS,
   MOCK_CLIENT_CONFIG,
