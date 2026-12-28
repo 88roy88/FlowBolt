@@ -250,7 +250,6 @@ def test_tree_marks_protected_entries(workspace: Path) -> None:
     assert flags["/src/App.tsx"] == (False, False)
     assert flags["/package.json"] == (True, False)
     assert flags["/widgets"] == (True, False)
-    # Protected only by a hidden file the tree doesn't list.
     assert flags["/config"] == (True, False)
     assert flags["/stuff"] == (False, False)
     assert blocked == {"/src/api"}

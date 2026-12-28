@@ -35,7 +35,6 @@ export function useEditorPanelSave(
     (value: string | undefined) => {
       if (readOnly) return;
       if (!activeFilePath || value === undefined) return;
-      // While switching files, the editor can report the new file's text to the previous file's handler.
       const shown = editorRef.current?.getModel()?.uri.toString();
       if (shown !== monaco.Uri.parse(toMonacoUri(activeFilePath)).toString()) return;
       // Monaco echoes store-driven setValue() back as a change — that is a refresh, not an edit.
