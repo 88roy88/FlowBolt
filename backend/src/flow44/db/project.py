@@ -48,7 +48,7 @@ def _to_utc_iso(value: datetime) -> str:
     return (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(UTC).isoformat()
 
 
-async def list_all_projects(created_from: datetime | None = None, created_to: datetime | None = None) -> list[Project]:
+async def list_projects(created_from: datetime | None = None, created_to: datetime | None = None) -> list[Project]:
     async with database.async_session() as session:
         query = select(Project).order_by(col(Project.created_at).desc())
         if created_from is not None:
