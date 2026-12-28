@@ -385,6 +385,37 @@ test.describe('Editor', () => {
     await page.waitForTimeout(1200);
     expect(getPutCount()).toBe(0);
   });
+
+  test('hides create and upload in a fully protected folder', async ({ page }) => {
+    await goToEditor(page);
+    const apiRow = fileTreeRowByName(page, 'api');
+    await apiRow.hover();
+    await expect(apiRow.getByTitle('Create file')).toHaveCount(0);
+    await expect(apiRow.getByTitle('Upload files')).toHaveCount(0);
+    await expect(apiRow.getByTitle('Rename')).toHaveCount(0);
+    await expect(apiRow.getByTitle('Delete')).toHaveCount(0);
+  });
+
+  for (const { name, text } of [
+    { name: 'package.json', text: 'e2e' },
+    { name: 'index.html', text: 'DOCTYPE' },
+  ]) {
+    test(`lets users edit ${name} but not rename or delete it`, async ({ page }) => {
+      await goToEditor(page);
+      const row = fileTreeRowByName(page, name);
+      await row.hover();
+      await expect(row.getByTitle('Rename')).toHaveCount(0);
+      await expect(row.getByTitle('Delete')).toHaveCount(0);
+
+      await row.click();
+      const host = page.getByTestId('monaco-editor-host');
+      await expect(host.locator('.view-lines')).toContainText(text);
+      const getPutCount = trackFileSaveRequests(page);
+      await host.locator('.view-line').first().click();
+      await page.keyboard.type(' ');
+      await expect.poll(getPutCount).toBeGreaterThan(0);
+    });
+  }
 });
 
 test.describe('Editor read-only gating', () => {

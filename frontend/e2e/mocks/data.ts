@@ -31,6 +31,17 @@ export const MOCK_FILE_TREE: FileEntry[] = [
     read_only: false,
     create_upload_blocked: false,
     children: [
+      {
+        name: 'api',
+        path: '/src/api',
+        is_directory: true,
+        protected: true,
+        read_only: false,
+        create_upload_blocked: true,
+        children: [
+          { name: 'client.ts', path: '/src/api/client.ts', is_directory: false, protected: true, read_only: true, create_upload_blocked: false },
+        ],
+      },
       { name: 'App.tsx', path: '/src/App.tsx', is_directory: false, protected: false, read_only: false, create_upload_blocked: false },
       { name: 'types.ts', path: '/src/types.ts', is_directory: false, protected: false, read_only: false, create_upload_blocked: false },
       { name: 'main.tsx', path: '/src/main.tsx', is_directory: false, protected: true, read_only: true, create_upload_blocked: false },
@@ -75,6 +86,7 @@ export const MOCK_FILE_CONTENTS: Record<string, string> = {
   'src/types.ts': MOCK_TYPES_TS,
   'src/main.tsx': MOCK_MAIN_TSX,
   'src/index.css': '/* e2e */',
+  'src/api/client.ts': 'export const client = {};\n',
   'package.json': '{"name":"e2e"}',
   'index.html': '<!DOCTYPE html><html><body><div id="root"></div></body></html>',
 };
