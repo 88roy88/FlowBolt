@@ -23,14 +23,14 @@ export default function App() {
           <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-bounce [animation-delay:150ms]" />
           <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-bounce [animation-delay:300ms]" />
         </div>
-        <div className="flex items-center justify-center pt-4">
-          <svg width="48" height="48" viewBox="0 0 24 24" strokeWidth={1} strokeLinejoin="round">
+        <div className="flex items-center justify-center gap-2 pt-4">
+          <svg width="40" height="40" viewBox="0 0 24 24" strokeWidth={1} strokeLinejoin="round">
             <path d="M6.04 6.1H17.96L18.93 8.4H5.07Z" fill="#a9e5ed" stroke="#a9e5ed" />
-            <path d="M4.15 10.6H19.85L20.86 13H3.14Z" fill="#36bbce" stroke="#36bbce" />
+            <path d="M4.15 10.6H19.85L20.86 13H3.14Z" fill="#13bbd1" stroke="#13bbd1" />
             <path d="M2.22 15.2H21.78L22.92 17.9H1.08Z" fill="#197b9c" stroke="#197b9c" />
           </svg>
           <span className="text-3xl font-bold tracking-tight">
-            <span className="text-[#36bbce]">Build</span>
+            <span className="text-[#13bbd1]">Build</span>
             <span className="text-white">App</span>
           </span>
         </div>
