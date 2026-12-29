@@ -7,7 +7,6 @@
 import { type Page } from '@playwright/test';
 import {
   MOCK_PROJECT,
-  MOCK_PROJECT_WITH_SLUG,
   MOCK_FILE_TREE,
   MOCK_MODELS,
   MOCK_CLIENT_CONFIG,
@@ -39,6 +38,9 @@ function cloneTree(entries: FileEntry[]): FileEntry[] {
     name: entry.name,
     path: entry.path,
     is_directory: entry.is_directory,
+    protected: entry.protected,
+    read_only: entry.read_only,
+    create_upload_blocked: entry.create_upload_blocked,
     children: entry.children ? cloneTree(entry.children) : undefined,
   }));
 }
@@ -81,6 +83,9 @@ function ensureDirectory(entries: FileEntry[], dirPath: string): FileEntry[] {
         name: segment,
         path: currentPath,
         is_directory: true,
+        protected: false,
+        read_only: false,
+        create_upload_blocked: false,
         children: [],
       };
       siblings.push(dir);
@@ -222,7 +227,7 @@ export async function setupMockAPI(page: Page, options: MockAPIOptions = {}) {
     const parentPath = getParentPath(fullPath);
     const siblings = ensureDirectory(fileTree, parentPath);
     const name = fullPath.split('/').filter(Boolean).pop() ?? fullPath;
-    siblings.push({ name, path: fullPath, is_directory: false });
+    siblings.push({ name, path: fullPath, is_directory: false, protected: false, read_only: false, create_upload_blocked: false });
     sortTree(fileTree);
 
     const uploadedBytes = req.postDataBuffer()?.byteLength ?? 0;
@@ -250,7 +255,7 @@ export async function setupMockAPI(page: Page, options: MockAPIOptions = {}) {
       const parentPath = getParentPath(fullPath);
       const siblings = ensureDirectory(fileTree, parentPath);
       const name = fullPath.split('/').filter(Boolean).pop() ?? fullPath;
-      siblings.push({ name, path: fullPath, is_directory: false });
+      siblings.push({ name, path: fullPath, is_directory: false, protected: false, read_only: false, create_upload_blocked: false });
       sortTree(fileTree);
       fileContents[toContentKey(fullPath)] = body.content ?? '';
       return route.fulfill({ status: 200, json: { status: 'ok', path: fullPath } });

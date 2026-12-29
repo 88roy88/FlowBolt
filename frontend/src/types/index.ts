@@ -56,6 +56,9 @@ export interface FileEntry {
   path: string;
   is_directory: boolean;
   children?: FileEntry[];
+  protected: boolean;
+  read_only: boolean;
+  create_upload_blocked: boolean;
 }
 
 export const ProjectRoles = {

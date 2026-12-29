@@ -32,6 +32,15 @@ async function submitCreateDialog(page: import('@playwright/test').Page, value: 
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 }
 
+async function createFolderInSrc(page: import('@playwright/test').Page) {
+  const srcRow = fileTreeRowByName(page, 'src');
+  await srcRow.hover();
+  await srcRow.getByTitle('Create file').click();
+  await submitCreateDialog(page, 'widgets/Widget.tsx');
+  await expect(fileTreeContainer(page).getByText('Widget.tsx', { exact: true })).toBeVisible({ timeout: 5_000 });
+  return fileTreeRowByName(page, 'widgets');
+}
+
 async function submitRenameDialog(page: import('@playwright/test').Page, value: string) {
   const input = page.getByPlaceholder('Enter a new name');
   await expect(input).toBeVisible({ timeout: 5_000 });
@@ -267,24 +276,24 @@ test.describe('Editor', () => {
 
   test('can rename a folder from the file tree', async ({ page }) => {
     await goToEditor(page);
-    const srcRow = fileTreeRowByName(page, 'src');
-    await srcRow.hover();
+    const folderRow = await createFolderInSrc(page);
+    await folderRow.hover();
 
     const renameReq = page.waitForRequest(
       (req) => req.method() === 'PATCH' && req.url().includes('/api/files/') && req.url().includes('/file'),
       { timeout: 10_000 }
     );
-    await srcRow.getByTitle('Rename').click();
-    await submitRenameDialog(page, 'src-renamed');
+    await folderRow.getByTitle('Rename').click();
+    await submitRenameDialog(page, 'widgets-renamed');
     const req = await renameReq;
     expect(req.postDataJSON()).toMatchObject({
-      old_path: '/src',
-      new_path: '/src-renamed',
+      old_path: '/src/widgets',
+      new_path: '/src/widgets-renamed',
     });
 
     const tree = fileTreeContainer(page);
-    await expect(tree.getByText('src-renamed', { exact: true })).toBeVisible({ timeout: 5_000 });
-    await expect(tree.getByText('src', { exact: true })).toHaveCount(0);
+    await expect(tree.getByText('widgets-renamed', { exact: true })).toBeVisible({ timeout: 5_000 });
+    await expect(tree.getByText('widgets', { exact: true })).toHaveCount(0);
   });
 
   test('renaming an open file updates its open tab label', async ({ page }) => {
@@ -332,22 +341,84 @@ test.describe('Editor', () => {
 
   test('can delete a folder from the file tree', async ({ page }) => {
     await goToEditor(page);
-    const srcRow = fileTreeRowByName(page, 'src');
-    await srcRow.hover();
+    const folderRow = await createFolderInSrc(page);
+    await folderRow.hover();
 
     const deleteReq = page.waitForRequest(
       (req) => req.method() === 'DELETE' && req.url().includes('/api/files/') && req.url().includes('/file'),
       { timeout: 10_000 }
     );
-    await srcRow.getByTitle('Delete').click();
-    await submitDeleteDialog(page, 'src');
+    await folderRow.getByTitle('Delete').click();
+    await submitDeleteDialog(page, 'widgets');
     const req = await deleteReq;
-    expect(decodeURIComponent(req.url())).toContain('path=/src');
+    expect(decodeURIComponent(req.url())).toContain('path=/src/widgets');
 
     const tree = fileTreeContainer(page);
-    await expect(tree.getByText('src', { exact: true })).toHaveCount(0);
-    await expect(tree.getByText('package.json', { exact: true })).toBeVisible();
+    await expect(tree.getByText('widgets', { exact: true })).toHaveCount(0);
+    await expect(tree.getByText('src', { exact: true })).toBeVisible();
   });
+
+  test('hides rename and delete for protected files and folders', async ({ page }) => {
+    await goToEditor(page);
+    const srcRow = fileTreeRowByName(page, 'src');
+    await srcRow.hover();
+    await expect(srcRow.getByTitle('Create file')).toHaveCount(1);
+    await expect(srcRow.getByTitle('Upload files')).toHaveCount(1);
+    await expect(srcRow.getByTitle('Rename')).toHaveCount(0);
+    await expect(srcRow.getByTitle('Delete')).toHaveCount(0);
+
+    const mainRow = fileTreeRowByName(page, 'main.tsx');
+    await expect(mainRow.getByTitle('Rename')).toHaveCount(0);
+    await expect(mainRow.getByTitle('Delete')).toHaveCount(0);
+  });
+
+  test('does not save anything when you switch to a protected file', async ({ page }) => {
+    await goToEditor(page);
+    const message = page.getByText("This file is protected by the platform and can't be edited.");
+    await expect(message).toHaveCount(0);
+
+    const mainRow = fileTreeRowByName(page, 'main.tsx');
+    const getPutCount = trackFileSaveRequests(page);
+    await mainRow.click();
+    await expect(message).toBeVisible();
+
+    const host = page.getByTestId('monaco-editor-host');
+    await host.click();
+    await page.keyboard.type('PROTECTED');
+    await page.waitForTimeout(1200);
+    expect(getPutCount()).toBe(0);
+  });
+
+  test('hides create and upload in a fully protected folder', async ({ page }) => {
+    await goToEditor(page);
+    const apiRow = fileTreeRowByName(page, 'api');
+    await apiRow.hover();
+    await expect(apiRow.getByTitle('Create file')).toHaveCount(0);
+    await expect(apiRow.getByTitle('Upload files')).toHaveCount(0);
+    await expect(apiRow.getByTitle('Rename')).toHaveCount(0);
+    await expect(apiRow.getByTitle('Delete')).toHaveCount(0);
+  });
+
+  for (const { name, text } of [
+    { name: 'package.json', text: 'e2e' },
+    { name: 'index.html', text: 'DOCTYPE' },
+  ]) {
+    test(`lets users edit ${name} but not rename or delete it`, async ({ page }) => {
+      await goToEditor(page);
+      const row = fileTreeRowByName(page, name);
+      await row.hover();
+      await expect(row.getByTitle('Rename')).toHaveCount(0);
+      await expect(row.getByTitle('Delete')).toHaveCount(0);
+
+      await row.click();
+      const host = page.getByTestId('monaco-editor-host');
+      await expect(host.locator('.view-lines')).toContainText(text);
+      const getPutCount = trackFileSaveRequests(page);
+      await host.locator('.view-line').first().click();
+      await page.keyboard.type(' ');
+      await expect.poll(getPutCount).toBeGreaterThan(0);
+    });
+  }
 });
 
 test.describe('Editor read-only gating', () => {
@@ -398,7 +469,7 @@ test.describe('Editor read-only gating', () => {
       expect(getPutCount()).toBeGreaterThan(0);
     });
 
-    test('keeps upload disabled in read-only mode and sends no upload request', async ({ page }) => {
+    test('keeps upload disabled while the editor is locked and sends no upload request', async ({ page }) => {
       await goToEditor(page);
 
       const getUploadCount = trackUploadRequests(page);

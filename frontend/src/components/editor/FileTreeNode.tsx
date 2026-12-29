@@ -36,6 +36,7 @@ export function FileTreeNode({
   const [expanded, setExpanded] = useState(depth < 2);
   const isActive = activeFilePath === entry.path;
   const createInBasePath = entry.is_directory ? entry.path : parentDirectory(entry.path);
+  const canAdd = !readOnly && !entry.create_upload_blocked;
   const isDropTarget = entry.is_directory && dropTargetPath === entry.path;
 
   if (entry.is_directory) {
@@ -46,7 +47,7 @@ export function FileTreeNode({
           onDragOver={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (readOnly) {
+            if (!canAdd) {
               e.dataTransfer.dropEffect = 'none';
               return;
             }
@@ -59,7 +60,7 @@ export function FileTreeNode({
           onDrop={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (readOnly) return;
+            if (!canAdd) return;
             const files = Array.from(e.dataTransfer.files ?? []);
             onDropTargetChange(null);
             if (files.length === 0) return;
@@ -78,50 +79,58 @@ export function FileTreeNode({
           <span className="truncate flex-1 min-w-0">{entry.name}</span>
           {!readOnly && (
             <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-              <button
-                type="button"
-                className="rounded p-0.5 hover:bg-muted"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCreate(createInBasePath);
-                }}
-                title={t('editor.createFile')}
-              >
-                <Plus size={12} />
-              </button>
-              <button
-                type="button"
-                className="rounded p-0.5 hover:bg-muted"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onUpload(createInBasePath);
-                }}
-                title={t('editor.uploadFiles')}
-              >
-                <Upload size={12} />
-              </button>
-              <button
-                type="button"
-                className="rounded p-0.5 hover:bg-muted"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRename(entry);
-                }}
-                title={t('editor.renameFile')}
-              >
-                <Pencil size={12} />
-              </button>
-              <button
-                type="button"
-                className="rounded p-0.5 hover:bg-muted text-destructive"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete(entry);
-                }}
-                title={t('editor.deleteFile')}
-              >
-                <Trash2 size={12} />
-              </button>
+              {!entry.create_upload_blocked && (
+                <>
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCreate(createInBasePath);
+                    }}
+                    title={t('editor.createFile')}
+                  >
+                    <Plus size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onUpload(createInBasePath);
+                    }}
+                    title={t('editor.uploadFiles')}
+                  >
+                    <Upload size={12} />
+                  </button>
+                </>
+              )}
+              {!entry.protected && (
+                <>
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRename(entry);
+                    }}
+                    title={t('editor.renameFile')}
+                  >
+                    <Pencil size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded p-0.5 hover:bg-muted text-destructive"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(entry);
+                    }}
+                    title={t('editor.deleteFile')}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -154,7 +163,7 @@ export function FileTreeNode({
     >
       {getFileIcon(entry.name)}
       <span className="truncate flex-1 min-w-0">{entry.name}</span>
-      {!readOnly && (
+      {!readOnly && !entry.protected && (
         <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
           <button
             type="button"

@@ -5,6 +5,7 @@ import shutil
 import signal
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
+from pathlib import PurePath
 from typing import IO
 
 from pydantic import BaseModel
@@ -161,3 +162,7 @@ class BaseSandbox(ABC):
         if common != workspace:
             raise PermissionError(f"Path traversal detected: {relative_path}")
         return target
+
+    def relative_path(self, path: str) -> str:
+        workspace = os.path.realpath(self.workspace_dir)
+        return PurePath(os.path.relpath(self._safe_path(path), workspace)).as_posix()
