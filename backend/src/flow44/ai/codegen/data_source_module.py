@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import assert_never
 
-from flow44.ai.codegen.ts_types import _redundant_display_name, generate_ts_interfaces
+from flow44.ai.codegen.ts_types import _redundant_display_name, generate_ts_interfaces, results_type_name
 from flow44.logic.models import DataSourceParamsInfo, DataSourceQuerySchema, ParamDefinition
 
 PACKAGE_UPDATED_HEADER = "// Package updated: "
@@ -48,7 +48,7 @@ def generate_data_source_module(
     package_updated_date: str = "",
 ) -> str:
     """Build the full .ts content for a data source."""
-    results_type = f"{sanitized_name}Results"
+    results_type = results_type_name(sanitized_name)
     types_block = generate_ts_interfaces(sanitized_name, queries=queries).rstrip()
 
     function_name = _function_name(sanitized_name)

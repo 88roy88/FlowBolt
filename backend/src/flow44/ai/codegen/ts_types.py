@@ -34,6 +34,15 @@ def sanitize_to_pascal_case(name: str) -> str:
     return "".join(p[0].upper() + p[1:] if p else "" for p in parts)
 
 
+def results_type_name(sanitized_name: str) -> str:
+    return f"{_type_prefix(sanitized_name)}Results"
+
+
+def _type_prefix(sanitized_name: str) -> str:
+    """Type names can't start with a digit, but sanitized names can (e.g. "2024Sales")."""
+    return f"_{sanitized_name}" if sanitized_name[:1].isdigit() else sanitized_name
+
+
 def generate_ts_interfaces(
     base_name: str,
     *,
@@ -44,7 +53,7 @@ def generate_ts_interfaces(
         base_name = "DataSource"
 
     if not queries:
-        return f"export type {base_name}Results = unknown;\n"
+        return f"export type {results_type_name(base_name)} = unknown;\n"
 
     return _generate_from_schema(queries, base_name)
 
@@ -59,7 +68,7 @@ def _generate_from_schema(queries: list[DataSourceQuerySchema], base_name: str) 
     interfaces: list[str] = []
     results_fields: list[str] = []
     for query in queries:
-        type_name = f"{base_name}{sanitize_to_pascal_case(query.name)}"
+        type_name = f"{_type_prefix(base_name)}{sanitize_to_pascal_case(query.name)}"
         field_lines = [
             f"  {_quote_key(field.name)}: {_FIELD_TYPE_TO_TS[field.type]};"
             + ("" if _redundant_display_name(field.name, field.display_name) else f" // {field.display_name}")
@@ -70,7 +79,7 @@ def _generate_from_schema(queries: list[DataSourceQuerySchema], base_name: str) 
         interfaces.append(f"{prefix}export interface {type_name} {{\n{body}\n}}\n")
         results_fields.append(f"  {_quote_key(query.display_name)}: {type_name}[];")
     results_body = "\n".join(results_fields)
-    interfaces.append(f"export interface {base_name}Results {{\n{results_body}\n}}\n")
+    interfaces.append(f"export interface {results_type_name(base_name)} {{\n{results_body}\n}}\n")
     return "\n".join(interfaces)
 
 

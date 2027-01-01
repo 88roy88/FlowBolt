@@ -174,6 +174,22 @@ class TestPromptRendering:
         assert "dataSourceAnalytics" in result
         assert "pre-generated" in result.lower()
 
+    def test_prompts_name_the_generated_results_type(self) -> None:
+        contexts = [DataSourceContext(data_source_id="1", data_source_name="2024 Sales", sanitized_name="2024Sales")]
+        rendered = [
+            render_architecture(data_source_contexts=contexts),
+            render_codegen(
+                task_title="",
+                task_description="",
+                task_files=[],
+                architecture={},
+                ux_design={},
+                data_source_contexts=contexts,
+            ),
+        ]
+        for prompt in rendered:
+            assert "Promise<_2024SalesResults>" in prompt
+
     def test_jsx_files_must_be_named_tsx(self) -> None:
         rendered = [
             render_architecture(),
