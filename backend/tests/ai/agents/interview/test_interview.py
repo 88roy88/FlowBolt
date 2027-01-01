@@ -9,6 +9,7 @@ import pytest
 from flow44.ai.agents.interview import agent as interview_agent_module
 from flow44.ai.agents.interview.agent import InterviewAgent
 from flow44.ai.agents.interview.models import InterviewAnswer, InterviewOption, InterviewQuestion, InterviewSession
+from flow44.ai.core.messages import TextContent
 from flow44.db.chat import ChatRole
 from flow44.db.project_data_source import DataSourceContext
 
@@ -98,6 +99,19 @@ class TestAsk:
         assert "date, revenue" in prompt
         assert session.data_source_ids == ["sales"]
         assert session.data_source_contexts == [context]
+
+    async def test_attachments_reach_the_interviewer_and_the_session(
+        self, agent: InterviewAgent, deps: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        block = TextContent(text="the brief")
+        load = AsyncMock(return_value=[block])
+        monkeypatch.setattr("flow44.ai.agents._base.load_attachment_blocks", load)
+
+        session = await agent.ask("build this", attachment_ids=["a"])
+
+        load.assert_awaited_once_with("proj-1", ["a"], None)
+        assert deps.chat.await_args.args[0][0].content == [block, TextContent(text="build this")]
+        assert session.attachment_ids == ["a"]
 
     @pytest.mark.parametrize("failing", ["fetch", "chat"])
     async def test_failure_propagates_without_pausing(
