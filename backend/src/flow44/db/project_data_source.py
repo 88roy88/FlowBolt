@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import JSON, Column, ForeignKey, String, UniqueConstraint
 from sqlmodel import Field, SQLModel, col, select
 
-from flow44.ai.codegen.ts_types import results_type_name
+from flow44.ai.codegen.data_source_module import results_type_name
 from flow44.db import database
 
 
