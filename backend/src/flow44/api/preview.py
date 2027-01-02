@@ -20,7 +20,6 @@ _proxy_client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
 
 _TOOLBAR_FILE = Path(__file__).resolve().parent.parent / "static" / "preview_toolbar.js"
 _TOOLBAR_TAG = b'<script src="/api/preview/preview_toolbar.js" defer></script>'
-# Only reports data source runs, without the element picker and its prompts.
 _READONLY_TOOLBAR_TAG = b'<script src="/api/preview/preview_toolbar.js" data-readonly defer></script>'
 
 
