@@ -20,15 +20,17 @@ _proxy_client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
 
 _TOOLBAR_FILE = Path(__file__).resolve().parent.parent / "static" / "preview_toolbar.js"
 _TOOLBAR_TAG = b'<script src="/api/preview/preview_toolbar.js" defer></script>'
+_READONLY_TOOLBAR_TAG = b'<script src="/api/preview/preview_toolbar.js" data-readonly defer></script>'
 
 
-def _inject_toolbar(html: bytes) -> bytes:
+def _inject_toolbar(html: bytes, *, can_write: bool) -> bytes:
+    tag = _TOOLBAR_TAG if can_write else _READONLY_TOOLBAR_TAG
     lower = html.lower()
     for marker in (b"</head>", b"</body>"):
         idx = lower.rfind(marker)
         if idx != -1:
-            return html[:idx] + _TOOLBAR_TAG + html[idx:]
-    return html + _TOOLBAR_TAG
+            return html[:idx] + tag + html[idx:]
+    return html + tag
 
 
 def _loading_page(title: str, message: str, detail: str, reload_ms: int) -> str:
@@ -131,12 +133,8 @@ async def proxy_to_sandbox(
         await record_page_view(project, PageViewSource.preview)
 
     content = resp.content
-    if (
-        content
-        and resp.headers.get("content-type", "").startswith("text/html")
-        and has_permission(permissions, Permission.write)
-    ):
-        content = _inject_toolbar(content)
+    if content and resp.headers.get("content-type", "").startswith("text/html"):
+        content = _inject_toolbar(content, can_write=has_permission(permissions, Permission.write))
 
     return Response(
         content=content,
