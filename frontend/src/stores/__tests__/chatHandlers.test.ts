@@ -179,6 +179,7 @@ describe('createSendMessageHandler — build flow', () => {
     handler(msg({ type: 'plan_overview', overview: MOCK_PLAN_OVERVIEW }));
     expect(store.state().planOverview).toEqual(MOCK_PLAN_OVERVIEW);
     expect(store.state().isStreaming).toBe(false);
+    expect(store.state().agentAlive).toBe(false);
 
     // 5. Plan accepted
     handler(msg({ type: 'plan_accepted', overview: MOCK_PLAN_OVERVIEW }));
@@ -324,6 +325,7 @@ describe('createSendMessageHandler — interview flow', () => {
       agentPhase: 'awaiting_interview',
       interviewQuestions: QUESTIONS,
       isStreaming: false,
+      agentAlive: false,
     });
     expect(notifyAgentNeedsAttention).toHaveBeenCalledTimes(notified);
   });
