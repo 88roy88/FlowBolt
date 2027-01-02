@@ -154,6 +154,25 @@ export interface PlatformGroup {
   created_at: string;
 }
 
+export type FlagTargetType = 'everyone' | 'admins' | 'user' | 'group';
+
+export interface FlagTarget {
+  target_type: FlagTargetType;
+  target_id: string;
+  display_name: string;
+  email: string;
+  added_by: string;
+  created_at: string;
+}
+
+export interface FeatureFlag {
+  key: string;
+  description: string;
+  enabled_for_all: boolean;
+  enabled_for_admins: boolean;
+  targets: FlagTarget[];
+}
+
 export interface UserStatus {
   user_id: string;
   is_admin: boolean;
@@ -167,6 +186,33 @@ export interface AIModel {
   name: string;
   provider: string;
   supports_vision?: boolean;
+}
+
+export interface ProjectDataSource {
+  data_source_id: string;
+  name: string;
+  module_path: string;
+  package_updated_date: string | null;
+  params: ParamLabel[];
+}
+
+export interface ParamLabel {
+  cube_id: string;
+  name: string;
+  label: string;
+  type: string;
+  required: boolean;
+  description: string | null;
+}
+
+export interface DataSourceUpdate {
+  data_source_id: string;
+  updated_date: string;
+}
+
+export interface DataSourceUsage {
+  file: string;
+  line: number;
 }
 
 export interface DataSourceSearchResult {
@@ -268,11 +314,12 @@ export interface FileDiff {
   path: string;
   diff: string;
   is_new?: boolean;
+  is_deleted?: boolean;
 }
 
 export interface FollowUpStep {
   id: string;
-  tool: 'grep' | 'glob' | 'read_file' | 'write_file' | 'edit_file';
+  tool: 'grep' | 'glob' | 'read_file' | 'write_file' | 'edit_file' | 'delete_file';
   args: Record<string, string>;
   status: 'running' | 'completed' | 'failed';
   resultPreview?: string;

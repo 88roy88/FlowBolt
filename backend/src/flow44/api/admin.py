@@ -3,11 +3,12 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import IntegrityError
 
 from flow44.api.deps import UserDep, is_admin
 from flow44.config import settings
+from flow44.db.feature_flag import FlagTargetType
 from flow44.db.page_view import ProjectViewCount, list_page_view_counts
 from flow44.db.platform_user import (
     add_platform_user,
@@ -21,11 +22,12 @@ from flow44.db.platform_user_group import (
 )
 from flow44.db.project import Project, list_published_projects
 from flow44.sandbox.base import workspace_path
+from flow44.services import feature_flag_service as flags
+from flow44.services.maintenance.platform_update import run_as_platform_update
+from flow44.services.maintenance.pnpm_migration import configure_project_npmrc, reinstall_dependencies
 from flow44.services.maintenance.runner import ProjectMaintenanceResult, run_over_projects
 from flow44.services.maintenance.sandbox_file_permissions import fix_file_permissions
 from flow44.services.maintenance.template_sync import sync_protected_template_files
-from flow44.services.versioning import service as versioning
-from flow44.services.versioning.git import Git
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -172,6 +174,64 @@ async def revoke_group(user_id: AdminDep, group_id: str) -> None:
         raise HTTPException(status_code=404, detail="Group not found")
 
 
+class FlagTargetResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    target_type: FlagTargetType
+    target_id: str
+    display_name: str
+    email: str
+    added_by: str
+    created_at: datetime | None
+
+
+class FeatureFlagResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    description: str
+    enabled_for_all: bool
+    enabled_for_admins: bool
+    targets: list[FlagTargetResponse]
+
+
+class AddFlagTargetRequest(BaseModel):
+    target_type: FlagTargetType
+    target_id: str = ""
+    display_name: str = ""
+    email: str = ""
+
+
+@router.get("/flags")
+async def list_flags(user_id: AdminDep) -> list[FeatureFlagResponse]:
+    return [FeatureFlagResponse.model_validate(flag) for flag in await flags.list_flags()]
+
+
+@router.post("/flags/{key}/targets", status_code=201)
+async def add_target(user_id: AdminDep, key: str, body: AddFlagTargetRequest) -> FlagTargetResponse:
+    try:
+        target = await flags.add_target(
+            key, body.target_type, body.target_id, user_id, display_name=body.display_name, email=body.email
+        )
+    except flags.UnknownFlagError as exc:
+        raise HTTPException(status_code=404, detail="Unknown feature flag") from exc
+    except flags.InvalidTargetError as exc:
+        raise HTTPException(status_code=422, detail="A user or group target needs an id") from exc
+    except flags.TargetAlreadyAddedError as exc:
+        raise HTTPException(status_code=409, detail="Already on this flag") from exc
+    return FlagTargetResponse.model_validate(target)
+
+
+@router.delete("/flags/{key}/targets/{target_type}/{target_id:path}", status_code=204)
+async def remove_target(user_id: AdminDep, key: str, target_type: FlagTargetType, target_id: str) -> None:
+    try:
+        await flags.remove_target(key, target_type, target_id)
+    except flags.UnknownFlagError as exc:
+        raise HTTPException(status_code=404, detail="Unknown feature flag") from exc
+    except (flags.TargetNotFoundError, flags.InvalidTargetError) as exc:
+        raise HTTPException(status_code=404, detail="Target not found") from exc
+
+
 @router.post("/maintenance/fix-file-permissions", tags=["maintenance"])
 async def fix_workspace_file_permissions(user_id: AdminDep) -> list[ProjectMaintenanceResult]:
     """Make all workspace files world-writable. (new files will be world-writable already after os.umask(0))"""
@@ -188,14 +248,28 @@ async def sync_protected_files(user_id: AdminDep) -> list[ProjectMaintenanceResu
     """Overwrite each project's template files with the up-to-date template if they differ."""
 
     async def sync_files(project: Project) -> str:
-        git = Git(project.id)
-        has_repo = await git.is_repo()
-        if has_repo and (git.is_detached() or await git.is_dirty()):
-            return "skipped: previewing or unsaved edits"
         workspace_dir = workspace_path(project.id)
-        summary = await asyncio.to_thread(sync_protected_template_files, workspace_dir, settings.TEMPLATE_DIR)
-        if has_repo:
-            await versioning.save_version(project.id, message=versioning.PLATFORM_UPDATE_MESSAGE, author="system")
-        return summary
+        return await run_as_platform_update(
+            project.id,
+            lambda: asyncio.to_thread(sync_protected_template_files, workspace_dir, settings.TEMPLATE_DIR),
+        )
 
     return await run_over_projects(sync_files)
+
+
+@router.post("/maintenance/configure-npmrc", tags=["maintenance"])
+async def configure_projects_npmrc(user_id: AdminDep) -> list[ProjectMaintenanceResult]:
+    """Rewrite each project's .npmrc from the current npm/pnpm settings."""
+    return await run_over_projects(
+        lambda project: run_as_platform_update(project.id, lambda: configure_project_npmrc(project.id))
+    )
+
+
+@router.post("/maintenance/reinstall-dependencies", tags=["maintenance"])
+async def reinstall_project_dependencies(user_id: AdminDep) -> list[ProjectMaintenanceResult]:
+    """Refresh .npmrc, delete node_modules and reinstall so dependencies are hard-linked from the shared pnpm store."""
+
+    async def reinstall(project: Project) -> str:
+        return await run_as_platform_update(project.id, lambda: reinstall_dependencies(project.id))
+
+    return await run_over_projects(reinstall)

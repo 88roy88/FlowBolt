@@ -12,7 +12,6 @@ from flow44.ai.agents.interview.models import (
     InterviewSession,
 )
 from flow44.ai.agents.interview.prompts import render_interview
-from flow44.ai.core.messages import Message
 from flow44.ai.core.opik_utils import add_trace_tags, record_span_error
 from flow44.ai.core.provider import complete_chat
 from flow44.ai.helpers import parse_json_response
@@ -74,7 +73,7 @@ class InterviewAgent(BaseAgent):
                 ids, content, self._data_source_authorization, self.model, self._llm_metadata, self.emit
             )
         await self.emit({"type": "phase", "phase": "interviewing"})
-        questions = await self._generate_questions(content, contexts)
+        questions = await self._generate_questions(content, contexts, attachment_ids or [])
         outcome = _outcome(questions)
         log_bi_event("interview_generated", outcome=outcome, question_count=len(questions or []))
         add_trace_tags([f"interview:{outcome}"])
@@ -121,10 +120,10 @@ class InterviewAgent(BaseAgent):
 
     @track(name="generate-interview")  # type: ignore[untyped-decorator]
     async def _generate_questions(
-        self, content: str, data_source_contexts: list[DataSourceContext]
+        self, content: str, data_source_contexts: list[DataSourceContext], attachment_ids: list[str]
     ) -> list[InterviewQuestion] | None:
         raw = await complete_chat(
-            [Message.user(content)],
+            [await self._user_message(content, attachment_ids)],
             render_interview(data_source_contexts=data_source_contexts or None),
             model=self.model,
             metadata=self._llm_metadata("generate_interview"),

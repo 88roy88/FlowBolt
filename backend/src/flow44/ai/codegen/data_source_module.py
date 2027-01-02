@@ -14,6 +14,8 @@ from typing import assert_never
 from flow44.ai.codegen.ts_types import _redundant_display_name, generate_ts_interfaces
 from flow44.logic.models import DataSourceParamsInfo, DataSourceQuerySchema, ParamDefinition
 
+PACKAGE_UPDATED_HEADER = "// Package updated: "
+
 _TYPE_DEFS: dict[str, str] = {
     "geographic": "type WKT = string;",
 }
@@ -43,6 +45,7 @@ def generate_data_source_module(
     sanitized_name: str,
     params_info: DataSourceParamsInfo,
     queries: list[DataSourceQuerySchema] | None = None,
+    package_updated_date: str = "",
 ) -> str:
     """Build the full .ts content for a data source."""
     results_type = f"{sanitized_name}Results"
@@ -65,7 +68,9 @@ def generate_data_source_module(
         parts.append(type_defs)
     parts.append(types_block)
     parts.append(f"{signature} {{\n{body}}}")
-    return "\n\n".join(parts) + "\n"
+    date = " ".join(package_updated_date.split())  # Sanitize string
+    header = f"{PACKAGE_UPDATED_HEADER}{date}\n" if date else ""
+    return header + "\n\n".join(parts) + "\n"
 
 
 def _function_name(sanitized_name: str) -> str:
@@ -137,15 +142,25 @@ def _build_signature(
 
 def _quick_param_comment(p: ParamDefinition) -> str:
     info = p.quick_info
-    display_name = (info and info.display_name) or p.display_name
+    label = _parameter_label(p)
     description = (info and info.description) or p.description
     parts: list[str] = []
-    if display_name and not _redundant_display_name(p.name, display_name):
-        parts.append(display_name)
+    if label:
+        parts.append(label)
     if description:
         parts.append(description)
     text = " ".join(" — ".join(parts).split())
     return f" // {text}" if text else ""
+
+
+def _parameter_label(p: ParamDefinition) -> str:
+    display_name = (p.quick_info and p.quick_info.display_name) or p.display_name
+    parts: list[str] = []
+    if display_name and not _redundant_display_name(p.name, display_name):
+        parts.append(display_name)
+    if p.query_display_name:
+        parts.append(f"({p.query_display_name})")
+    return " ".join(parts)
 
 
 def _build_body(

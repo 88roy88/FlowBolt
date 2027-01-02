@@ -106,6 +106,8 @@ class FlapiSettings(BuildAppSettings):
     FLAPI_BASE_URL: str = "http://localhost:6001"
     FLAPI_VERIFY_SSL: bool = True
     FLAPI_CLIENT_TIMEOUT_SEC: int = 25 * 60 + 10  # Flapi's default run timeout is 25 minutes
+    DATA_SOURCE_PACKAGE_URL: str | None = None
+    DATA_SOURCE_TRACE_URL: str | None = None
 
 
 class DirectorySettings(BuildAppSettings):
@@ -156,6 +158,7 @@ class OpikSettings(BuildAppSettings):
     OPIK_WORKSPACE: str | None = None
     OPIK_PROJECT_NAME: str = "flow44"
     OPIK_URL_OVERRIDE: str | None = None
+    OPIK_ENVIRONMENT: str | None = None
 
     def model_post_init(self, __context: Any) -> None:
         """Propagate Opik credentials to os.environ so the SDK can read them."""
@@ -166,6 +169,8 @@ class OpikSettings(BuildAppSettings):
             os.environ["OPIK_PROJECT_NAME"] = self.OPIK_PROJECT_NAME
             if self.OPIK_URL_OVERRIDE:
                 os.environ["OPIK_URL_OVERRIDE"] = self.OPIK_URL_OVERRIDE
+            if self.OPIK_ENVIRONMENT:
+                os.environ["OPIK_ENVIRONMENT"] = self.OPIK_ENVIRONMENT
 
 
 class Settings(

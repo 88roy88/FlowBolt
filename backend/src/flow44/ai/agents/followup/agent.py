@@ -19,7 +19,8 @@ from flow44.ai.file_safety import FileSafetyError, normalized_path_or_reject
 from flow44.config import settings
 from flow44.db.chat import ChatMessage, ChatRole, get_messages
 from flow44.db.project import get_project
-from flow44.db.project_data_source import DataSourceContext, get_project_data_sources, update_project_data_sources
+from flow44.db.project_data_source import DataSourceContext, update_project_data_sources
+from flow44.logic.project_data_sources import list_active_data_sources
 from flow44.sandbox.main import PnpmSandbox
 from flow44.services.logging import log_bi_event
 from flow44.services.logging.helpers import bi_logger
@@ -67,7 +68,7 @@ class FollowUpAgent(ChatAgent):
         self._data_source_authorization = data_source_authorization
         self._executor = self._build_tool_executor()
 
-    def _build_tool_executor(self) -> ToolExecutor:  # noqa: C901
+    def _build_tool_executor(self) -> ToolExecutor:  # noqa: C901, PLR0915
         sandbox = self.sandbox
 
         # Inline tool implementations - thin wrappers around sandbox
@@ -165,7 +166,22 @@ class FollowUpAgent(ChatAgent):
                 )
             return f"OK — edited {path}"
 
-        return ToolExecutor([grep, glob, read_file, write_file, edit_file])
+        @tool
+        async def delete_file(path: str) -> str:
+            """Delete a single file that is no longer needed. Directories cannot be deleted."""
+            try:
+                path = normalized_path_or_reject(path)
+            except FileSafetyError as exc:
+                return _format_file_safety_error(exc)
+            try:
+                await self._delete_file_and_record_diff(self._diffs, path)
+            except FileNotFoundError:
+                return f"Error: File not found: {path}"
+            except (IsADirectoryError, PermissionError, UnicodeDecodeError):
+                return f"Error: {path} is not a deletable source file. Only single text files can be deleted."
+            return f"OK — deleted {path}"
+
+        return ToolExecutor([grep, glob, read_file, write_file, edit_file, delete_file])
 
     @track(name="followup-agent-run")  # type: ignore[untyped-decorator]
     async def run(self, content: str, data_source_ids: list[str] | None = None) -> None:
@@ -175,18 +191,20 @@ class FollowUpAgent(ChatAgent):
         existing_data_source_contexts: list[DataSourceContext] = []
 
         if data_source_ids:
-            stored_contexts = await get_project_data_sources(self.project_id)
-            stored_ids = {ds.data_source_id for ds in stored_contexts}
+            stored_contexts = await list_active_data_sources(self.project_id, self.sandbox)
+            stored_by_id = {ds.data_source_id: ds for ds in stored_contexts}
             await self.emit({"type": "phase", "phase": "fetching_data_sources"})
             try:
                 updated_contexts: list[DataSourceContext] = list(
-                    await asyncio.gather(*[self._fetch_analyze_and_write(sid, content) for sid in data_source_ids])
+                    await asyncio.gather(
+                        *[self._fetch_analyze_and_write(sid, content, stored_by_id.get(sid)) for sid in data_source_ids]
+                    )
                 )
             except Exception:
                 await self.emit({"type": "error", "message": "Failed to fetch required data source data."})
                 raise
-            new_data_source_contexts = [ctx for ctx in updated_contexts if ctx.data_source_id not in stored_ids]
-            existing_data_source_contexts = [ctx for ctx in updated_contexts if ctx.data_source_id in stored_ids]
+            new_data_source_contexts = [ctx for ctx in updated_contexts if ctx.data_source_id not in stored_by_id]
+            existing_data_source_contexts = [ctx for ctx in updated_contexts if ctx.data_source_id in stored_by_id]
             if updated_contexts:
                 await self._persist_data_sources(updated_contexts, stored_contexts)
                 bi_logger.data_sources_added(new_data_source_contexts)
@@ -249,14 +267,19 @@ class FollowUpAgent(ChatAgent):
         await self.emit({"type": "phase", "phase": "complete"})
         await self.emit({"type": "action_complete"})
 
-    async def _fetch_analyze_and_write(self, sid: str, user_content: str) -> DataSourceContext:
-        ctx = await fetch_and_analyze_data_source(
+    async def _fetch_analyze_and_write(
+        self, sid: str, user_content: str, stored: DataSourceContext | None
+    ) -> DataSourceContext:
+        ctx: DataSourceContext = await fetch_and_analyze_data_source(
             sid,
             user_content,
             self._data_source_authorization,
             self.model,
             self._llm_metadata,
         )
+        if stored is not None:
+            # The app imports the module by this name, so it stays even if the package was renamed.
+            ctx.sanitized_name = stored.sanitized_name
         await self._write_data_source_module(ctx)
         return ctx
 
