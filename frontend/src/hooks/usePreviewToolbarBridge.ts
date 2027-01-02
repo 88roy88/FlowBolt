@@ -8,7 +8,7 @@ import { parseSelectedElement } from '../utils/selectedElement';
 import { handleDataSourceMessage, useDataSourceActivityStore } from '../stores/dataSourceActivity';
 
 /** Matches backend `static/preview_toolbar.js`. */
-const TOOLBAR_SOURCE = 'buildapp-toolbar';
+export const TOOLBAR_SOURCE = 'buildapp-toolbar';
 const BUILDER_SOURCE = 'buildapp-builder';
 
 export function usePreviewToolbarBridge() {
