@@ -68,7 +68,6 @@ const _treeRefresh = throttle(() => void useFilesStore.getState().loadFileTree()
 
 function refreshFileTreeAfterAgentWrite() {
   if (_replaying) return;
-  useFilesStore.setState((s) => ({ saveVersion: s.saveVersion + 1 }));
   _treeRefresh();
 }
 
@@ -238,6 +237,7 @@ export function createSendMessageHandler(
       case 'plan_overview':
         set({
           ...getTransientReset(),
+          agentAlive: false,
           planOverview: msg.overview,
           agentPhase: AGENT_PHASE.awaiting_approval,
         });
@@ -249,6 +249,7 @@ export function createSendMessageHandler(
       case 'interview_questions':
         set({
           ...getTransientReset(),
+          agentAlive: false,
           interviewQuestions: msg.questions,
           agentPhase: AGENT_PHASE.awaiting_interview,
         });
