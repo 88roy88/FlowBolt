@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Awaitable, Callable
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -30,24 +32,50 @@ class WorkPlan(BaseModel):
     ux_design: UXDesign
     tasks: list[Task]
 
-    def execution_layers(self) -> list[list[Task]]:
-        """Return tasks grouped by dependency layers for parallel execution."""
-        completed_ids: set[str] = set()
-        remaining = list(self.tasks)
-        layers: list[list[Task]] = []
+    def critical_path_length(self) -> int:
+        """Number of tasks in the longest dependency chain."""
+        by_id = {t.id: t for t in self.tasks}
+        depth: dict[str, int] = {}
+        in_progress: set[str] = set()
 
-        while remaining:
-            # Find tasks whose dependencies are all completed
-            layer = [t for t in remaining if all(dep in completed_ids for dep in t.depends_on)]
-            if not layer:
-                # Circular dependency or error - just add all remaining
-                layers.append(remaining)
-                break
-            layers.append(layer)
-            completed_ids.update(t.id for t in layer)
-            remaining = [t for t in remaining if t.id not in completed_ids]
+        def chain_ending_at(task_id: str) -> int:
+            if task_id in depth:
+                return depth[task_id]
+            in_progress.add(task_id)
+            longest_dependency = max(
+                (chain_ending_at(dep) for dep in by_id[task_id].depends_on if dep in by_id and dep not in in_progress),
+                default=0,
+            )
+            in_progress.discard(task_id)
+            depth[task_id] = longest_dependency + 1
+            return depth[task_id]
 
-        return layers
+        return max((chain_ending_at(task_id) for task_id in by_id), default=0)
+
+
+async def run_tasks_by_dependencies(tasks: list[Task], run: Callable[[Task], Awaitable[None]]) -> None:
+    pending = {task.id: task for task in tasks}
+    finished_ids: set[str] = set()
+    running: dict[asyncio.Task[None], Task] = {}
+
+    try:
+        while pending or running:
+            ready = [t for t in pending.values() if all(dep in finished_ids for dep in t.depends_on)]
+            if not ready and not running:
+                ready = list(pending.values())
+            for task in ready:
+                del pending[task.id]
+                running[asyncio.ensure_future(run(task))] = task
+
+            done, _ = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+            for future in done:
+                finished_ids.add(running.pop(future).id)
+                future.result()
+    finally:
+        for future in running:
+            future.cancel()
+        if running:
+            await asyncio.gather(*running, return_exceptions=True)
 
 
 class ProjectSummary(BaseModel):

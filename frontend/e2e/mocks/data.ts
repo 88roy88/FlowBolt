@@ -89,6 +89,8 @@ export const MOCK_CLIENT_CONFIG = {
     ],
     publish_reasons: ['To prototype an idea', 'Other'],
   },
+  data_source_package_url: null,
+  data_source_trace_url: null,
 };
 
 export const MOCK_MODELS = [{ id: 'mock/test-model', name: 'Test Model' }];

@@ -10,6 +10,7 @@ import { Button } from '../ui/button';
 import { credentialsStore } from '../../auth';
 import { useDebouncedCallback } from '../../hooks/useDebounce';
 import { logger } from '../../services/logger';
+import { useDataSourceActivityStore } from '../../stores/dataSourceActivity';
 import { useFeatureFlagState } from '../../hooks/useClientConfig';
 
 const PREVIEW_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-downloads';
@@ -42,6 +43,8 @@ export function Preview() {
     credentialsStore.ensureCookie();
     setPreviewUrl(`/api/preview/${projectId}/proxy/`);
   }, [projectId]);
+
+  useEffect(() => () => useDataSourceActivityStore.getState().clearRunning(), []);
 
   const clearConsole = useConsoleStore((s) => s.clear);
 

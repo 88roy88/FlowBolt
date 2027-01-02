@@ -16,6 +16,8 @@ class ClientConfig(BaseModel):
     app_description_max_chars: int
     publish_form: PublishFormConfig
     features: list[str]
+    data_source_package_url: str | None
+    data_source_trace_url: str | None
 
 
 @router.get("")
@@ -25,4 +27,6 @@ async def client_config(user_id: UserDep) -> ClientConfig:
         app_description_max_chars=settings.APP_DESCRIPTION_MAX_CHARS,
         publish_form=get_publish_form_config(),
         features=sorted(await get_enabled_flags(user_id)),
+        data_source_package_url=settings.DATA_SOURCE_PACKAGE_URL,
+        data_source_trace_url=settings.DATA_SOURCE_TRACE_URL,
     )
