@@ -91,6 +91,7 @@ class ExecuteAgent(BaseAgent):
             trace_id=self._trace_id,
             root_span_id=current_span.id if current_span else None,
             llm_metadata_fn=self._llm_metadata,
+            codegen_message=await self._user_message("Generate the code.", self._build_state.attachment_ids),
         )
 
         final_state = await self._flow.run(exec_state, start="build_plan")
@@ -384,7 +385,7 @@ class ExecuteAgent(BaseAgent):
             generated: list[tuple[str, str]] = []
             parser = ActionParser(on_file_action=lambda p, c: generated.append((p, c)))
             async for chunk in stream_chat(
-                [Message.user("Generate the code.")],
+                [state.codegen_message],
                 prompt,
                 model=state.model,
                 metadata=state.llm_metadata_fn(f"execute_task_{task.id}", parent_span_id=span.id),
