@@ -120,7 +120,8 @@ class TestPromptRendering:
         )
         assert "Create Header" in result
         assert "src/Header.tsx" in result
-        assert "flowArtifact" in result
+        assert "`write_file` tool" in result
+        assert "flowArtifact" not in result
         assert result.count("## File Safety Rules") == 1
         file_safety = protected_file_rules()
         for section in file_safety.values():

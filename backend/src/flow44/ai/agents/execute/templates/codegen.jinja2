@@ -103,16 +103,9 @@ When implementing components that use data source data:
 
 ## Output Format
 
-Respond using the flowArtifact XML format. Write COMPLETE file contents — no
-placeholders or ellipses.
-
-```xml
-<flowArtifact id="task-output" title="{{ task_title }}">
-  <flowAction type="file" filePath="path/relative/to/project/root">
-    Full file content here
-  </flowAction>
-</flowArtifact>
-```
+Write each file listed above by calling the `write_file` tool, once per file, with its path and its
+COMPLETE content — no placeholders or ellipses. Write all of the files in this one response, and do not
+put code in your text reply.
 
 ## General Rules
 
@@ -123,7 +116,6 @@ placeholders or ellipses.
 5. Only output the files listed above — do not create extra files.
 6. **CRITICAL**: Only React, TypeScript, and Tailwind CSS are available. Do NOT use or import other npm packages (no axios, lodash, zustand, date-fns, clsx, etc.). All functionality must be implemented using built-in browser APIs and the pre-installed packages only.
 7. Import from already-completed files using their exact export names.
-8. Do NOT include shell actions — only file actions.
-9. Any file containing JSX must use the `.tsx` extension; `.ts` is for pure TypeScript only. If a file listed above has a `.ts` extension, its contents must contain no JSX.
+8. Any file containing JSX must use the `.tsx` extension; `.ts` is for pure TypeScript only. If a file listed above has a `.ts` extension, its contents must contain no JSX.
 
 {% include "_file_safety_rules.jinja2" %}
