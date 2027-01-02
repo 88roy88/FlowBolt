@@ -5,7 +5,7 @@ import { Terminal } from '../terminal/Terminal';
 import { ServerLog } from '../terminal/ServerLog';
 import { Console } from '../terminal/Console';
 import { DataSourcesPanel } from '../dataSources/DataSourcesPanel';
-import { FlowLogo } from '../ui/flow-logo';
+import { FlowIcon } from '../ui/flow-logo';
 import { Resizer } from './Resizer';
 import { useSessionStore } from '../../stores/session';
 import { WRITE_ROLES } from '../../types';
@@ -51,7 +51,7 @@ export function BottomDrawer() {
 
   // Nudged down: centred on the line box, the triangle looks high next to mostly lowercase text.
   const tabIcon = (tab: BottomTab, size: number) =>
-    tab === 'dataSources' && <FlowLogo size={size} className="relative top-px" />;
+    tab === 'dataSources' && <FlowIcon size={size} className="relative top-px" />;
 
   const adminBadge = (tab: BottomTab, size: number, className?: string) =>
     tab === 'terminal' && terminalAdminOnly && (
