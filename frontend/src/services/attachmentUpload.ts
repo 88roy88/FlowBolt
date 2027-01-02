@@ -6,11 +6,13 @@ export interface PendingAttachment {
   localId: string;
   name: string;
   kind: AttachmentKind;
+  isDocument: boolean;
   previewUrl: string | null;
   status: 'uploading' | 'ready' | 'failed';
   progress: number;
   upload?: ChatAttachment;
   truncatedAt?: number;
+  noText?: boolean;
 }
 
 export class AttachmentTooLarge extends Error {
@@ -32,9 +34,6 @@ export async function uploadPendingAttachment(
   update: (patch: Partial<PendingAttachment>) => void,
 ): Promise<void> {
   try {
-    if (pending.kind === 'text' && (await file.text()).length > config.max_attachment_text_chars) {
-      update({ truncatedAt: config.max_attachment_text_chars });
-    }
     const limit = pending.kind === 'image' ? config.upload_max_image_bytes : config.upload_max_attachment_bytes;
     if (file.size > limit) {
       throw new AttachmentTooLarge(file.name, limit);
@@ -43,7 +42,13 @@ export async function uploadPendingAttachment(
       name: file.name,
       onProgress: (progress) => update({ progress }),
     });
-    update({ status: 'ready', progress: 1, upload });
+    update({
+      status: 'ready',
+      progress: 1,
+      upload,
+      ...(upload.text_truncated ? { truncatedAt: config.max_attachment_text_chars } : {}),
+      noText: upload.no_text === true,
+    });
   } catch (err) {
     update({ status: 'failed' });
     throw err;

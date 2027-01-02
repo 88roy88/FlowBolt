@@ -8,10 +8,15 @@ function AttachmentChip({ attachment }: { attachment: PendingAttachment }) {
   const removeAttachment = useChatStore((s) => s.removeAttachment);
   const failed = attachment.status === 'failed';
   const uploading = attachment.status === 'uploading';
-  const truncated = !failed && attachment.truncatedAt !== undefined
-    ? t('chat.attachment.truncated', { name: attachment.name, max: attachment.truncatedAt.toLocaleString() })
-    : null;
-  const title = failed ? t('chat.attachment.failedShort') : uploading ? t('chat.attachment.uploading') : truncated ?? attachment.name;
+  const warnings: string[] = [];
+  if (!failed && attachment.truncatedAt !== undefined) {
+    warnings.push(t('chat.attachment.truncated', { name: attachment.name, max: attachment.truncatedAt.toLocaleString() }));
+  }
+  if (!failed && attachment.isDocument) {
+    warnings.push(t(attachment.noText ? 'chat.attachment.documentNoText' : 'chat.attachment.documentTextOnly'));
+  }
+  const warning = warnings.length > 0 ? warnings.join(' ') : null;
+  const title = failed ? t('chat.attachment.failedShort') : uploading ? t('chat.attachment.uploading') : warning ?? attachment.name;
 
   return (
     <div
@@ -33,7 +38,7 @@ function AttachmentChip({ attachment }: { attachment: PendingAttachment }) {
         </span>
       )}
       {failed && <AlertCircle size={14} className="text-destructive shrink-0" />}
-      {truncated && <AlertTriangle size={14} className="text-warning shrink-0" aria-label={truncated} />}
+      {warning && <AlertTriangle size={14} className="text-warning shrink-0" aria-label={warning} data-testid="attachment-warning" />}
       {uploading && (
         <span
           className="absolute bottom-0 start-0 h-0.5 bg-primary rounded-full transition-[width]"
