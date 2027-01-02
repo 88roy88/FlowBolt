@@ -48,8 +48,8 @@ def generate_data_source_module(
     package_updated_date: str = "",
 ) -> str:
     """Build the full .ts content for a data source."""
-    results_type = f"{sanitized_name}Results"
-    types_block = generate_ts_interfaces(sanitized_name, queries=queries).rstrip()
+    results_type = results_type_name(sanitized_name)
+    types_block = generate_ts_interfaces(_ts_ident(sanitized_name), queries=queries).rstrip()
 
     function_name = _function_name(sanitized_name)
     required = [p for p in params_info.parameters if p.is_required]
@@ -71,6 +71,10 @@ def generate_data_source_module(
     date = " ".join(package_updated_date.split())  # Sanitize string
     header = f"{PACKAGE_UPDATED_HEADER}{date}\n" if date else ""
     return header + "\n\n".join(parts) + "\n"
+
+
+def results_type_name(sanitized_name: str) -> str:
+    return f"{_ts_ident(sanitized_name)}Results"
 
 
 def _function_name(sanitized_name: str) -> str:

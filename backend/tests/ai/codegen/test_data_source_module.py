@@ -61,6 +61,27 @@ class TestEnvelopeUnwrap:
         assert "return envelope.data;" in result
 
 
+class TestNumericNames:
+    def test_package_starting_with_digit_gets_valid_type_names(self) -> None:
+        result = generate_data_source_module(
+            data_source_id="1",
+            sanitized_name="2024Sales",
+            params_info=_empty_params(),
+            queries=_queries("orders"),
+        )
+        assert "export interface _2024SalesOrders {" in result
+        assert "orders: _2024SalesOrders[];" in result
+        assert "export interface _2024SalesResults {" in result
+        assert "export async function dataSource2024Sales(): Promise<_2024SalesResults>" in result
+        assert "as { data: _2024SalesResults }" in result
+
+    def test_package_starting_with_digit_without_queries(self) -> None:
+        result = generate_data_source_module(
+            data_source_id="1", sanitized_name="2024Sales", params_info=_empty_params()
+        )
+        assert "export type _2024SalesResults = unknown;" in result
+
+
 class TestRequiredParam:
     def test_required_string_param_typed_positional(self) -> None:
         params = DataSourceParamsInfo(

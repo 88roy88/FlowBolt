@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import JSON, Column, ForeignKey, String, UniqueConstraint
 from sqlmodel import Field, SQLModel, col, select
 
+from flow44.ai.codegen.data_source_module import results_type_name
 from flow44.db import database
 
 
@@ -49,6 +50,7 @@ class DataSourceContext(DataSourceBase):
     def to_prompt_context(self) -> dict[str, Any]:
         return {
             **self.model_dump(),
+            "results_type": results_type_name(self.sanitized_name),
             "sample_data_json": (
                 json.dumps(self.sample_data, indent=2)[:1000] if self.sample_data is not None else None
             ),

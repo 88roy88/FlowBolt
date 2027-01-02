@@ -46,7 +46,7 @@ they are ready to import.
 - `{{ ctx.module_path }}`
 
 Usage: `import { dataSource{{ ctx.sanitized_name }} } from './dataSources/{{ ctx.sanitized_name }}';`
-This is a plain async function returning `Promise<{{ ctx.sanitized_name }}Response>`. It does NOT manage React state — you are responsible for calling it from `useEffect`, an event handler, or a loader, and for holding the result in your own `useState`.
+This is a plain async function returning `Promise<{{ ctx.results_type }}>`. It does NOT manage React state — you are responsible for calling it from `useEffect`, an event handler, or a loader, and for holding the result in your own `useState`.
 
 **Response schema (queries/cubes):**
 {% for q in ctx.queries %}
