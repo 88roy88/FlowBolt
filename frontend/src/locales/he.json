@@ -18,6 +18,8 @@
     "sendMessage": "שלח הודעה"
   },
   "app": {
+    "workspacesDisabled": "סביבות העבודה שלך אינן זמינות כרגע",
+    "workspacesDisabledDetail": "אין לך אפשרות לעבוד על פרויקטים כרגע. אפליקציות שפורסמו ממשיכות לעבוד. רעננו את העמוד מאוחר יותר כדי לבדוק שוב.",
     "selectProjectFirst": "בחר פרויקט תחילה",
     "backendUnavailable": "השרת לא זמין",
     "cannotConnect": "לא ניתן להתחבר לשרת. אנא ודא שהשרת פועל ונסה לרענן את הדף.",
@@ -296,6 +298,8 @@
     "yesterday": "אתמול",
     "messageTooLong": "ההודעה ארוכה מדי ({{length}} / {{max}} תווים)",
     "model": "מודל",
+    "modelSearch": "חיפוש מודלים",
+    "modelSearchEmpty": "אין מודלים תואמים.",
     "placeholder": {
       "selectProject": "בחר פרויקט תחילה",
       "creatingProject": "יוצר פרויקט...",
@@ -358,6 +362,23 @@
     },
     "selectedElement": {
       "remove": "הסר רכיב"
+    },
+    "attachment": {
+      "attach": "צרף תמונות או קבצים",
+      "attachNoVision": "צרף קבצים (המודל שנבחר לא קורא תמונות)",
+      "remove": "הסר קובץ מצורף",
+      "uploading": "מעלה…",
+      "failedShort": "ההעלאה נכשלה",
+      "failed": "לא ניתן להעלות את {{name}}.",
+      "tooLarge": "{{name}} גדול מ-{{mb}} MB.",
+      "truncated": "{{name}} ארוך: רק {{max}} התווים הראשונים שלו יישלחו למודל.",
+      "unsupported": "לא ניתן לצרף את {{name}}. השתמש בתמונה, בקובץ טקסט, בקובץ קוד, ב-PDF, במסמך Word, במצגת PowerPoint או בקובץ Excel.",
+      "tooMany": "אפשר לצרף עד {{max}} קבצים להודעה.",
+      "noVision": "המודל שנבחר לא קורא תמונות. בחר מודל שתומך בראייה.",
+      "dropHere": "שחרר קבצים כדי לצרף",
+      "open": "פתח את {{name}}",
+      "documentTextOnly": "המודל קורא רק את הטקסט של הקובץ הזה, לא את העיצוב או התמונות שלו.",
+      "documentNoText": "לא נמצא טקסט בקובץ הזה, ולכן המודל לא יוכל לקרוא אותו."
     }
   },
   "sharing": {
@@ -395,7 +416,18 @@
     "colPreviewViewsHint": "רק תצוגות מקדימות שנפתחו בטאב משלהן, למשל מקישור. התצוגה המקדימה בתוך הבונה לא נספרת.",
     "openProject": "פתח פרויקט",
     "searchApps": "חיפוש לפי פרויקט, בעלים או כתובת",
-    "noMatches": "אין אפליקציות תואמות"
+    "noMatches": "אין אפליקציות תואמות",
+    "flagsTab": "דגלים",
+    "workspaceAccess": "גישה לסביבות עבודה",
+    "workspaceBlacklistConfirm": "לחסום מסביבות העבודה: {{audience}}?",
+    "flagEveryone": "כולם",
+    "flagAdmins": "מנהלים",
+    "flagAddTarget": "הוסף משתמש או קבוצה",
+    "flagDoneAdding": "סיום",
+    "flagAdd": "הוסף",
+    "flagTargetsInactive": "פעיל לכולם, לכן הרשימה הזו לא משפיעה עד שמכבים את \"כולם\".",
+    "noFlags": "לא הוגדרו דגלי פיצ'רים",
+    "flagsLoadFailed": "טעינת דגלי הפיצ'רים נכשלה"
   },
   "version": {
     "currentVersion": "גרסה נוכחית",

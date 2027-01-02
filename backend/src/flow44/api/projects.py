@@ -33,11 +33,13 @@ from flow44.db.project import (
     update_project_model,
 )
 from flow44.db.project_member import list_projects_for_user
+from flow44.feature_flags import FeatureFlag, is_feature_enabled
 from flow44.integrations.directory.client import directory_client
 from flow44.integrations.s3 import s3_storage
 from flow44.sandbox.idle_reaper import idle_reaper
 from flow44.sandbox.manager import sandbox_manager
 from flow44.services.logging import log_bi_event
+from flow44.workspace_gate import require_workspaces_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +144,7 @@ async def get_single_project(project: ProjectDep, user_id: UserDep) -> ProjectRe
 
 @router.post("", status_code=201)
 async def create_new_project(body: CreateProjectRequest, user_id: PlatformUserDep) -> ProjectResponse:
+    await require_workspaces_enabled(user_id)
     project = await create_project(body.name, user_id)
     log_bi_event("project_created", project_id=project.id, project_name=body.name)
     # The workspace will be scaffolded by the pod that serves this project, on its first request (wake_sandbox).
@@ -165,8 +168,11 @@ async def rename_existing_project(
 async def update_project_selected_model(
     project: ProjectDep,
     body: UpdateProjectModelRequest,
+    user_id: UserDep,
     _perms: set[Permission] = require_permission(Permission.write),
 ) -> dict[str, bool]:
+    if not await is_feature_enabled(user_id, FeatureFlag.model_selector):
+        raise HTTPException(status_code=403, detail="Choosing a model isn't enabled for you")
     await update_project_model(project.id, body.model)
     return {"success": True}
 
@@ -179,6 +185,7 @@ async def delete_existing_project(
 ) -> None:
     idle_reaper.remove(project.id)
     await s3_storage.delete_published_prefix(project.id)
+    await s3_storage.delete_project_uploads(project.id)
     await delete_project(project.id)
     log_bi_event("project_deleted")
     background_tasks.add_task(sandbox_manager.destroy_sandbox, project.id)

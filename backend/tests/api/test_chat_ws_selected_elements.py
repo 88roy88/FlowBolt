@@ -37,6 +37,7 @@ def _send_message(payload: dict[str, Any]) -> dict[str, Any]:
         patch("flow44.api.deps.get_user_id", new_callable=AsyncMock, return_value="user-a"),
         patch("flow44.api.chat.sandbox_manager") as mgr,
         patch("flow44.api.chat.versioning.broadcast_current_version", new_callable=AsyncMock),
+        patch("flow44.api.chat.is_feature_enabled", new_callable=AsyncMock, return_value=False),
         patch("flow44.api.chat.AgentRouter"),
         patch("flow44.api.chat._start_turn", fake_start_turn),
         patch("flow44.api.chat.save_message", save_message),
@@ -53,6 +54,7 @@ def _send_message(payload: dict[str, Any]) -> dict[str, Any]:
     assert save_message.await_args is not None
     assert emit_event.await_args is not None
     captured["saved_content"] = save_message.await_args.args[2]
+    captured["saved_kwargs"] = save_message.await_args.kwargs
     captured["event"] = emit_event.await_args.args[1]
     captured["prompt_length"] = log_bi_event.call_args.kwargs["prompt_length"]
     captured["element_count"] = log_bi_event.call_args.kwargs["selected_element_count"]

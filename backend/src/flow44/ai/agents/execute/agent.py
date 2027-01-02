@@ -91,6 +91,7 @@ class ExecuteAgent(BaseAgent):
             trace_id=self._trace_id,
             root_span_id=current_span.id if current_span else None,
             llm_metadata_fn=self._llm_metadata,
+            codegen_message=await self._user_message("Generate the code.", self._build_state.attachment_ids),
         )
 
         final_state = await self._flow.run(exec_state, start="build_plan")
@@ -109,7 +110,7 @@ class ExecuteAgent(BaseAgent):
 
     # -- Flow Steps (sequential — use @track for automatic span lifecycle) --
 
-    @track(name="build-technical-plan")  # type: ignore[untyped-decorator]
+    @track(name="build-technical-plan", ignore_arguments=["state"], capture_output=False)  # type: ignore[untyped-decorator]
     async def _step_build_plan(self, state: ExecutionState) -> ExecutionState:
         await state.emit_fn({"type": "phase", "phase": "planning"})
 
@@ -140,7 +141,7 @@ class ExecuteAgent(BaseAgent):
         )
         return state
 
-    @track(name="execute-plan")  # type: ignore[untyped-decorator]
+    @track(name="execute-plan", ignore_arguments=["state"], capture_output=False)  # type: ignore[untyped-decorator]
     async def _step_execute_tasks(self, state: ExecutionState) -> ExecutionState:
         if state.build_state.work_plan is None:
             raise RuntimeError("No work plan available")
@@ -197,7 +198,7 @@ class ExecuteAgent(BaseAgent):
         state.all_errors = "\n\n".join(all_errors)
         return state
 
-    @track(name="fix-errors")  # type: ignore[untyped-decorator]
+    @track(name="fix-errors", ignore_arguments=["state"], capture_output=False)  # type: ignore[untyped-decorator]
     async def _step_fix_errors(self, state: ExecutionState) -> ExecutionState:
         await state.emit_fn({"type": "phase", "phase": "fixing"})
         state.fix_attempts += 1
@@ -239,7 +240,7 @@ class ExecuteAgent(BaseAgent):
         opik_context.update_current_span(output={"files_fixed": [p for p, _ in generated]})
         return state
 
-    @track(name="generate-summary")  # type: ignore[untyped-decorator]
+    @track(name="generate-summary", ignore_arguments=["state"], capture_output=False)  # type: ignore[untyped-decorator]
     async def _step_summarize(self, state: ExecutionState) -> ExecutionState:
         if state.rejected_files:
             await state.emit_fn({"type": "error", "message": format_rejection_feedback(state.rejected_files)})
@@ -384,7 +385,7 @@ class ExecuteAgent(BaseAgent):
             generated: list[tuple[str, str]] = []
             parser = ActionParser(on_file_action=lambda p, c: generated.append((p, c)))
             async for chunk in stream_chat(
-                [Message.user("Generate the code.")],
+                [state.codegen_message],
                 prompt,
                 model=state.model,
                 metadata=state.llm_metadata_fn(f"execute_task_{task.id}", parent_span_id=span.id),
@@ -423,10 +424,14 @@ class ExecuteAgent(BaseAgent):
             await state.emit_fn({"type": "task_update", "taskId": task.id, "status": "failed"})
             span.end(error_info=error_info(exc))
 
+    @track(name="typecheck", ignore_arguments=["state"])  # type: ignore[untyped-decorator]
     async def _typecheck(self, state: ExecutionState) -> str:
         result = await state.sandbox_ref.run_build_command("npx tsc --noEmit")
+        opik_context.update_current_span(metadata={"success": result.success})
         return str(result.errors)
 
+    @track(name="build", ignore_arguments=["state"])  # type: ignore[untyped-decorator]
     async def _build(self, state: ExecutionState) -> str:
         result = await state.sandbox_ref.run_build_command("pnpm build")
+        opik_context.update_current_span(metadata={"success": result.success})
         return str(result.errors)
