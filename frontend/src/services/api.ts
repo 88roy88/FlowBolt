@@ -1,5 +1,5 @@
 import { authSession, credentialsStore } from '../auth';
-import type { AssignableRole, FileEntry, Project, AIModel, DataSourceSearchResult, ProjectDataSource, DataSourceUpdate, ProjectMember, ProjectGroupGrant, PlatformUser, PlatformGroup, UserStatus, AdUser, AdGroup, PublishDetails, PublishFormConfig, DataSourceUsage } from '../types';
+import type { AssignableRole, FileEntry, Project, AIModel, DataSourceSearchResult, ProjectDataSource, DataSourceUpdate, ProjectMember, ProjectGroupGrant, PlatformUser, PlatformGroup, UserStatus, AdUser, AdGroup, PublishDetails, PublishFormConfig, FeatureFlag, FlagTarget, FlagTargetType, DataSourceUsage } from '../types';
 import type { LogEvent } from './logger';
 
 const BASE = '/api';
@@ -205,6 +205,7 @@ export interface ClientConfig {
   chat_message_max_chars: number;
   app_description_max_chars: number;
   publish_form: PublishFormConfig;
+  features: string[];
   data_source_package_url: string | null;
   data_source_trace_url: string | null;
 }
@@ -389,6 +390,29 @@ export async function invitePlatformGroup(groupId: string, groupName: string, em
 
 export async function revokePlatformGroup(groupId: string): Promise<void> {
   await request(`/admin/groups/${encodeURIComponent(groupId)}`, { method: 'DELETE' });
+}
+
+// --- Admin: feature flags ---
+
+export async function fetchFeatureFlags(): Promise<FeatureFlag[]> {
+  return request<FeatureFlag[]>('/admin/flags');
+}
+
+export async function addFlagTarget(
+  key: string,
+  target: { target_type: FlagTargetType; target_id?: string; display_name?: string; email?: string },
+): Promise<FlagTarget> {
+  return request<FlagTarget>(`/admin/flags/${encodeURIComponent(key)}/targets`, {
+    method: 'POST',
+    body: JSON.stringify(target),
+  });
+}
+
+export async function removeFlagTarget(key: string, targetType: FlagTargetType, targetId: string): Promise<void> {
+  await request(
+    `/admin/flags/${encodeURIComponent(key)}/targets/${targetType}/${encodeURIComponent(targetId)}`,
+    { method: 'DELETE' },
+  );
 }
 
 // --- Directory (users & groups) search ---

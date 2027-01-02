@@ -8,7 +8,7 @@ import type { ProjectDataSource } from '../../types';
 import { buildAppContextUrl, onLinkOpen } from '../../utils/links';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
-import { FlowLogo } from '../ui/flow-logo';
+import { FlowIcon } from '../ui/flow-logo';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const aiMenuAnchorName = (id: string) => `--data-source-ai-${id.replace(/[^\w-]/g, '_')}`;
@@ -76,7 +76,7 @@ export function DataSourceRow({
             className="absolute inset-0 rounded-md"
           />
           <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <FlowLogo size={15} />
+            <FlowIcon size={15} />
             <span className="absolute -bottom-0.5 -end-0.5 flex h-3 w-3 items-center justify-center rounded-full bg-surface">
               {running ? (
                 <Loader2 size={11} className="animate-spin text-primary" />
