@@ -1,7 +1,7 @@
 """add feature flags
 
 Revision ID: 3c8d1f6a2e47
-Revises: bdcdc189e5c4
+Revises: c3a91f5d7e24
 Create Date: 2026-11-12 12:00:00.000000
 
 """
@@ -14,7 +14,7 @@ import sqlmodel
 
 # revision identifiers, used by Alembic.
 revision: str = '3c8d1f6a2e47'
-down_revision: Union[str, Sequence[str], None] = 'bdcdc189e5c4'
+down_revision: Union[str, Sequence[str], None] = 'c3a91f5d7e24'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

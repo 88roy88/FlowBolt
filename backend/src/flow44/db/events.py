@@ -104,6 +104,12 @@ async def get_latest_event(project_id: str, event_type: str) -> AgentEvent | Non
         return result.scalars().first()
 
 
+async def get_last_event_id(project_id: str) -> int:
+    async with database.async_session() as session:
+        result = await session.execute(select(func.max(AgentEvent.id)).where(AgentEvent.project_id == project_id))
+        return result.scalar_one_or_none() or 0
+
+
 async def clear_events(project_id: str) -> None:
     async with database.async_session() as session:
         await session.execute(delete(AgentEvent).where(col(AgentEvent.project_id) == project_id))
@@ -118,6 +124,16 @@ async def get_versions(project_id: str) -> list[AgentEvent]:
             .order_by(AgentEvent.id.asc())  # type: ignore[union-attr]
         )
         return list(result.scalars().all())
+
+
+async def count_versions(project_id: str) -> int:
+    async with database.async_session() as session:
+        result = await session.execute(
+            select(func.count())
+            .select_from(AgentEvent)
+            .where(AgentEvent.project_id == project_id, AgentEvent.event_type == "version_committed")
+        )
+        return result.scalar_one()
 
 
 async def trim_events_after(project_id: str, event_id: int) -> None:

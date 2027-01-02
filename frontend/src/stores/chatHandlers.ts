@@ -68,7 +68,6 @@ const _treeRefresh = throttle(() => void useFilesStore.getState().loadFileTree()
 
 function refreshFileTreeAfterAgentWrite() {
   if (_replaying) return;
-  useFilesStore.setState((s) => ({ saveVersion: s.saveVersion + 1 }));
   _treeRefresh();
 }
 
@@ -310,6 +309,10 @@ export function createSendMessageHandler(
         handleFollowUpStep(msg, set);
         break;
 
+      case 'step_limit_reached':
+        set({ followUpStepLimitReached: true });
+        break;
+
       case 'fix_step':
         handleFixStep(msg, set);
         break;
@@ -499,6 +502,7 @@ function handleActionComplete(set: SetState, get: GetState, cleanup: () => void)
         answer: state.currentAssistantMessage || undefined,
         filesChanged: filesChanged.length > 0 ? filesChanged : undefined,
         diffs: [...state.fileDiffs],
+        stepLimitReached: state.followUpStepLimitReached || undefined,
       },
     });
   } else if (state.currentAssistantMessage) {
