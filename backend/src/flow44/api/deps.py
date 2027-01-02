@@ -18,6 +18,7 @@ from flow44.auth.permissions import (
     get_role_permissions,
     has_permission,
     highest_role,
+    is_admin,
 )
 from flow44.config import settings
 from flow44.db.platform_user import is_platform_user as db_is_platform_user
@@ -33,6 +34,7 @@ from flow44.services.logging import _project_id as _log_project_id
 from flow44.services.logging import _project_name as _log_project_name
 from flow44.services.logging import _user_id as _log_user_id
 from flow44.services.versioning import service as versioning
+from flow44.workspace_gate import require_workspaces_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +77,7 @@ authorization_scheme = APIKeyHeader(name="Authorization", auto_error=False)
 
 def get_authorization_header(
     authorization: str | None = Depends(authorization_scheme),
-    flow44_token: str | None = Cookie(None, alias=settings.AUTH_COOKIE_NAME),
+    flow44_token: str | None = Cookie(None, alias=settings.AUTH_COOKIE_NAME, include_in_schema=False),
 ) -> str | None:
     raw = (authorization or flow44_token or "").strip()
     if not raw:
@@ -139,10 +141,6 @@ async def get_optional_user_id(token: TokenDep) -> str | None:
 
     _log_user_id.set(payload.unique_id)
     return payload.unique_id
-
-
-def is_admin(user_id: str) -> bool:
-    return user_id in settings.SYSTEM_ADMIN_IDS
 
 
 def resolve_role(project: Project, user_id: str, granted_role: Role | None) -> DisplayRole | None:
@@ -223,6 +221,8 @@ def can_use_terminal(user_id: str) -> bool:
 
 
 async def get_project(project_id: str, user_id: UserDep) -> Project:
+    await require_workspaces_enabled(user_id)
+
     project = await db_get_project(project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found")

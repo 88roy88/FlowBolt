@@ -6,8 +6,19 @@ export interface Message {
   timestamp: number;
   dataSources?: { id: number; name: string }[];
   selectedElements?: SelectedElement[];
+  attachments?: ChatAttachment[];
   agentCard?: AgentCard;
   version?: string; // commit_sha
+}
+
+export interface ChatAttachment {
+  id: string;
+  name: string;
+  content_type: string;
+  width?: number | null;
+  height?: number | null;
+  text_truncated?: boolean;
+  no_text?: boolean;
 }
 
 export interface SelectedElement {
@@ -143,6 +154,25 @@ export interface PlatformGroup {
   created_at: string;
 }
 
+export type FlagTargetType = 'everyone' | 'admins' | 'user' | 'group';
+
+export interface FlagTarget {
+  target_type: FlagTargetType;
+  target_id: string;
+  display_name: string;
+  email: string;
+  added_by: string;
+  created_at: string;
+}
+
+export interface FeatureFlag {
+  key: string;
+  description: string;
+  enabled_for_all: boolean;
+  enabled_for_admins: boolean;
+  targets: FlagTarget[];
+}
+
 export interface UserStatus {
   user_id: string;
   is_admin: boolean;
@@ -155,6 +185,34 @@ export interface AIModel {
   id: string;
   name: string;
   provider: string;
+  supports_vision?: boolean;
+}
+
+export interface ProjectDataSource {
+  data_source_id: string;
+  name: string;
+  module_path: string;
+  package_updated_date: string | null;
+  params: ParamLabel[];
+}
+
+export interface ParamLabel {
+  cube_id: string;
+  name: string;
+  label: string;
+  type: string;
+  required: boolean;
+  description: string | null;
+}
+
+export interface DataSourceUpdate {
+  data_source_id: string;
+  updated_date: string;
+}
+
+export interface DataSourceUsage {
+  file: string;
+  line: number;
 }
 
 export interface DataSourceSearchResult {
@@ -293,7 +351,7 @@ export type WSMessage = { _ts?: string } & (
   | { type: 'step_limit_reached' }
   | { type: 'followup_step'; tool: string; args: Record<string, string>; status: string; result_preview?: string; iteration: number }
   | { type: 'file_diffs'; diffs: FileDiff[] }
-  | { type: 'user_message'; content: string; data_sources?: { id: number; name: string }[]; selected_elements?: Omit<SelectedElement, 'id'>[]; error_fix_request?: { errorMessage: string; errorFile?: string; errorLine?: number; errorStack?: string } }
+  | { type: 'user_message'; content: string; data_sources?: { id: number; name: string }[]; selected_elements?: Omit<SelectedElement, 'id'>[]; attachments?: ChatAttachment[]; error_fix_request?: { errorMessage: string; errorFile?: string; errorLine?: number; errorStack?: string } }
   | { type: 'plan_accepted'; overview: PlanOverview }
   | { type: 'version_committed'; commit_sha: string; author?: VersionAuthor; diffs?: FileDiff[] }
   | { type: 'version_preview_active'; commit_sha: string; is_latest: boolean }

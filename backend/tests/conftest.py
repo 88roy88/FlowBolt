@@ -2,7 +2,7 @@ import contextlib
 import functools
 import os
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import psycopg
 import pytest
@@ -46,6 +46,11 @@ def tmp_dir(tmp_path: Path) -> Path:
 
 
 @pytest.fixture(autouse=True)
+def no_opik_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("flow44.ai.core.opik_utils.get_global_client", MagicMock())
+
+
+@pytest.fixture(autouse=True)
 def authenticated_user():
     # HTTP/WS tests act as a signed-in user with full permissions;
     # auth/permission tests call the deps directly and bypass this.
@@ -65,6 +70,12 @@ def authenticated_user():
 def no_directory_groups(monkeypatch):
     # No directory service runs in tests, and a refused connection takes ~3s to fail on Windows.
     monkeypatch.setattr(directory_client, "get_user_group_ids", AsyncMock(return_value=set()))
+
+
+@pytest.fixture(autouse=True)
+def workspaces_enabled(monkeypatch):
+    monkeypatch.setattr("flow44.workspace_gate.is_feature_enabled", AsyncMock(return_value=False))
+    monkeypatch.setattr("flow44.workspace_gate._cache", {})
 
 
 @pytest.fixture(scope="session")
