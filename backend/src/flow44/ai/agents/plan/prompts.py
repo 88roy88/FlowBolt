@@ -35,7 +35,7 @@ def render(template_name: Literal["ux_design.jinja2"]) -> str: ...
 
 
 @overload
-def render(template_name: Literal["user_plan.jinja2"], *, has_feedback: bool) -> str: ...
+def render(template_name: Literal["user_plan.jinja2"], *, has_feedback: bool, suggest_name: bool) -> str: ...
 
 
 @overload
@@ -69,8 +69,8 @@ def render_ux_design() -> str:
     return render("ux_design.jinja2")
 
 
-def render_user_plan(*, has_feedback: bool = False) -> str:
-    return render("user_plan.jinja2", has_feedback=has_feedback)
+def render_user_plan(*, has_feedback: bool = False, suggest_name: bool = False) -> str:
+    return render("user_plan.jinja2", has_feedback=has_feedback, suggest_name=suggest_name)
 
 
 def render_data_source_analysis(

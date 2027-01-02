@@ -312,6 +312,7 @@ export type WSMessage = { _ts?: string } & (
   | { type: 'interview_answered'; questions: InterviewQuestion[]; answers: InterviewAnswer[] }
   | { type: 'interview_response'; action: 'submit' | 'skip'; answers?: InterviewAnswer[] }
   | { type: 'project_summary'; summary: ProjectSummary }
+  | { type: 'project_renamed'; name: string }
   | { type: 'fix_step'; step: 'discover' | 'generate' | 'write' | 'validate' | 'retry'; status: 'running' | 'completed' | 'failed'; message: string }
   | { type: 'fix_error'; error_message: string; error_file?: string; error_line?: number; error_stack?: string; model?: string }
   | { type: 'data_sources_fetched'; data_sources: { data_source_id: string; data_source_name: string; data_schema: string; relevant_fields?: string }[] }

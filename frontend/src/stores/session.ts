@@ -27,6 +27,7 @@ interface SessionState {
   deleteProject: (id: string) => Promise<void>;
   renameProject: (id: string, name: string) => Promise<void>;
   updateProjectSummary: (projectId: string, summary: string) => void;
+  applyProjectName: (projectId: string, name: string) => void;
   setProjectPublished: (projectId: string, handle: string, details: PublishDetails) => void;
 }
 
@@ -164,6 +165,10 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   async renameProject(id: string, name: string) {
     await api.renameProject(id, name);
     set((state) => patchProject(state, id, { name }));
+  },
+
+  applyProjectName(projectId: string, name: string) {
+    set((state) => patchProject(state, projectId, { name }));
   },
 
   updateProjectSummary(projectId: string, summary: string) {

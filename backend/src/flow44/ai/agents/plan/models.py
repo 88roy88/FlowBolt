@@ -54,6 +54,7 @@ class PlanDecision(BaseModel):
 
 
 class UserPlanOverview(BaseModel):
+    name: str = ""
     summary: str = ""
     features: list[PlanFeature] = Field(default_factory=list)
     decisions: list[PlanDecision] = Field(default_factory=list)
