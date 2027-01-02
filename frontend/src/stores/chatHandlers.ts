@@ -237,6 +237,7 @@ export function createSendMessageHandler(
       case 'plan_overview':
         set({
           ...getTransientReset(),
+          agentAlive: false,
           planOverview: msg.overview,
           agentPhase: AGENT_PHASE.awaiting_approval,
         });
@@ -248,6 +249,7 @@ export function createSendMessageHandler(
       case 'interview_questions':
         set({
           ...getTransientReset(),
+          agentAlive: false,
           interviewQuestions: msg.questions,
           agentPhase: AGENT_PHASE.awaiting_interview,
         });
