@@ -1,7 +1,7 @@
 /** The mock preview loads the real `preview_toolbar.js` and calls a data source the way a generated app does. */
 import { type Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { MOCK_CLIENT_CONFIG, PROJECT_ID } from './mocks/data';
+import { MOCK_CLIENT_CONFIG, MOCK_PROJECT, PROJECT_ID } from './mocks/data';
 
 const SALES = {
   data_source_id: '12', name: 'Sales', module_path: 'src/dataSources/Sales.ts',
@@ -24,14 +24,14 @@ const PREVIEW_HTML = `<!doctype html><html><head>
   call();
 </script></body></html>`;
 
-test.use({
-  mockOptions: {
-    seedEvents: [
-      { type: 'user_message', content: 'Build a sales app' },
-      { type: 'action_complete' },
-    ],
-  },
-});
+const SEEDED = {
+  seedEvents: [
+    { type: 'user_message', content: 'Build a sales app' },
+    { type: 'action_complete' },
+  ],
+};
+
+test.use({ mockOptions: SEEDED });
 
 async function openPanel(
   page: Page,
@@ -39,13 +39,14 @@ async function openPanel(
     usages = [] as { file: string; line: number }[],
     updates = [] as { data_source_id: string; updated_date: string }[],
     mockLogs = true,
+    previewHtml = PREVIEW_HTML,
   } = {},
 ) {
   let sources = [SALES, USERS];
   // Unmocked, the 401 on a log flush drops the app to the sign-in page.
   if (mockLogs) await page.route('**/api/bi/events', (route) => route.fulfill({ json: { status: 'ok' } }));
   await page.route('**/api/preview/*/proxy/**', (route) =>
-    route.fulfill({ contentType: 'text/html', body: PREVIEW_HTML }),
+    route.fulfill({ contentType: 'text/html', body: previewHtml }),
   );
   await page.route('**/api/preview/preview_toolbar.js', (route) =>
     route.fulfill({ contentType: 'text/javascript', path: '../backend/src/flow44/static/preview_toolbar.js' }),
@@ -106,6 +107,23 @@ test.describe('Data Sources panel', () => {
 
     const tabs = page.getByRole('button', { name: /^(Data Sources|Server|Console)$/ });
     await expect(tabs.first()).toHaveText('Data Sources');
+  });
+
+  test.describe('with view-only access', () => {
+    test.use({ mockOptions: { ...SEEDED, projects: [{ ...MOCK_PROJECT, role: 'viewer' }] } });
+
+    test('shows the runs, without the element picker', async ({ page }) => {
+      const { rows, preview } = await openPanel(page, {
+        previewHtml: PREVIEW_HTML.replace(' defer>', ' data-readonly defer>'),
+      });
+      await expect(rows.first()).toContainText('Ran 1×');
+      await preview.locator('#again').click();
+      await expect(rows.first()).toContainText('Ran 2×');
+
+      await expect(preview.locator('buildapp-toolbar')).toHaveCount(0);
+      await expect(rows.first().getByRole('button', { name: 'Adjust' })).toHaveCount(0);
+      await expect(rows.first().getByRole('button', { name: 'Remove data source' })).toBeDisabled();
+    });
   });
 
   test('switches to the runs when the data source runs, even from the info tab', async ({ page }) => {

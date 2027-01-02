@@ -1,6 +1,7 @@
 // Element-picker toolbar, injected into dev preview pages by api/preview.py.
 // Sends picked elements, and prompts written next to them, to the builder via postMessage
 // (window.parent in the iframe, window.opener in a new tab).
+// Also reports data source runs, which is all it does for users without write access (`data-readonly`).
 (function () {
   'use strict';
   if (window.__BUILDAPP_TOOLBAR__) return;
@@ -87,6 +88,7 @@
   var promptTimer = null;
 
   trackDataSourceCalls();
+  if (document.currentScript && document.currentScript.hasAttribute('data-readonly')) return;
 
   function runTarget(input) {
     try {
