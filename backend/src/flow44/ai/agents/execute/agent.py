@@ -8,7 +8,7 @@ from opik import opik_context, track
 
 from flow44.ai.agents._base import BaseAgent
 from flow44.ai.agents.execute.execution_state import ExecutionState
-from flow44.ai.agents.execute.models import Task, WorkPlan
+from flow44.ai.agents.execute.models import Task, WorkPlan, run_tasks_by_dependencies
 from flow44.ai.agents.execute.prompts import (
     SUMMARY_PROMPT,
     render_codegen,
@@ -34,6 +34,8 @@ from flow44.sandbox.main import PnpmSandbox
 logger = logging.getLogger(__name__)
 
 MAX_FIX_ATTEMPTS = 10
+
+APP_ENTRY_PATH = "src/App.tsx"
 
 
 class ExecuteAgent(BaseAgent):
@@ -149,7 +151,7 @@ class ExecuteAgent(BaseAgent):
             input={"tasks": [t.title for t in state.build_state.work_plan.tasks]},
             metadata={
                 "total_tasks": len(state.build_state.work_plan.tasks),
-                "execution_layers": len(state.build_state.work_plan.execution_layers()),
+                "critical_path_length": state.build_state.work_plan.critical_path_length(),
             },
         )
 
@@ -159,17 +161,23 @@ class ExecuteAgent(BaseAgent):
             state.build_state.completed_files = dict(state.build_state.generated_data_source_files)
             state.build_state.task_files = {}
 
-            for layer in state.build_state.work_plan.execution_layers():
-                await asyncio.gather(*[self._execute_task(t, state) for t in layer])
+            await run_tasks_by_dependencies(
+                state.build_state.work_plan.tasks,
+                lambda task: self._execute_task(task, state),
+            )
         except Exception as exc:
             record_span_error(exc)
             raise
 
         failed_tasks = [t.title for t in state.build_state.work_plan.tasks if t.status == "failed"]
+        app_tsx_updated = APP_ENTRY_PATH in state.build_state.completed_files
+        if not app_tsx_updated:
+            logger.error("[execute] %s was not generated, so the preview still shows the template app", APP_ENTRY_PATH)
         opik_context.update_current_span(
             output={
                 "files_written": list(state.build_state.completed_files.keys()),
                 "failed_tasks": failed_tasks,
+                "app_tsx_updated": app_tsx_updated,
             }
         )
         return state
