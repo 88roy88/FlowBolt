@@ -145,6 +145,9 @@ function handleUserMessage(msg: WSMessage & { type: 'user_message' }, set: SetSt
   if (msg.selected_elements && msg.selected_elements.length > 0) {
     userMsg.selectedElements = msg.selected_elements.map((e) => ({ ...e, id: generateId() }));
   }
+  if (msg.attachments && msg.attachments.length > 0) {
+    userMsg.attachments = msg.attachments;
+  }
   if (msg.error_fix_request) {
     userMsg.agentCard = { type: 'error_fix_request', ...msg.error_fix_request };
   }
@@ -237,6 +240,7 @@ export function createSendMessageHandler(
       case 'plan_overview':
         set({
           ...getTransientReset(),
+          agentAlive: false,
           planOverview: msg.overview,
           agentPhase: AGENT_PHASE.awaiting_approval,
         });
@@ -248,6 +252,7 @@ export function createSendMessageHandler(
       case 'interview_questions':
         set({
           ...getTransientReset(),
+          agentAlive: false,
           interviewQuestions: msg.questions,
           agentPhase: AGENT_PHASE.awaiting_interview,
         });

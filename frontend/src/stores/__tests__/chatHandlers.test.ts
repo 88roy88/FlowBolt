@@ -96,6 +96,7 @@ const INITIAL_STATE: ChatState = {
   selectedModel: null,
   selectedDataSources: [],
   selectedElements: [],
+  pendingAttachments: [],
   historyLoaded: true,
   setDraft: vi.fn() as unknown as ChatState['setDraft'],
   sendMessage: vi.fn() as unknown as ChatState['sendMessage'],
@@ -121,6 +122,8 @@ const INITIAL_STATE: ChatState = {
   addSelectedElement: vi.fn() as unknown as ChatState['addSelectedElement'],
   removeSelectedElement: vi.fn() as unknown as ChatState['removeSelectedElement'],
   clearSelectedElements: vi.fn() as unknown as ChatState['clearSelectedElements'],
+  addAttachments: vi.fn() as unknown as ChatState['addAttachments'],
+  removeAttachment: vi.fn() as unknown as ChatState['removeAttachment'],
   loadModels: vi.fn() as unknown as ChatState['loadModels'],
 };
 
@@ -179,6 +182,7 @@ describe('createSendMessageHandler — build flow', () => {
     handler(msg({ type: 'plan_overview', overview: MOCK_PLAN_OVERVIEW }));
     expect(store.state().planOverview).toEqual(MOCK_PLAN_OVERVIEW);
     expect(store.state().isStreaming).toBe(false);
+    expect(store.state().agentAlive).toBe(false);
 
     // 5. Plan accepted
     handler(msg({ type: 'plan_accepted', overview: MOCK_PLAN_OVERVIEW }));
@@ -324,6 +328,7 @@ describe('createSendMessageHandler — interview flow', () => {
       agentPhase: 'awaiting_interview',
       interviewQuestions: QUESTIONS,
       isStreaming: false,
+      agentAlive: false,
     });
     expect(notifyAgentNeedsAttention).toHaveBeenCalledTimes(notified);
   });
