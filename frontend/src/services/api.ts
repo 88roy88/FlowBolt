@@ -1,5 +1,5 @@
 import { authSession, credentialsStore } from '../auth';
-import type { AssignableRole, ChatAttachment, FileEntry, Project, AIModel, DataSourceSearchResult, ProjectMember, ProjectGroupGrant, PlatformUser, PlatformGroup, UserStatus, AdUser, AdGroup, PublishDetails, PublishFormConfig } from '../types';
+import type { AssignableRole, ChatAttachment, FileEntry, Project, AIModel, DataSourceSearchResult, ProjectDataSource, DataSourceUpdate, ProjectMember, ProjectGroupGrant, PlatformUser, PlatformGroup, UserStatus, AdUser, AdGroup, PublishDetails, PublishFormConfig, FeatureFlag, FlagTarget, FlagTargetType, DataSourceUsage } from '../types';
 import type { LogEvent } from './logger';
 
 const BASE = '/api';
@@ -259,6 +259,9 @@ export interface ClientConfig {
   attachment_image_types: string[];
   attachment_text_extensions: string[];
   publish_form: PublishFormConfig;
+  features: string[];
+  data_source_package_url: string | null;
+  data_source_trace_url: string | null;
 }
 
 export async function fetchClientConfig(): Promise<ClientConfig> {
@@ -268,6 +271,22 @@ export async function fetchClientConfig(): Promise<ClientConfig> {
 export async function searchDataSources(queryOrId: string): Promise<DataSourceSearchResult[]> {
   // Backend strips the Bearer prefix before forwarding to FLAPI, so the shared helper is safe here.
   return request<DataSourceSearchResult[]>(`/data-source/search/${encodeURIComponent(queryOrId)}`);
+}
+
+export async function fetchProjectDataSources(projectId: string): Promise<ProjectDataSource[]> {
+  return request<ProjectDataSource[]>(`/projects/${projectId}/data-sources`);
+}
+
+export async function fetchDataSourceUpdates(projectId: string): Promise<DataSourceUpdate[]> {
+  return request<DataSourceUpdate[]>(`/projects/${projectId}/data-sources/updates`);
+}
+
+export async function fetchDataSourceUsages(projectId: string, dataSourceId: string): Promise<DataSourceUsage[]> {
+  return request<DataSourceUsage[]>(`/projects/${projectId}/data-sources/${encodeURIComponent(dataSourceId)}/usages`);
+}
+
+export async function deleteProjectDataSource(projectId: string, dataSourceId: string): Promise<void> {
+  await request(`/projects/${projectId}/data-sources/${encodeURIComponent(dataSourceId)}`, { method: 'DELETE' });
 }
 
 export function downloadZip(projectId: string): void {
@@ -425,6 +444,29 @@ export async function invitePlatformGroup(groupId: string, groupName: string, em
 
 export async function revokePlatformGroup(groupId: string): Promise<void> {
   await request(`/admin/groups/${encodeURIComponent(groupId)}`, { method: 'DELETE' });
+}
+
+// --- Admin: feature flags ---
+
+export async function fetchFeatureFlags(): Promise<FeatureFlag[]> {
+  return request<FeatureFlag[]>('/admin/flags');
+}
+
+export async function addFlagTarget(
+  key: string,
+  target: { target_type: FlagTargetType; target_id?: string; display_name?: string; email?: string },
+): Promise<FlagTarget> {
+  return request<FlagTarget>(`/admin/flags/${encodeURIComponent(key)}/targets`, {
+    method: 'POST',
+    body: JSON.stringify(target),
+  });
+}
+
+export async function removeFlagTarget(key: string, targetType: FlagTargetType, targetId: string): Promise<void> {
+  await request(
+    `/admin/flags/${encodeURIComponent(key)}/targets/${targetType}/${encodeURIComponent(targetId)}`,
+    { method: 'DELETE' },
+  );
 }
 
 // --- Directory (users & groups) search ---

@@ -80,6 +80,7 @@ export const PackageMetadataSchema = Type.Object({
   Name: Type.String(),
   OutputQueriesId: Type.Array(Type.Unknown()),
   Queries: Type.Array(QuerySchema),
+  UpdatedDate: Type.String(),
 });
 
 export type PackageMetadata = Static<typeof PackageMetadataSchema>;
@@ -110,6 +111,7 @@ export const QuickParamValueSchema = Type.Union([
 export const QuickParamDefinitionSchema = Type.Object({
   Name: Type.String(),
   DisplayName: Type.String(),
+  QueryDisplayName: Type.String(),
   Description: Type.Union([Type.String(), Type.Null()]),
 
   Type: ParamType,
